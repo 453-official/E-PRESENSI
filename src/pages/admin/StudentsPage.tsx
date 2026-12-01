@@ -1,0 +1,571 @@
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Download, FileSpreadsheet, Pencil, Plus, Search, Upload } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  Field,
+  LoadingState,
+  Modal,
+  PageHeader,
+  SelectInput,
+  TextInput,
+  TextareaInput
+} from '../../components/ui';
+import { useAsyncData } from '../../hooks/useAsyncData';
+import { getClasses, getStudents } from '../../lib/api';
+import {
+  parseDelimited,
+  parseStudentRows,
+  studentWriteRows,
+  STUDENT_IMPORT_MAX_BYTES,
+  STUDENT_IMPORT_SAMPLE_CSV,
+  type StudentImportPreview,
+  type StudentWriteRow
+} from '../../lib/studentImport';
+import { errorMessage, requireSupabase } from '../../lib/supabase';
+import type { ClassRow, Student } from '../../lib/types';
+import { nameError, nisError, nisnError } from '../../lib/validation';
+
+interface FormState {
+  id: string | null;
+  nis: string;
+  nisn: string;
+  full_name: string;
+  class_id: string;
+  gender: string;
+  date_of_birth: string;
+  is_active: boolean;
+}
+
+const emptyForm: FormState = {
+  id: null,
+  nis: '',
+  nisn: '',
+  full_name: '',
+  class_id: '',
+  gender: '',
+  date_of_birth: '',
+  is_active: true
+};
+
+const IMPORT_CHUNK_SIZE = 100;
+
+function importPreviewFromText(
+  text: string,
+  classes: ClassRow[],
+  students: Student[],
+  updateExisting: boolean
+): StudentImportPreview {
+  if (!text.trim()) {
+    return {
+      headers: [],
+      rows: [],
+      total: 0,
+      insertCount: 0,
+      updateCount: 0,
+      skipCount: 0,
+      message: null
+    };
+  }
+  if (new Blob([text]).size > STUDENT_IMPORT_MAX_BYTES) {
+    return {
+      headers: [],
+      rows: [],
+      total: 0,
+      insertCount: 0,
+      updateCount: 0,
+      skipCount: 0,
+      message: `Isi terlalu besar. Maksimal ${Math.round(STUDENT_IMPORT_MAX_BYTES / 1024 / 1024 * 10) / 10} MB.`
+    };
+  }
+  return parseStudentRows(parseDelimited(text), { classes, existing: students, updateExisting });
+}
+
+export function StudentsPage() {
+  const { data, loading, error, reload } = useAsyncData(async () => {
+    const [students, classes] = await Promise.all([getStudents(), getClasses()]);
+    return { students, classes };
+  }, []);
+  const [search, setSearch] = useState('');
+  const [form, setForm] = useState<FormState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [updateExisting, setUpdateExisting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importResult, setImportResult] = useState<string | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!data) return [];
+    if (!term) return data.students;
+    return data.students.filter(
+      (student) =>
+        student.full_name.toLowerCase().includes(term) ||
+        student.nis.toLowerCase().includes(term) ||
+        (student.nisn ?? '').includes(term)
+    );
+  }, [data, search]);
+
+  const importPreview = useMemo(
+    () => importPreviewFromText(importText, data?.classes ?? [], data?.students ?? [], updateExisting),
+    [importText, data, updateExisting]
+  );
+
+  const openForm = (student?: Student) => {
+    setFormError(null);
+    setForm(
+      student
+        ? {
+            id: student.id,
+            nis: student.nis,
+            nisn: student.nisn ?? '',
+            full_name: student.full_name,
+            class_id: student.class_id ?? '',
+            gender: student.gender ?? '',
+            date_of_birth: student.date_of_birth ?? '',
+            is_active: student.is_active
+          }
+        : { ...emptyForm }
+    );
+  };
+
+  const openImport = () => {
+    setImportText('');
+    setImportFileName(null);
+    setUpdateExisting(false);
+    setImportError(null);
+    setImportResult(null);
+    setImportOpen(true);
+  };
+
+  const closeImport = () => {
+    if (importBusy) return;
+    setImportOpen(false);
+  };
+
+  const readImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setImportError(null);
+    setImportResult(null);
+    setImportFileName(file.name);
+
+    if (file.size > STUDENT_IMPORT_MAX_BYTES) {
+      setImportText('');
+      setImportError(
+        `Berkas terlalu besar (${Math.round(file.size / 1024 / 1024 * 10) / 10} MB). Maksimal ${Math.round(STUDENT_IMPORT_MAX_BYTES / 1024 / 1024 * 10) / 10} MB.`
+      );
+      return;
+    }
+    if (!/\.(csv|tsv|txt)$/i.test(file.name) && !/^text\//.test(file.type)) {
+      setImportText('');
+      setImportError('Format berkas belum didukung. Pilih berkas .csv atau .tsv (ekspor dari Excel/Google Sheets).');
+      return;
+    }
+
+    try {
+      setImportText(await file.text());
+    } catch (caught) {
+      setImportText('');
+      setImportError(`Gagal membaca berkas: ${errorMessage(caught)}`);
+    }
+  };
+
+  const downloadSample = () => {
+    const blob = new Blob(['\uFEFF', STUDENT_IMPORT_SAMPLE_CSV], {
+      type: 'text/csv;charset=utf-8'
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'contoh-import-siswa.csv';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!form) return;
+    const invalid =
+      nisError(form.nis) ?? nisnError(form.nisn) ?? nameError(form.full_name);
+    if (invalid) {
+      setFormError(invalid);
+      return;
+    }
+
+    setBusy(true);
+    setFormError(null);
+    const payload = {
+      nis: form.nis.trim(),
+      nisn: form.nisn.trim() || null,
+      full_name: form.full_name.trim(),
+      class_id: form.class_id || null,
+      gender: form.gender || null,
+      date_of_birth: form.date_of_birth || null,
+      is_active: form.is_active
+    };
+
+    try {
+      const client = requireSupabase();
+      const result = form.id
+        ? await client.from('students').update(payload).eq('id', form.id)
+        : await client.from('students').insert(payload);
+      if (result.error) throw new Error(errorMessage(result.error));
+      setForm(null);
+      reload();
+    } catch (caught) {
+      setFormError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveImport = async () => {
+    const rows = studentWriteRows(importPreview);
+    if (rows.length === 0 || importBusy) return;
+
+    setImportBusy(true);
+    setImportError(null);
+    setImportResult(null);
+
+    let inserted = 0;
+    let updated = 0;
+    const failures: string[] = [];
+    const client = requireSupabase();
+
+    const insertBatch = async (batch: StudentWriteRow[]) => {
+      const payloads = batch.map((row) => row.payload);
+      const result = await client.from('students').insert(payloads);
+      if (!result.error) {
+        inserted += batch.length;
+        return;
+      }
+      // Satu baris bermasalah tidak boleh menggagalkan seluruh berkas.
+      for (const row of batch) {
+        const single = await client.from('students').insert(row.payload);
+        if (single.error) failures.push(`Baris ${row.rowNumber}: ${errorMessage(single.error)}`);
+        else inserted += 1;
+      }
+    };
+
+    try {
+      for (let index = 0; index < rows.length; index += IMPORT_CHUNK_SIZE) {
+        const batch = rows.slice(index, index + IMPORT_CHUNK_SIZE);
+        const toInsert = batch.filter((row) => !row.matchId);
+        const toUpdate = batch.filter((row) => row.matchId);
+
+        if (toInsert.length > 0) await insertBatch(toInsert);
+        for (const row of toUpdate) {
+          if (!row.matchId) continue;
+          const result = await client.from('students').update(row.payload).eq('id', row.matchId);
+          if (result.error) failures.push(`Baris ${row.rowNumber}: ${errorMessage(result.error)}`);
+          else updated += 1;
+        }
+      }
+
+      const parts = [
+        `${inserted} siswa ditambahkan`,
+        `${updated} diperbarui`
+      ];
+      if (failures.length > 0) parts.push(`${failures.length} gagal`);
+      setImportResult(parts.join(', ') + '.');
+      if (failures.length > 0) {
+        setImportError(
+          `${failures.slice(0, 5).join('\n')}${failures.length > 5 ? `\n… dan ${failures.length - 5} galat lainnya.` : ''}`
+        );
+      }
+      if (inserted + updated > 0) reload();
+    } catch (caught) {
+      setImportError(errorMessage(caught));
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Data Siswa"
+        subtitle="Data master siswa. Perubahan tersimpan langsung di Supabase."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={openImport}>
+              <Upload className="h-4 w-4" /> Impor dari perangkat
+            </Button>
+            <Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Tambah siswa</Button>
+          </div>
+        }
+      />
+      <ErrorBanner message={error} />
+      {loading && <LoadingState />}
+      {!loading && data && (
+        <Card>
+          <div className="mb-4 relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <TextInput
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Cari nama, NIS, atau NISN"
+              className="pl-9"
+              aria-label="Cari siswa"
+            />
+          </div>
+
+          {filtered.length === 0 ? (
+            <EmptyState
+              title={data.students.length === 0 ? 'Belum ada data siswa' : 'Tidak ada hasil pencarian'}
+              description="Tambahkan siswa satu per satu atau impor berkas CSV/TSV dari perangkat."
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead className="text-xs uppercase text-slate-500">
+                  <tr>
+                    <th className="py-2">NIS</th>
+                    <th className="py-2">Nama</th>
+                    <th className="py-2">Kelas</th>
+                    <th className="py-2">Status</th>
+                    <th className="py-2 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filtered.map((student) => (
+                    <tr key={student.id}>
+                      <td className="py-2 font-mono text-xs">{student.nis}</td>
+                      <td className="py-2 font-medium">
+                        {student.full_name}
+                        <span className="block text-xs text-slate-500">{student.nisn ?? 'NISN kosong'}</span>
+                      </td>
+                      <td className="py-2">
+                        {data.classes.find((item) => item.id === student.class_id)?.name ?? '-'}
+                      </td>
+                      <td className="py-2">
+                        <Badge tone={student.is_active ? 'success' : 'neutral'}>
+                          {student.is_active ? 'Aktif' : 'Nonaktif'}
+                        </Badge>
+                      </td>
+                      <td className="py-2 text-right">
+                        <Button variant="ghost" onClick={() => openForm(student)} aria-label={`Ubah ${student.full_name}`}>
+                          <Pencil className="h-4 w-4" /> Ubah
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      <Modal open={form !== null} title={form?.id ? 'Ubah data siswa' : 'Tambah siswa'} onClose={() => setForm(null)}>
+        {form && (
+          <form onSubmit={save} className="space-y-4" noValidate>
+            <ErrorBanner message={formError} />
+            <Field label="NIS">
+              <TextInput value={form.nis} onChange={(event) => setForm({ ...form, nis: event.target.value })} required />
+            </Field>
+            <Field label="NISN (opsional, 10 digit)">
+              <TextInput value={form.nisn} onChange={(event) => setForm({ ...form, nisn: event.target.value })} />
+            </Field>
+            <Field label="Nama lengkap">
+              <TextInput value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} required />
+            </Field>
+            <Field label="Kelas">
+              <SelectInput value={form.class_id} onChange={(event) => setForm({ ...form, class_id: event.target.value })}>
+                <option value="">Belum ditentukan</option>
+                {data?.classes.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </SelectInput>
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Jenis kelamin">
+                <SelectInput value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })}>
+                  <option value="">Belum ditentukan</option>
+                  <option value="male">Laki-laki</option>
+                  <option value="female">Perempuan</option>
+                </SelectInput>
+              </Field>
+              <Field label="Tanggal lahir">
+                <TextInput type="date" value={form.date_of_birth} onChange={(event) => setForm({ ...form, date_of_birth: event.target.value })} />
+              </Field>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={form.is_active}
+                onChange={(event) => setForm({ ...form, is_active: event.target.checked })}
+                className="h-4 w-4 accent-teal-700"
+              />
+              Siswa aktif
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="secondary" onClick={() => setForm(null)}>Batal</Button>
+              <Button type="submit" loading={busy}>Simpan</Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={importOpen} title="Impor data siswa dari perangkat" onClose={closeImport}>
+        <div className="space-y-4">
+          <ErrorBanner message={importError} />
+          {importResult && (
+            <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              {importResult}
+            </div>
+          )}
+
+          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-600">
+            <p className="flex items-center gap-2 font-medium text-slate-800">
+              <FileSpreadsheet className="h-4 w-4" /> Berkas .csv / .tsv
+            </p>
+            <p className="mt-1">
+              Dari Excel atau Google Sheets, pilih <strong>Simpan sebagai CSV</strong>. Kolom wajib: <strong>NIS</strong> dan <strong>Nama</strong>. Kolom opsional: NISN, Kelas, Jenis Kelamin, Tanggal Lahir, Status.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button type="button" onClick={() => fileInputRef.current?.click()} disabled={importBusy}>
+                <Upload className="h-4 w-4" /> Pilih berkas
+              </Button>
+              <Button type="button" variant="secondary" onClick={downloadSample} disabled={importBusy}>
+                <Download className="h-4 w-4" /> Contoh CSV
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setImportText(STUDENT_IMPORT_SAMPLE_CSV)} disabled={importBusy}>
+                Isi contoh
+              </Button>
+            </div>
+            {importFileName && <p className="mt-2 text-xs text-slate-500">Berkas: {importFileName}</p>}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"
+              onChange={readImportFile}
+              className="hidden"
+              aria-label="Pilih berkas CSV atau TSV"
+            />
+          </div>
+
+          <Field label="Atau tempel isi CSV/TSV" hint="Pemisah koma, titik koma, tab, atau pipa; tanda kutip ganda didukung.">
+            <TextareaInput
+              value={importText}
+              onChange={(event) => {
+                setImportText(event.target.value);
+                setImportFileName(null);
+                setImportResult(null);
+              }}
+              rows={4}
+              placeholder="NIS;NISN;Nama;Kelas;Jenis Kelamin;Tanggal Lahir;Status"
+              className="font-mono text-xs"
+            />
+          </Field>
+
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={updateExisting}
+              onChange={(event) => {
+                setUpdateExisting(event.target.checked);
+                setImportResult(null);
+              }}
+              className="mt-0.5 h-4 w-4 accent-teal-700"
+            />
+            <span>Perbarui siswa yang sudah ada (NIS/NISN cocok). Jika tidak dicentang, baris tersebut dilewati.</span>
+          </label>
+
+          {importPreview.message ? (
+            <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              {importPreview.message}
+            </div>
+          ) : importPreview.total > 0 ? (
+            <div>
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+                <Badge tone="info">{importPreview.total} baris</Badge>
+                <Badge tone="success">{importPreview.insertCount} baru</Badge>
+                <Badge tone="warning">{importPreview.updateCount} diperbarui</Badge>
+                <Badge tone={importPreview.skipCount ? 'danger' : 'neutral'}>{importPreview.skipCount} dilewati</Badge>
+              </div>
+              <div className="max-h-64 overflow-auto rounded-xl border border-slate-200">
+                <table className="w-full min-w-[620px] text-left text-xs">
+                  <thead className="sticky top-0 bg-slate-50 text-slate-500">
+                    <tr>
+                      <th className="px-2 py-2">Baris</th>
+                      <th className="px-2 py-2">NIS / NISN</th>
+                      <th className="px-2 py-2">Nama</th>
+                      <th className="px-2 py-2">Kelas</th>
+                      <th className="px-2 py-2">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {importPreview.rows.slice(0, 50).map((row) => (
+                      <tr key={row.rowNumber}>
+                        <td className="px-2 py-2 text-slate-500">{row.rowNumber}</td>
+                        <td className="px-2 py-2 font-mono">
+                          {row.nis}
+                          <span className="block text-slate-500">{row.nisn ?? '-'}</span>
+                        </td>
+                        <td className="px-2 py-2">
+                          {row.full_name || '-'}
+                          {row.errors.length > 0 && (
+                            <span className="block text-rose-600">{row.errors.join('; ')}</span>
+                          )}
+                          {row.warnings.length > 0 && (
+                            <span className="block text-amber-600">{row.warnings.join('; ')}</span>
+                          )}
+                        </td>
+                        <td className="px-2 py-2">{row.className || '-'}</td>
+                        <td className="px-2 py-2">
+                          <Badge
+                            tone={
+                              row.action === 'insert'
+                                ? 'success'
+                                : row.action === 'update'
+                                  ? 'warning'
+                                  : 'danger'
+                            }
+                          >
+                            {row.action === 'insert' ? 'Baru' : row.action === 'update' ? 'Ubah' : 'Lewati'}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {importPreview.rows.length > 50 && (
+                <p className="mt-1 text-xs text-slate-500">
+                  Menampilkan 50 baris pertama dari {importPreview.rows.length} baris.
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={closeImport} disabled={importBusy}>Tutup</Button>
+            <Button
+              type="button"
+              onClick={saveImport}
+              loading={importBusy}
+              disabled={studentWriteRows(importPreview).length === 0}
+            >
+              Simpan {studentWriteRows(importPreview).length || ''} siswa
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </>
+  );
+}

@@ -1,0 +1,337 @@
+import { QRCodeSVG } from 'qrcode.react';
+import {
+  calculateCodeLayout,
+  calculateTextSpace,
+  cardDimensions,
+  cardFontStack,
+  cardTextColor,
+  cardTextFontStack,
+  cardTextVariables,
+  effectiveCodeSize,
+  isHorizontalCodePosition,
+  renderCardText,
+  resolveCodePosition,
+  type CardTemplate
+} from '../lib/cardTemplate';
+import type { QrCodeRow, Student } from '../lib/types';
+import { CardBarcode } from './CardBarcode';
+import { FittingText } from './FittingText';
+
+export interface CardPrintItem {
+  student: Student;
+  qr: QrCodeRow;
+  classNameLabel: string;
+}
+
+interface StudentCardProps extends CardPrintItem {
+  template: CardTemplate;
+  schoolName: string;
+  logoUrl: string | null;
+}
+
+/** Satu kartu siswa. Semua ukuran memakai mm agar hasil cetak sesuai pengaturan. */
+export function StudentCard({ student, qr, classNameLabel, template, schoolName, logoUrl }: StudentCardProps) {
+  const { widthMm, heightMm } = cardDimensions(template);
+  const variables = cardTextVariables({
+    schoolName,
+    student,
+    classNameLabel,
+    startDate: template.startDate,
+    endDate: template.endDate,
+    dateFormat: template.dateFormat
+  });
+  const background =
+    template.backgroundStyle === 'gradient'
+      ? `linear-gradient(135deg, ${template.backgroundColor}, ${template.backgroundGradientTo})`
+      : template.backgroundColor;
+
+  const showCode = template.showCode;
+  const position = showCode ? resolveCodePosition(template) : null;
+  const horizontal = !position || isHorizontalCodePosition(position);
+  const codeFirst = position === 'left' || position === 'top';
+
+  // Satu perhitungan dipakai untuk pratinjau dan batas slider di UI.
+  const layout = showCode ? calculateCodeLayout(template) : null;
+  const codeSize = effectiveCodeSize(template);
+  const codePaddingPx = layout?.paddingPx ?? 0;
+  const codeLabelHeight = layout?.labelHeight ?? 0;
+  const detailLineHeight = Math.max(10, template.detailFontSize * 1.35);
+
+  // QR selalu kotak. Barcode boleh lebih lebar, tetapi tetap dibatasi ruang kartu.
+  const codeWidthPx = layout
+    ? template.codeType === 'qr'
+      ? codeSize + codePaddingPx
+      : Math.max(
+          40,
+          Math.min(
+            layout.innerWidth - codePaddingPx - (horizontal ? 40 : 0),
+            layout.innerWidth * (horizontal ? 0.6 : 1)
+          )
+        )
+    : 0;
+  const codeHeightPx = layout ? codeSize + codePaddingPx + codeLabelHeight : 0;
+
+  const space = calculateTextSpace(
+    template,
+    horizontal && showCode ? codeWidthPx : 0,
+    !horizontal && showCode ? codeHeightPx : 0
+  );
+
+  const detailCount = [template.showNis, template.showNisn && !!student.nisn, template.showClass].filter(
+    Boolean
+  ).length;
+  const nameHeight = template.showName
+    ? Math.max(detailLineHeight * 1.4, Math.min(space.middleHeight * 0.5, template.nameFontSize * 2.6))
+    : 0;
+  const detailHeight = detailCount
+    ? Math.max(9, Math.min(detailLineHeight, (space.middleHeight - nameHeight) / detailCount))
+    : 0;
+  const extraItems = [
+    template.showExtra1 && template.extraText1.trim() ? { text: template.extraText1, font: 'extra1' as const } : null,
+    template.showExtra2 && template.extraText2.trim() ? { text: template.extraText2, font: 'extra2' as const } : null,
+    template.showExtra3 && template.extraText3.trim() ? { text: template.extraText3, font: 'extra3' as const } : null
+  ].filter((item): item is { text: string; font: 'extra1' | 'extra2' | 'extra3' } => item !== null);
+  const extraLineHeight = extraItems.length ? space.extraHeight / extraItems.length : 0;
+
+  type TextElement = Parameters<typeof cardTextFontStack>[1];
+  const font = (element: TextElement) => cardTextFontStack(template, element);
+  const textColor = (element: TextElement) => cardTextColor(template, element);
+  const barcodeValue = student.nis || student.nisn || qr.payload;
+
+  const codeBlock = showCode && layout ? (
+    <div
+      style={{
+        flexShrink: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        alignSelf: horizontal ? undefined : 'center',
+        width: `${codeWidthPx}px`,
+        maxWidth: `${codeWidthPx}px`,
+        textAlign: 'center'
+      }}
+    >
+      <div
+        style={{
+          display: 'inline-flex',
+          maxWidth: '100%',
+          padding: `${codePaddingPx / 2}px`,
+          background: template.qrBackgroundColor,
+          borderRadius: '1.5mm'
+        }}
+      >
+        {template.codeType === 'qr' ? (
+          <QRCodeSVG
+            value={qr.payload}
+            size={codeSize}
+            level={template.qrErrorCorrection}
+            bgColor={template.qrBackgroundColor}
+            fgColor={template.qrColor}
+          />
+        ) : (
+          <CardBarcode
+            value={barcodeValue}
+            maxWidth={Math.max(30, codeWidthPx - codePaddingPx)}
+            maxHeight={Math.max(20, codeSize)}
+            color={template.qrColor}
+            background={template.qrBackgroundColor}
+          />
+        )}
+      </div>
+      {template.showQrLabel && (
+        <FittingText
+          text={renderCardText(template.qrLabelText, variables)}
+          baseSize={Math.max(7, template.detailFontSize - 1)}
+          fontFamily={font('codeLabel')}
+          color={textColor('codeLabel')}
+          maxHeight={codeLabelHeight}
+          textAlign="center"
+        />
+      )}
+    </div>
+  ) : null;
+
+  return (
+    <div
+      style={{
+        boxSizing: 'border-box',
+        position: 'relative',
+        width: `${widthMm}mm`,
+        height: `${heightMm}mm`,
+        overflow: 'hidden',
+        background,
+        border: `${template.borderWidth}px solid ${template.borderColor}`,
+        borderRadius: `${template.borderRadius}px`,
+        fontFamily: cardFontStack(template)
+      }}
+    >
+      {template.backgroundStyle === 'image' && template.backgroundImageDataUrl && (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: `url("${template.backgroundImageDataUrl}")`,
+            backgroundSize:
+              template.backgroundImageFit === 'stretch'
+                ? '100% 100%'
+                : template.backgroundImageFit === 'contain'
+                  ? 'contain'
+                  : 'cover',
+            backgroundPosition: 'center',
+            backgroundRepeat: 'no-repeat',
+            opacity: template.backgroundImageOpacity,
+            pointerEvents: 'none'
+          }}
+        />
+      )}
+
+      <div
+        style={{
+          boxSizing: 'border-box',
+          position: 'relative',
+          zIndex: 1,
+          width: '100%',
+          height: '100%',
+          padding: `${Math.min(4, heightMm / 12)}mm ${Math.min(4, widthMm / 20)}mm`,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: `${space.gapPx}px`,
+          color: template.textColor
+        }}
+      >
+        {(template.showLogo || template.showSchoolName) && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '2mm', height: `${space.headerHeight}px` }}>
+            {template.showLogo && logoUrl && (
+              <img
+                src={logoUrl}
+                alt=""
+                style={{ width: '6mm', height: '6mm', objectFit: 'contain', flexShrink: 0 }}
+              />
+            )}
+            {template.showSchoolName && (
+              <FittingText
+                text={renderCardText(template.schoolNameText, variables)}
+                baseSize={template.detailFontSize}
+                fontFamily={font('schoolName')}
+                color={textColor('schoolName')}
+                fontWeight={600}
+                maxHeight={space.headerHeight}
+              />
+            )}
+          </div>
+        )}
+
+        {template.showTitle && (
+          <FittingText
+            text={renderCardText(template.titleText, variables)}
+            baseSize={template.titleFontSize}
+            fontFamily={font('title')}
+            color={textColor('title')}
+            fontWeight={800}
+            letterSpacing="0.04em"
+            maxHeight={space.titleHeight}
+          />
+        )}
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: horizontal ? 'row' : 'column',
+            alignItems: horizontal ? 'center' : 'stretch',
+            gap: `${space.gapPx}px`,
+            height: `${space.middleHeight}px`,
+            minHeight: 0
+          }}
+        >
+          {codeFirst && codeBlock}
+
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              width: horizontal ? `${space.textWidth}px` : '100%'
+            }}
+          >
+            {template.showName && (
+              <FittingText
+                text={student.full_name}
+                baseSize={template.nameFontSize}
+                fontFamily={font('name')}
+                color={textColor('name')}
+                fontWeight={700}
+                maxHeight={nameHeight}
+              />
+            )}
+            {template.showNis && (
+              <FittingText
+                text={`NIS: ${student.nis}`}
+                baseSize={template.detailFontSize}
+                fontFamily={font('nis')}
+                color={textColor('nis')}
+                maxHeight={detailHeight}
+              />
+            )}
+            {template.showNisn && student.nisn && (
+              <FittingText
+                text={`NISN: ${student.nisn}`}
+                baseSize={template.detailFontSize}
+                fontFamily={font('nisn')}
+                color={textColor('nisn')}
+                maxHeight={detailHeight}
+              />
+            )}
+            {template.showClass && (
+              <FittingText
+                text={classNameLabel}
+                baseSize={template.detailFontSize}
+                fontFamily={font('className')}
+                color={textColor('className')}
+                fontWeight={600}
+                maxHeight={detailHeight}
+              />
+            )}
+          </div>
+
+          {!codeFirst && codeBlock}
+        </div>
+
+        {template.showPayload && (
+          <FittingText
+            text={qr.payload}
+            baseSize={Math.max(6, template.detailFontSize - 3)}
+            fontFamily={font('payload')}
+            color={textColor('payload')}
+            maxHeight={space.payloadHeight}
+            minSize={5}
+          />
+        )}
+
+        {template.footerText.trim() && (
+          <FittingText
+            text={renderCardText(template.footerText, variables)}
+            baseSize={Math.max(7, template.detailFontSize - 1)}
+            fontFamily={font('footer')}
+            color={textColor('footer')}
+            maxHeight={space.footerHeight}
+            minSize={5}
+          />
+        )}
+
+        {extraItems.map((item) => (
+          <FittingText
+            key={item.font}
+            text={renderCardText(item.text, variables)}
+            baseSize={template.detailFontSize}
+            fontFamily={font(item.font)}
+            color={textColor(item.font)}
+            maxHeight={extraLineHeight}
+            minSize={5}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}

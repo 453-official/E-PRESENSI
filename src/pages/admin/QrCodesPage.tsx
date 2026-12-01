@@ -1,0 +1,995 @@
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { CardPrintSheet } from '../../components/CardPrintSheet';
+import { StudentCard, type CardPrintItem } from '../../components/StudentCard';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  Field,
+  InfoBanner,
+  LoadingState,
+  PageHeader,
+  SelectInput,
+  TextInput
+} from '../../components/ui';
+import { useAsyncData } from '../../hooks/useAsyncData';
+import { useCardTemplate } from '../../hooks/useCardTemplate';
+import { useSchoolSettings } from '../../hooks/useSchoolSettings';
+import {
+  CARD_DATE_FORMATS,
+  CARD_FONTS,
+  CARD_PER_PAGE_OPTIONS,
+  CARD_SIZE_PRESETS,
+  CARD_TEXT_ELEMENTS,
+  FONT_GROUPS,
+  PAGE_FORMATS,
+  calculateCodeLayout,
+  cardDimensions,
+  effectiveCodeSize,
+  gridForCount,
+  pageDimensions,
+  resolveCodePosition,
+  type CardFont
+} from '../../lib/cardTemplate';
+import { imageFileToDataUrl } from '../../lib/cardImage';
+import { getClasses, getQrCodes, getStudents } from '../../lib/api';
+import { errorMessage, requireSupabase } from '../../lib/supabase';
+import { formatDateTimeJakarta } from '../../lib/time';
+
+function ToggleField({
+  label,
+  checked,
+  onChange
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex min-h-9 items-center gap-2 text-sm text-slate-700">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="h-4 w-4 accent-teal-700"
+      />
+      {label}
+    </label>
+  );
+}
+
+function ColorField({
+  label,
+  value,
+  onChange
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field label={label}>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          aria-label={label}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+        />
+        <TextInput value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} />
+      </div>
+    </Field>
+  );
+}
+
+function NumberField({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  unit,
+  onChange
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  unit?: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <Field label={unit ? `${label} (${unit})` : label}>
+      <TextInput
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => {
+          if (event.target.value === '') return;
+          const parsed = Number(event.target.value);
+          if (Number.isFinite(parsed)) onChange(parsed);
+        }}
+      />
+    </Field>
+  );
+}
+
+function FontField({
+  label,
+  family,
+  customStack,
+  color,
+  onFamilyChange,
+  onCustomStackChange,
+  onColorChange
+}: {
+  label: string;
+  family: CardFont;
+  customStack: string;
+  color?: string;
+  onFamilyChange: (family: CardFont) => void;
+  onCustomStackChange: (stack: string) => void;
+  onColorChange?: (color: string) => void;
+}) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3">
+      <Field label={label}>
+        <SelectInput value={family} onChange={(event) => onFamilyChange(event.target.value as CardFont)}>
+          {FONT_GROUPS.map((group) => (
+            <optgroup key={group} label={group}>
+              {Object.entries(CARD_FONTS)
+                .filter(([, font]) => font.group === group)
+                .map(([key, font]) => (
+                  <option key={key} value={key}>
+                    {font.label}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </SelectInput>
+      </Field>
+      {family === 'custom' && (
+        <div className="mt-2">
+          <Field label="Stack font sendiri" hint="Contoh: Bookman Old Style, Garamond, serif.">
+            <TextInput
+              value={customStack}
+              onChange={(event) => onCustomStackChange(event.target.value)}
+              placeholder="Verdana, Geneva, sans-serif"
+              maxLength={200}
+            />
+          </Field>
+        </div>
+      )}
+      {color && onColorChange && (
+        <div className="mt-2 flex items-center gap-2">
+          <span className="whitespace-nowrap text-xs text-slate-600">Warna</span>
+          <input
+            type="color"
+            aria-label={`Warna ${label}`}
+            value={color}
+            onChange={(event) => onColorChange(event.target.value)}
+            className="h-9 w-12 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+          />
+          <TextInput
+            aria-label={`Kode warna ${label}`}
+            value={color}
+            onChange={(event) => onColorChange(event.target.value)}
+            spellCheck={false}
+            maxLength={7}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TemplateSection({
+  title,
+  children,
+  open = false
+}: {
+  title: string;
+  children: ReactNode;
+  open?: boolean;
+}) {
+  return (
+    <details open={open} className="overflow-hidden rounded-xl border border-slate-200">
+      <summary className="cursor-pointer bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
+        {title}
+      </summary>
+      <div className="border-t border-slate-200 px-4 py-4">{children}</div>
+    </details>
+  );
+}
+
+export function QrCodesPage() {
+  const { data, loading, error, reload } = useAsyncData(async () => {
+    const [students, codes, classes] = await Promise.all([getStudents(), getQrCodes(), getClasses()]);
+    return { students, codes, classes };
+  }, []);
+  const { schoolName, logoUrl } = useSchoolSettings();
+  const { template, update, reset } = useCardTemplate();
+
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const [positionTouched, setPositionTouched] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
+
+  const activeCodes = data?.codes.filter((code) => code.is_active) ?? [];
+  const printItems: CardPrintItem[] = activeCodes.flatMap((code) => {
+    if (excluded.includes(code.id)) return [];
+    const student = data?.students.find((item) => item.id === code.student_id);
+    if (!student) return [];
+    const classNameLabel = data?.classes.find((item) => item.id === student.class_id)?.name ?? '';
+    return [{ student, qr: code, classNameLabel }];
+  });
+
+  const card = cardDimensions(template);
+  const page = pageDimensions(template);
+  const grid = gridForCount(template.cardsPerPage);
+  const codeLayout = calculateCodeLayout(template);
+  const codeEffectiveSize = effectiveCodeSize(template);
+  const resolvedPosition = resolveCodePosition(template);
+  const positionLabel =
+    resolvedPosition === 'left'
+      ? 'kiri'
+      : resolvedPosition === 'right'
+        ? 'kanan'
+        : resolvedPosition === 'top'
+          ? 'atas'
+          : 'bawah';
+
+  // Bila posisi diubah dari panel pengaturan, tampilkan pratinjau yang berubah.
+  useEffect(() => {
+    if (!positionTouched) return;
+    previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [template.codePosition, positionTouched]);
+
+  const handleBackgroundImage = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setImageError(null);
+    setImageBusy(true);
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      update({ backgroundImageDataUrl: dataUrl, backgroundStyle: 'image' });
+    } catch (caught) {
+      setImageError(errorMessage(caught));
+    } finally {
+      event.target.value = '';
+      setImageBusy(false);
+    }
+  };
+
+  const issue = async (studentId: string) => {
+    setBusyId(studentId);
+    setActionError(null);
+    try {
+      const { error: rpcError } = await requireSupabase().rpc('issue_student_qr_code', {
+        p_student_id: studentId
+      });
+      if (rpcError) throw new Error(errorMessage(rpcError));
+      reload();
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Kartu QR Code"
+        subtitle="Kartu QR unik per siswa. Template bisa diatur, lalu dicetak langsung dari browser."
+        action={
+          <Button onClick={() => window.print()} disabled={!printItems.length}>
+            Cetak {printItems.length} kartu
+          </Button>
+        }
+      />
+      <ErrorBanner message={error ?? actionError ?? imageError} />
+      {loading && <LoadingState />}
+      {!loading && data && (
+        <div className="space-y-5">
+          <Card>
+            <h2 className="font-semibold text-slate-900">Pilih kartu & pratinjau</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Semua kartu aktif dipilih. Centang untuk menyertakan/mengecualikan kartu saat dicetak.
+            </p>
+            {activeCodes.length === 0 ? (
+              <EmptyState
+                title="Belum ada kartu QR aktif"
+                description="Terbitkan kartu melalui daftar siswa di bawah, lalu kartu dapat dicetak di sini."
+              />
+            ) : (
+              <>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button variant="secondary" onClick={() => setExcluded([])}>
+                    Pilih semua
+                  </Button>
+                  <Button variant="ghost" onClick={() => setExcluded(activeCodes.map((code) => code.id))}>
+                    Kosongkan pilihan
+                  </Button>
+                  <span className="self-center text-sm text-slate-500">{printItems.length} kartu dipilih</span>
+                </div>
+                <div className="mt-3 max-h-52 overflow-y-auto rounded-xl border border-slate-200">
+                  <div className="grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {activeCodes.map((code) => {
+                      const student = data.students.find((item) => item.id === code.student_id);
+                      const checked = !excluded.includes(code.id);
+                      return (
+                        <label key={code.id} className="flex items-center gap-2 text-sm text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setExcluded((current) =>
+                                checked ? [...current, code.id] : current.filter((id) => id !== code.id)
+                              )
+                            }
+                            className="h-4 w-4 shrink-0 accent-teal-700"
+                          />
+                          <span className="truncate">{student?.full_name ?? code.student_id}</span>
+                          <span className="ml-auto shrink-0 text-xs text-slate-400">{student?.nis ?? '-'}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div ref={previewRef} className="mt-4 overflow-x-auto rounded-xl bg-slate-100 p-4">
+                  {printItems.length === 0 ? (
+                    <p className="py-6 text-center text-sm text-slate-500">Pilih minimal satu kartu untuk pratinjau.</p>
+                  ) : (
+                    <div className="flex w-max flex-wrap gap-4">
+                      {printItems.slice(0, 6).map((item) => (
+                        <div key={item.qr.id} className="shrink-0 shadow-md">
+                          <StudentCard
+                            student={item.student}
+                            qr={item.qr}
+                            classNameLabel={item.classNameLabel}
+                            template={template}
+                            schoolName={schoolName}
+                            logoUrl={logoUrl}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {printItems.length > 6 && (
+                    <p className="mt-3 text-xs text-slate-500">
+                      Menampilkan 6 kartu pertama. {printItems.length - 6} kartu lain tetap ikut dicetak.
+                    </p>
+                  )}
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  Lembar cetak otomatis memakai {template.pageFormat} {template.pageOrientation} · {template.cardsPerPage}{' '}
+                  kartu/halaman ({grid.columns} kolom × {grid.rows} baris). Ukuran kartu {card.widthMm.toFixed(1)} ×{' '}
+                  {card.heightMm.toFixed(1)} mm; kertas {page.widthMm} × {page.heightMm} mm.
+                </p>
+              </>
+            )}
+          </Card>
+
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-semibold text-slate-900">Template kartu</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Pengaturan tersimpan di perangkat ini dan langsung dipakai untuk pratinjau serta cetak.
+                </p>
+              </div>
+              <Button variant="secondary" onClick={reset}>
+                Kembalikan bawaan
+              </Button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <TemplateSection title="Ukuran & orientasi kartu" open>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <Field
+                    label="Ukuran kartu"
+                    hint={`Hasil: ${card.widthMm.toFixed(1)} × ${card.heightMm.toFixed(1)} mm`}
+                  >
+                    <SelectInput
+                      value={template.sizePreset}
+                      onChange={(event) =>
+                        update({ sizePreset: event.target.value as typeof template.sizePreset })
+                      }
+                    >
+                      {Object.entries(CARD_SIZE_PRESETS).map(([key, preset]) => (
+                        <option key={key} value={key}>
+                          {preset.label}
+                        </option>
+                      ))}
+                      <option value="custom">Ukuran sendiri (custom)</option>
+                    </SelectInput>
+                  </Field>
+                  <Field label="Orientasi kartu">
+                    <SelectInput
+                      value={template.orientation}
+                      onChange={(event) =>
+                        update({ orientation: event.target.value as typeof template.orientation })
+                      }
+                    >
+                      <option value="landscape">Lanskap (lebar)</option>
+                      <option value="portrait">Potret (tinggi)</option>
+                    </SelectInput>
+                  </Field>
+                  {template.sizePreset === 'custom' && (
+                    <>
+                      <NumberField
+                        label="Lebar"
+                        unit="mm"
+                        min={30}
+                        max={150}
+                        step={0.5}
+                        value={template.widthMm}
+                        onChange={(widthMm) => update({ widthMm })}
+                      />
+                      <NumberField
+                        label="Tinggi"
+                        unit="mm"
+                        min={25}
+                        max={120}
+                        step={0.5}
+                        value={template.heightMm}
+                        onChange={(heightMm) => update({ heightMm })}
+                      />
+                    </>
+                  )}
+                </div>
+              </TemplateSection>
+
+              <TemplateSection title="Teks yang tampil di kartu">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Teks nama sekolah" hint="Variabel: {school}, {date}, {startDate}, {endDate}">
+                    <TextInput
+                      value={template.schoolNameText}
+                      onChange={(event) => update({ schoolNameText: event.target.value })}
+                    />
+                  </Field>
+                  <Field label="Judul kartu" hint="Variabel: {school}, {name}, {class}, {startDate}, {endDate}">
+                    <TextInput value={template.titleText} onChange={(event) => update({ titleText: event.target.value })} />
+                  </Field>
+                  <Field label="Teks bawah kartu" hint="Variabel: {date}, {startDate}, {endDate}">
+                    <TextInput value={template.footerText} onChange={(event) => update({ footerText: event.target.value })} />
+                  </Field>
+                  <Field label="Label di bawah kode">
+                    <TextInput value={template.qrLabelText} onChange={(event) => update({ qrLabelText: event.target.value })} />
+                  </Field>
+                  <Field label="Format tanggal" hint="Dipakai untuk {startDate} dan {endDate}.">
+                    <SelectInput
+                      value={template.dateFormat}
+                      onChange={(event) => update({ dateFormat: event.target.value as typeof template.dateFormat })}
+                    >
+                      {CARD_DATE_FORMATS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label} · {option.example}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                  <Field label="Tanggal mulai berlaku">
+                    <TextInput
+                      type="date"
+                      value={template.startDate}
+                      onChange={(event) => update({ startDate: event.target.value })}
+                    />
+                  </Field>
+                  <Field label="Tanggal berakhir">
+                    <TextInput
+                      type="date"
+                      value={template.endDate}
+                      onChange={(event) => update({ endDate: event.target.value })}
+                    />
+                  </Field>
+                  <Field label="Teks tambahan 1" hint="Variabel sama seperti teks bawah.">
+                    <TextInput
+                      value={template.extraText1}
+                      onChange={(event) => update({ extraText1: event.target.value })}
+                      placeholder="Contoh: Berlaku untuk tahun pelajaran {startDate} - {endDate}"
+                    />
+                  </Field>
+                  <Field label="Teks tambahan 2">
+                    <TextInput
+                      value={template.extraText2}
+                      onChange={(event) => update({ extraText2: event.target.value })}
+                    />
+                  </Field>
+                  <Field label="Teks tambahan 3">
+                    <TextInput
+                      value={template.extraText3}
+                      onChange={(event) => update({ extraText3: event.target.value })}
+                    />
+                  </Field>
+                </div>
+                <div className="mt-4 grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <ToggleField
+                    label="Tampilkan logo sekolah"
+                    checked={template.showLogo}
+                    onChange={(showLogo) => update({ showLogo })}
+                  />
+                  <ToggleField
+                    label="Tampilkan nama sekolah"
+                    checked={template.showSchoolName}
+                    onChange={(showSchoolName) => update({ showSchoolName })}
+                  />
+                  <ToggleField
+                    label="Tampilkan judul kartu"
+                    checked={template.showTitle}
+                    onChange={(showTitle) => update({ showTitle })}
+                  />
+                  <ToggleField
+                    label="Tampilkan nama siswa"
+                    checked={template.showName}
+                    onChange={(showName) => update({ showName })}
+                  />
+                  <ToggleField label="Tampilkan NIS" checked={template.showNis} onChange={(showNis) => update({ showNis })} />
+                  <ToggleField
+                    label="Tampilkan NISN"
+                    checked={template.showNisn}
+                    onChange={(showNisn) => update({ showNisn })}
+                  />
+                  <ToggleField
+                    label="Tampilkan kelas"
+                    checked={template.showClass}
+                    onChange={(showClass) => update({ showClass })}
+                  />
+                  <ToggleField
+                    label="Tampilkan label kode"
+                    checked={template.showQrLabel}
+                    onChange={(showQrLabel) => update({ showQrLabel })}
+                  />
+                  <ToggleField
+                    label="Tampilkan isi payload kode"
+                    checked={template.showPayload}
+                    onChange={(showPayload) => update({ showPayload })}
+                  />
+                  <ToggleField
+                    label="Tampilkan QR/barcode"
+                    checked={template.showCode}
+                    onChange={(showCode) => update({ showCode })}
+                  />
+                  <ToggleField
+                    label="Tampilkan teks tambahan 1"
+                    checked={template.showExtra1}
+                    onChange={(showExtra1) => update({ showExtra1 })}
+                  />
+                  <ToggleField
+                    label="Tampilkan teks tambahan 2"
+                    checked={template.showExtra2}
+                    onChange={(showExtra2) => update({ showExtra2 })}
+                  />
+                  <ToggleField
+                    label="Tampilkan teks tambahan 3"
+                    checked={template.showExtra3}
+                    onChange={(showExtra3) => update({ showExtra3 })}
+                  />
+                </div>
+              </TemplateSection>
+
+              <TemplateSection title="Warna & background">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <Field label="Jenis background">
+                    <SelectInput
+                      value={template.backgroundStyle}
+                      onChange={(event) =>
+                        update({ backgroundStyle: event.target.value as typeof template.backgroundStyle })
+                      }
+                    >
+                      <option value="gradient">Gradasi dua warna</option>
+                      <option value="solid">Warna polos</option>
+                      <option value="image">Gambar dari perangkat</option>
+                    </SelectInput>
+                  </Field>
+                  <ColorField
+                    label="Warna background utama"
+                    value={template.backgroundColor}
+                    onChange={(backgroundColor) => update({ backgroundColor })}
+                  />
+                  {template.backgroundStyle === 'gradient' && (
+                    <ColorField
+                      label="Warna background akhir"
+                      value={template.backgroundGradientTo}
+                      onChange={(backgroundGradientTo) => update({ backgroundGradientTo })}
+                    />
+                  )}
+                  {template.backgroundStyle === 'image' && (
+                    <>
+                      <Field
+                        label="Gambar background"
+                        hint="Dipilih dari HP/laptop. Otomatis dikompresi agar tetap tersimpan di perangkat."
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/gif"
+                            aria-label="Pilih gambar background"
+                            onChange={(event) => void handleBackgroundImage(event)}
+                            className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-teal-700 file:px-3 file:text-sm file:font-semibold file:text-white"
+                          />
+                          {template.backgroundImageDataUrl && (
+                            <>
+                              <img
+                                src={template.backgroundImageDataUrl}
+                                alt="Pratinjau background"
+                                className="h-12 w-16 rounded border border-slate-200 object-cover"
+                              />
+                              <Button
+                                variant="secondary"
+                                onClick={() => update({ backgroundImageDataUrl: null })}
+                              >
+                                Hapus gambar
+                              </Button>
+                            </>
+                          )}
+                          {imageBusy && <span className="text-xs text-slate-500">Memproses gambar…</span>}
+                        </div>
+                      </Field>
+                      <Field label="Cara gambar mengisi kartu">
+                        <SelectInput
+                          value={template.backgroundImageFit}
+                          onChange={(event) =>
+                            update({ backgroundImageFit: event.target.value as typeof template.backgroundImageFit })
+                          }
+                        >
+                          <option value="cover">Penuh (crop)</option>
+                          <option value="contain">Sesuai (tanpa crop)</option>
+                          <option value="stretch">Regangkan</option>
+                        </SelectInput>
+                      </Field>
+                      <NumberField
+                        label="Ketajaman gambar"
+                        unit="%"
+                        min={5}
+                        max={100}
+                        step={5}
+                        value={Math.round(template.backgroundImageOpacity * 100)}
+                        onChange={(value) => update({ backgroundImageOpacity: value / 100 })}
+                      />
+                    </>
+                  )}
+                  <ColorField
+                    label="Warna aksen (judul)"
+                    value={template.accentColor}
+                    onChange={(accentColor) => update({ accentColor })}
+                  />
+                  <ColorField
+                    label="Warna teks utama"
+                    value={template.textColor}
+                    onChange={(textColor) => update({ textColor })}
+                  />
+                  <ColorField
+                    label="Warna teks pendukung"
+                    value={template.mutedTextColor}
+                    onChange={(mutedTextColor) => update({ mutedTextColor })}
+                  />
+                  <ColorField
+                    label="Warna garis tepi"
+                    value={template.borderColor}
+                    onChange={(borderColor) => update({ borderColor })}
+                  />
+                  <ColorField
+                    label="Warna latar kode"
+                    value={template.qrBackgroundColor}
+                    onChange={(qrBackgroundColor) => update({ qrBackgroundColor })}
+                  />
+                  <ColorField label="Warna kode" value={template.qrColor} onChange={(qrColor) => update({ qrColor })} />
+                  <NumberField
+                    label="Ketebalan garis tepi"
+                    unit="px"
+                    min={0}
+                    max={8}
+                    value={template.borderWidth}
+                    onChange={(borderWidth) => update({ borderWidth })}
+                  />
+                  <NumberField
+                    label="Lengkung sudut"
+                    unit="px"
+                    min={0}
+                    max={30}
+                    value={template.borderRadius}
+                    onChange={(borderRadius) => update({ borderRadius })}
+                  />
+                </div>
+              </TemplateSection>
+
+              <TemplateSection title="Jenis kode, font & ukuran teks">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <Field
+                    label="Jenis kode pada kartu"
+                    hint="Barcode Code 128 berisi NIS siswa; scanner sudah mengenali NIS/NISN maupun payload QR."
+                  >
+                    <SelectInput
+                      value={template.codeType}
+                      onChange={(event) => update({ codeType: event.target.value as typeof template.codeType })}
+                    >
+                      <option value="qr">QR code</option>
+                      <option value="barcode">Barcode 1D (Code 128)</option>
+                    </SelectInput>
+                  </Field>
+                  <Field
+                    label="Ukuran kode"
+                    hint={`Otomatis ${codeLayout.autoSize} px · maksimal ${codeLayout.maxSize} px · dipakai ${codeEffectiveSize} px`}
+                  >
+                    <SelectInput
+                      value={template.codeSizing}
+                      onChange={(event) => update({ codeSizing: event.target.value as typeof template.codeSizing })}
+                    >
+                      <option value="auto">Otomatis mengikuti kartu</option>
+                      <option value="fixed">Ukuran manual</option>
+                    </SelectInput>
+                  </Field>
+                  <Field
+                    label="Posisi kode"
+                    hint={
+                      !template.showCode
+                        ? 'Kode sedang dinonaktifkan.'
+                        : template.codePosition === 'auto'
+                          ? `Otomatis memilih ${positionLabel} sesuai ukuran kartu (${card.widthMm} × ${card.heightMm} mm).`
+                          : `Kode ditempatkan di ${positionLabel} kartu.`
+                    }
+                  >
+                    <SelectInput
+                      value={template.codePosition}
+                      onChange={(event) => {
+                        update({ codePosition: event.target.value as typeof template.codePosition });
+                        setPositionTouched(true);
+                      }}
+                    >
+                      <option value="auto">Otomatis (ikuti desain)</option>
+                      <option value="left">Kiri</option>
+                      <option value="right">Kanan</option>
+                      <option value="top">Atas</option>
+                      <option value="bottom">Bawah</option>
+                    </SelectInput>
+                  </Field>
+                  <FontField
+                    label="Font bawaan"
+                    family={template.fontFamily}
+                    customStack={template.customFontStack}
+                    onFamilyChange={(fontFamily) => update({ fontFamily })}
+                    onCustomStackChange={(customFontStack) => update({ customFontStack })}
+                  />
+                  <NumberField
+                    label="Ukuran judul"
+                    unit="px"
+                    min={7}
+                    max={22}
+                    value={template.titleFontSize}
+                    onChange={(titleFontSize) => update({ titleFontSize })}
+                  />
+                  <NumberField
+                    label="Ukuran nama siswa"
+                    unit="px"
+                    min={9}
+                    max={28}
+                    value={template.nameFontSize}
+                    onChange={(nameFontSize) => update({ nameFontSize })}
+                  />
+                  <NumberField
+                    label="Ukuran teks detail"
+                    unit="px"
+                    min={7}
+                    max={18}
+                    value={template.detailFontSize}
+                    onChange={(detailFontSize) => update({ detailFontSize })}
+                  />
+                  <NumberField
+                    label="Ukuran kode (manual)"
+                    unit="px"
+                    min={16}
+                    max={codeLayout.maxSize}
+                    step={1}
+                    value={Math.min(template.qrSize, codeLayout.maxSize)}
+                    onChange={(qrSize) => update({ qrSize })}
+                  />
+                  <Field label="Tingkat koreksi QR" hint="M default; H lebih tahan rusak tapi lebih padat.">
+                    <SelectInput
+                      value={template.qrErrorCorrection}
+                      onChange={(event) =>
+                        update({ qrErrorCorrection: event.target.value as typeof template.qrErrorCorrection })
+                      }
+                    >
+                      <option value="L">L · rendah</option>
+                      <option value="M">M · sedang</option>
+                      <option value="Q">Q · tinggi</option>
+                      <option value="H">H · sangat tinggi</option>
+                    </SelectInput>
+                  </Field>
+                </div>
+                <InfoBanner>
+                  Mode <strong>Otomatis</strong> menyesuaikan kode dengan ukuran kartu, orientasi, posisi, dan teks yang
+                  ditampilkan, sehingga QR/barcode tidak menutupi data siswa. Mode <strong>Manual</strong> memakai ukuran
+                  yang Anda masukkan sampai batas maksimal di atas; batas tersebut dihitung ulang saat kartu, posisi,
+                  atau teks diubah agar tampilan tetap rapi.
+                </InfoBanner>
+              </TemplateSection>
+
+              <TemplateSection title="Font per elemen teks">
+                <InfoBanner>
+                  Setiap teks yang tampil bisa memakai font dan <strong>warna huruf</strong> berbeda. Ukuran huruf
+                  otomatis menyesuaikan ukuran kartu dan teks dibungkus, bukan dipotong, sehingga tidak ada huruf yang
+                  hilang saat dicetak.
+                </InfoBanner>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {CARD_TEXT_ELEMENTS.map(({ key, label }) => (
+                    <FontField
+                      key={key}
+                      label={label}
+                      family={template.textFonts[key] as CardFont}
+                      customStack={template.textCustomFonts[key] ?? template.customFontStack}
+                      color={template.textColors[key] ?? template.textColor}
+                      onFamilyChange={(family) =>
+                        update({ textFonts: { ...template.textFonts, [key]: family } })
+                      }
+                      onCustomStackChange={(stack) =>
+                        update({ textCustomFonts: { ...template.textCustomFonts, [key]: stack } })
+                      }
+                      onColorChange={(color) =>
+                        update({ textColors: { ...template.textColors, [key]: color } })
+                      }
+                    />
+                  ))}
+                </div>
+              </TemplateSection>
+
+              <TemplateSection title="Format cetak">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <Field label="Ukuran kertas">
+                    <SelectInput
+                      value={template.pageFormat}
+                      onChange={(event) => update({ pageFormat: event.target.value as typeof template.pageFormat })}
+                    >
+                      {Object.entries(PAGE_FORMATS).map(([key, format]) => (
+                        <option key={key} value={key}>
+                          {format.label}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                  <Field label="Orientasi kertas">
+                    <SelectInput
+                      value={template.pageOrientation}
+                      onChange={(event) =>
+                        update({ pageOrientation: event.target.value as typeof template.pageOrientation })
+                      }
+                    >
+                      <option value="portrait">Potret</option>
+                      <option value="landscape">Lanskap</option>
+                    </SelectInput>
+                  </Field>
+                  <Field label="Jumlah kartu per halaman">
+                    <SelectInput
+                      value={template.cardsPerPage}
+                      onChange={(event) => update({ cardsPerPage: Number(event.target.value) })}
+                    >
+                      {CARD_PER_PAGE_OPTIONS.map((count) => (
+                        <option key={count} value={count}>
+                          {count} kartu ({gridForCount(count).columns} × {gridForCount(count).rows})
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                  <NumberField
+                    label="Margin halaman"
+                    unit="mm"
+                    min={0}
+                    max={25}
+                    step={0.5}
+                    value={template.pageMarginMm}
+                    onChange={(pageMarginMm) => update({ pageMarginMm })}
+                  />
+                  <NumberField
+                    label="Jarak antar kartu"
+                    unit="mm"
+                    min={0}
+                    max={20}
+                    step={0.5}
+                    value={template.gapMm}
+                    onChange={(gapMm) => update({ gapMm })}
+                  />
+                  <ToggleField
+                    label="Tampilkan garis potong"
+                    checked={template.cutMarks}
+                    onChange={(cutMarks) => update({ cutMarks })}
+                  />
+                </div>
+                <InfoBanner>
+                  Klik <strong>Cetak</strong> pada dialog browser dan pilih kertas sesuai template. Kartu yang tidak muat
+                  otomatis diperkecil agar tetap berada dalam halaman. Nonaktifkan “Headers and footers” pada dialog cetak
+                  bila ingin hasil tanpa header browser.
+                </InfoBanner>
+              </TemplateSection>
+            </div>
+          </Card>
+
+          <Card>
+            <h2 className="mb-3 font-semibold text-slate-900">Kartu aktif</h2>
+            {activeCodes.length === 0 ? (
+              <EmptyState title="Belum ada kartu QR aktif" description="Terbitkan kartu melalui daftar siswa di bawah." />
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {activeCodes.map((code) => {
+                  const student = data.students.find((item) => item.id === code.student_id);
+                  return (
+                    <div key={code.id} className="rounded-xl border border-slate-200 p-4 text-center">
+                      <p className="font-semibold text-slate-900">{student?.full_name ?? 'Siswa tidak ditemukan'}</p>
+                      <p className="mb-3 text-xs text-slate-500">{student?.nis ?? '-'}</p>
+                      <p className="mt-2 text-xs text-slate-500">Diterbitkan {formatDateTimeJakarta(code.issued_at)}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          <Card>
+            <h2 className="mb-3 font-semibold text-slate-900">Daftar siswa</h2>
+            {data.students.filter((student) => student.is_active).length === 0 ? (
+              <EmptyState title="Belum ada siswa aktif" description="Tambahkan siswa di menu Data Siswa." />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-left text-sm">
+                  <thead className="text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="py-2">Siswa</th>
+                      <th className="py-2">Kartu</th>
+                      <th className="py-2 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.students
+                      .filter((student) => student.is_active)
+                      .map((student) => {
+                        const active = data.codes.find((code) => code.student_id === student.id && code.is_active);
+                        return (
+                          <tr key={student.id}>
+                            <td className="py-2 font-medium">
+                              {student.full_name}
+                              <span className="block text-xs text-slate-500">{student.nis}</span>
+                            </td>
+                            <td className="py-2">
+                              {active ? <Badge tone="success">Aktif</Badge> : <Badge>Belum ada</Badge>}
+                            </td>
+                            <td className="py-2 text-right">
+                              <Button
+                                variant={active ? 'secondary' : 'primary'}
+                                loading={busyId === student.id}
+                                onClick={() => issue(student.id)}
+                              >
+                                <RefreshCw className="h-4 w-4" />
+                                {active ? 'Terbitkan ulang' : 'Terbitkan'}
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      <CardPrintSheet
+        items={printItems}
+        template={template}
+        schoolName={schoolName}
+        logoUrl={logoUrl}
+      />
+    </>
+  );
+}

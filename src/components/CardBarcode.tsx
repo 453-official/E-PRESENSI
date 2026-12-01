@@ -1,0 +1,58 @@
+import JsBarcode from 'jsbarcode';
+import { useEffect, useRef, useState } from 'react';
+
+interface CardBarcodeProps {
+  value: string;
+  maxWidth: number;
+  maxHeight: number;
+  color: string;
+  background: string;
+}
+
+/** Barcode Code 128 yang otomatis menyusut mengikuti ruang kartu. */
+export function CardBarcode({ value, maxWidth, maxHeight, color, background }: CardBarcodeProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    try {
+      JsBarcode(svg, value, {
+        format: 'CODE128',
+        width: 2,
+        height: Math.max(30, Math.round(maxHeight)),
+        displayValue: false,
+        margin: 0,
+        lineColor: color,
+        background,
+        flat: true
+      });
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }, [value, maxHeight, color, background]);
+
+  if (failed) {
+    return (
+      <span style={{ fontSize: 9, color, wordBreak: 'break-all', maxWidth }} aria-label={`Barcode ${value}`}>
+        {value}
+      </span>
+    );
+  }
+
+  return (
+    <svg
+      ref={svgRef}
+      role="img"
+      aria-label={`Barcode ${value}`}
+      style={{
+        display: 'block',
+        height: 'auto',
+        maxWidth: `${maxWidth}px`,
+        maxHeight: `${maxHeight}px`
+      }}
+    />
+  );
+}

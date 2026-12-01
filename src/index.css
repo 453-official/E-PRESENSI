@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    background: #f8fafc;
+    color: #0f172a;
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+}
+
+/* Lembar cetak kartu dibuat lewat portal ke body, jadi tidak ikut tersembunyi bersama aplikasi. */
+.print-sheet-root {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    margin: 0;
+    background: #fff !important;
+  }
+
+  #root {
+    display: none !important;
+  }
+
+  .print-sheet-root {
+    display: block !important;
+  }
+
+  .print-sheet-root *,
+  .print-sheet-root *::before,
+  .print-sheet-root *::after {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-page {
+    overflow: hidden;
+  }
+}

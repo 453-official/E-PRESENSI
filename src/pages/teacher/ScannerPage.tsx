@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { Badge, Button, Card, ErrorBanner, InfoBanner, LoadingState, PageHeader } from '../../components/ui';
+import { QrScanner } from '../../components/QrScanner';
+import { useAsyncData } from '../../hooks/useAsyncData';
+import { useQrAttendance } from '../../hooks/useQrAttendance';
+import { getDeviceIdentifier } from '../../lib/device';
+import { DB_NAME, countPendingAttendance } from '../../lib/offline/db';
+import type { SessionType } from '../../lib/types';
+import { sessionLabel } from '../../lib/validation';
+
+export function ScannerPage() {
+  const { data: queueCount, loading, error: loadError, reload } = useAsyncData(
+    () => countPendingAttendance(),
+    []
+  );
+  const [sessionType, setSessionTypeState] = useState<SessionType>('check_in');
+  const { online, handlePayload, processing, result, clearResult } = useQrAttendance(sessionType, reload);
+
+  return (
+    <>
+      <PageHeader
+        title="Scanner QR"
+        subtitle="Kamera aktif otomatis. Pindai kartu QR/barcode siswa untuk presensi masuk atau pulang."
+      />
+      <ErrorBanner message={loadError} />
+
+      <Card>
+        <h2 className="font-semibold text-slate-900">Jenis presensi</h2>
+        <p className="mt-1 text-sm text-slate-500">Pilih sesi sebelum memindai kartu.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(['check_in', 'check_out'] as SessionType[]).map((type) => (
+            <Button
+              key={type}
+              variant={sessionType === type ? 'primary' : 'secondary'}
+              aria-pressed={sessionType === type}
+              onClick={() => {
+                setSessionTypeState(type);
+                clearResult();
+              }}
+            >
+              {sessionLabel(type)}
+            </Button>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Badge tone={online ? 'success' : 'warning'}>
+            {online ? 'Online · langsung tersimpan' : 'Offline · masuk antrean'}
+          </Badge>
+          {processing && <span className="text-sm text-slate-500">Memproses kartu…</span>}
+        </div>
+
+        <div className="mt-4">
+          <QrScanner onPayload={(payload) => void handlePayload(payload)} />
+        </div>
+
+        {result && (
+          <div
+            role="status"
+            className={`mt-4 rounded-xl border px-4 py-3 text-sm ${
+              result.tone === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-amber-200 bg-amber-50 text-amber-900'
+            }`}
+          >
+            <p className="font-semibold">{result.title}</p>
+            <p className="mt-1 text-xs">{result.detail}</p>
+          </div>
+        )}
+      </Card>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Card>
+          <h2 className="font-semibold text-slate-900">Kesiapan perangkat</h2>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-slate-500">Koneksi</dt>
+              <dd><Badge tone={online ? 'success' : 'warning'}>{online ? 'Online' : 'Offline'}</Badge></dd>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-slate-500">Penyimpanan antrean</dt>
+              <dd className="font-mono text-xs">{DB_NAME}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-slate-500">Antrean tertunda</dt>
+              <dd>
+                {loading ? (
+                  <LoadingState label="" />
+                ) : (
+                  <span className="font-semibold">{queueCount ?? 0}</span>
+                )}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-slate-500">ID perangkat</dt>
+              <dd className="break-all font-mono text-xs">{getDeviceIdentifier()}</dd>
+            </div>
+          </dl>
+        </Card>
+
+        <Card>
+          <h2 className="font-semibold text-slate-900">Catatan pemindaian</h2>
+          <InfoBanner>
+            Kartu divalidasi terhadap data siswa dan kartu aktif di database. Jadwal kelas dipakai
+            untuk menentukan batas keterlambatan; tanpa jadwal, presensi tetap tercatat sebagai hadir.
+          </InfoBanner>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
+            <li>Presensi ganda untuk siswa dan sesi yang sama ditolak.</li>
+            <li>Saat offline, kartu disimpan di antrean lalu dikirim dari halaman Sinkronisasi.</li>
+            <li>Kartu yang sudah dicabut tidak dapat dipakai.</li>
+          </ul>
+        </Card>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,774 @@
+import { todayInJakarta } from './time';
+import type { Student } from './types';
+
+export type CardSizePreset = 'id-card' | 'card-small' | 'card-large' | 'custom';
+export type CardOrientation = 'landscape' | 'portrait';
+export type CardBackgroundStyle = 'solid' | 'gradient' | 'image';
+export type BackgroundImageFit = 'cover' | 'contain' | 'stretch';
+export type CardCodeType = 'qr' | 'barcode';
+export type CodeSizing = 'auto' | 'fixed';
+export type CodePosition = 'auto' | 'left' | 'right' | 'top' | 'bottom';
+export type ResolvedCodePosition = Exclude<CodePosition, 'auto'>;
+export type CardDateFormat = 'YYYY-MM-DD' | 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'DD MMM YYYY' | 'MMMM YYYY' | 'long';
+export type FontGroup = 'Sans-serif' | 'Serif' | 'Monospace' | 'Display' | 'Khusus';
+export type CardFont =
+  | 'sans'
+  | 'system'
+  | 'segoe'
+  | 'verdana'
+  | 'tahoma'
+  | 'calibri'
+  | 'century'
+  | 'serif'
+  | 'georgia'
+  | 'times'
+  | 'garamond'
+  | 'palatino'
+  | 'mono'
+  | 'consolas'
+  | 'rounded'
+  | 'comic'
+  | 'impact'
+  | 'custom';
+export type PageFormat = 'A4' | 'F4' | 'Letter';
+export type PageOrientation = 'portrait' | 'landscape';
+export type QrErrorCorrection = 'L' | 'M' | 'Q' | 'H';
+
+/** Seluruh pengaturan tampilan kartu. Disimpan lokal di perangkat (localStorage). */
+export interface CardTemplate {
+  version: 1;
+  sizePreset: CardSizePreset;
+  widthMm: number;
+  heightMm: number;
+  orientation: CardOrientation;
+  backgroundStyle: CardBackgroundStyle;
+  backgroundColor: string;
+  backgroundGradientTo: string;
+  backgroundImageDataUrl: string | null;
+  backgroundImageOpacity: number;
+  backgroundImageFit: BackgroundImageFit;
+  accentColor: string;
+  textColor: string;
+  mutedTextColor: string;
+  borderColor: string;
+  borderWidth: number;
+  borderRadius: number;
+  fontFamily: CardFont;
+  customFontStack: string;
+  textFonts: Record<CardTextElement, CardFont>;
+  textCustomFonts: Record<CardTextElement, string>;
+  textColors: Record<CardTextElement, string>;
+  titleFontSize: number;
+  nameFontSize: number;
+  detailFontSize: number;
+  showLogo: boolean;
+  showSchoolName: boolean;
+  showTitle: boolean;
+  showName: boolean;
+  showNis: boolean;
+  showNisn: boolean;
+  showClass: boolean;
+  showQrLabel: boolean;
+  showPayload: boolean;
+  showCode: boolean;
+  codePosition: CodePosition;
+  startDate: string;
+  endDate: string;
+  dateFormat: CardDateFormat;
+  schoolNameText: string;
+  titleText: string;
+  footerText: string;
+  qrLabelText: string;
+  extraText1: string;
+  extraText2: string;
+  extraText3: string;
+  showExtra1: boolean;
+  showExtra2: boolean;
+  showExtra3: boolean;
+  qrSize: number;
+  qrBackgroundColor: string;
+  qrColor: string;
+  qrErrorCorrection: QrErrorCorrection;
+  codeType: CardCodeType;
+  codeSizing: CodeSizing;
+  pageFormat: PageFormat;
+  pageOrientation: PageOrientation;
+  cardsPerPage: number;
+  pageMarginMm: number;
+  gapMm: number;
+  cutMarks: boolean;
+}
+
+export const CARD_TEMPLATE_STORAGE_KEY = 'presensi-card-template-v1';
+
+export const CARD_SIZE_PRESETS: Record<
+  Exclude<CardSizePreset, 'custom'>,
+  { label: string; widthMm: number; heightMm: number }
+> = {
+  'id-card': { label: 'Kartu ID · 85,6 × 54 mm (kartu ATM)', widthMm: 85.6, heightMm: 54 },
+  'card-small': { label: 'Kartu kecil · 70 × 45 mm', widthMm: 70, heightMm: 45 },
+  'card-large': { label: 'Kartu besar · 100 × 65 mm', widthMm: 100, heightMm: 65 }
+};
+
+/** Font sistem (tanpa unduhan) agar pratinjau dan cetak tetap konsisten saat offline. */
+export const CARD_FONTS: Record<CardFont, { label: string; stack: string; group: FontGroup }> = {
+  sans: { label: 'Sans-serif modern', stack: 'ui-sans-serif, system-ui, Arial, sans-serif', group: 'Sans-serif' },
+  system: { label: 'Sistem perangkat', stack: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', group: 'Sans-serif' },
+  segoe: { label: 'Segoe UI', stack: '"Segoe UI", system-ui, Arial, sans-serif', group: 'Sans-serif' },
+  verdana: { label: 'Verdana', stack: 'Verdana, Geneva, Tahoma, sans-serif', group: 'Sans-serif' },
+  tahoma: { label: 'Tahoma', stack: 'Tahoma, Geneva, Verdana, sans-serif', group: 'Sans-serif' },
+  calibri: { label: 'Calibri', stack: 'Calibri, Carlito, Arial, sans-serif', group: 'Sans-serif' },
+  century: { label: 'Century Gothic', stack: '"Century Gothic", "URW Gothic", "Tw Cen MT", sans-serif', group: 'Sans-serif' },
+  serif: { label: 'Serif umum', stack: 'Georgia, "Times New Roman", Times, serif', group: 'Serif' },
+  georgia: { label: 'Georgia', stack: 'Georgia, "Times New Roman", serif', group: 'Serif' },
+  times: { label: 'Times New Roman', stack: '"Times New Roman", Times, serif', group: 'Serif' },
+  garamond: { label: 'Garamond', stack: 'Garamond, "Palatino Linotype", "Book Antiqua", serif', group: 'Serif' },
+  palatino: { label: 'Palatino', stack: '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif', group: 'Serif' },
+  mono: { label: 'Courier / monospace', stack: '"Courier New", Courier, monospace', group: 'Monospace' },
+  consolas: { label: 'Consolas', stack: 'Consolas, "Lucida Console", "Courier New", monospace', group: 'Monospace' },
+  rounded: { label: 'Trebuchet (lembut)', stack: '"Trebuchet MS", "Segoe UI", sans-serif', group: 'Display' },
+  comic: { label: 'Comic Sans', stack: '"Comic Sans MS", "Chalkboard SE", cursive', group: 'Display' },
+  impact: { label: 'Impact (tebal)', stack: 'Impact, "Arial Black", "Franklin Gothic Bold", sans-serif', group: 'Display' },
+  custom: { label: 'Font sendiri…', stack: 'Verdana, Geneva, sans-serif', group: 'Khusus' }
+};
+
+export const FONT_GROUPS: FontGroup[] = ['Sans-serif', 'Serif', 'Monospace', 'Display', 'Khusus'];
+
+/** Elemen teks yang bisa memakai font berbeda-beda pada satu kartu. */
+export type CardTextElement =
+  | 'schoolName'
+  | 'title'
+  | 'name'
+  | 'nis'
+  | 'nisn'
+  | 'className'
+  | 'codeLabel'
+  | 'payload'
+  | 'footer'
+  | 'extra1'
+  | 'extra2'
+  | 'extra3';
+
+export const CARD_TEXT_ELEMENTS: { key: CardTextElement; label: string }[] = [
+  { key: 'schoolName', label: 'Nama sekolah' },
+  { key: 'title', label: 'Judul kartu' },
+  { key: 'name', label: 'Nama siswa' },
+  { key: 'nis', label: 'NIS' },
+  { key: 'nisn', label: 'NISN' },
+  { key: 'className', label: 'Kelas' },
+  { key: 'codeLabel', label: 'Label kode' },
+  { key: 'payload', label: 'Isi payload / kode' },
+  { key: 'footer', label: 'Teks bawah' },
+  { key: 'extra1', label: 'Teks tambahan 1' },
+  { key: 'extra2', label: 'Teks tambahan 2' },
+  { key: 'extra3', label: 'Teks tambahan 3' }
+];
+
+export const CARD_DATE_FORMATS: { value: CardDateFormat; label: string; example: string }[] = [
+  { value: 'YYYY-MM-DD', label: '2026-11-30', example: 'ISO' },
+  { value: 'DD/MM/YYYY', label: '30/11/2026', example: 'Indonesia' },
+  { value: 'MM/DD/YYYY', label: '11/30/2026', example: 'AS' },
+  { value: 'DD MMM YYYY', label: '30 Nov 2026', example: 'Singkat' },
+  { value: 'MMMM YYYY', label: 'November 2026', example: 'Bulan' },
+  { value: 'long', label: '30 November 2026', example: 'Lengkap' }
+];
+
+export const PAGE_FORMATS: Record<PageFormat, { label: string; widthMm: number; heightMm: number }> = {
+  A4: { label: 'A4 (210 × 297 mm)', widthMm: 210, heightMm: 297 },
+  F4: { label: 'F4 / Folio (216 × 330 mm)', widthMm: 216, heightMm: 330 },
+  Letter: { label: 'Letter (216 × 279 mm)', widthMm: 216, heightMm: 279 }
+};
+
+export const CARD_PER_PAGE_OPTIONS = [1, 2, 4, 6, 8, 9, 12] as const;
+
+const DEFAULT_CUSTOM_FONT_STACK = 'Verdana, Geneva, sans-serif';
+
+export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
+  version: 1,
+  sizePreset: 'id-card',
+  widthMm: 85.6,
+  heightMm: 54,
+  orientation: 'landscape',
+  backgroundStyle: 'gradient',
+  backgroundColor: '#f0fdfa',
+  backgroundGradientTo: '#ccfbf1',
+  backgroundImageDataUrl: null,
+  backgroundImageOpacity: 0.35,
+  backgroundImageFit: 'cover',
+  accentColor: '#0f766e',
+  textColor: '#0f172a',
+  mutedTextColor: '#475569',
+  borderColor: '#0d9488',
+  borderWidth: 1,
+  borderRadius: 4,
+  fontFamily: 'sans',
+  customFontStack: DEFAULT_CUSTOM_FONT_STACK,
+  textFonts: {
+    schoolName: 'sans',
+    title: 'sans',
+    name: 'sans',
+    nis: 'sans',
+    nisn: 'sans',
+    className: 'sans',
+    codeLabel: 'sans',
+    payload: 'mono',
+    footer: 'sans',
+    extra1: 'sans',
+    extra2: 'sans',
+    extra3: 'sans'
+  },
+  textCustomFonts: {
+    schoolName: DEFAULT_CUSTOM_FONT_STACK,
+    title: DEFAULT_CUSTOM_FONT_STACK,
+    name: DEFAULT_CUSTOM_FONT_STACK,
+    nis: DEFAULT_CUSTOM_FONT_STACK,
+    nisn: DEFAULT_CUSTOM_FONT_STACK,
+    className: DEFAULT_CUSTOM_FONT_STACK,
+    codeLabel: DEFAULT_CUSTOM_FONT_STACK,
+    payload: DEFAULT_CUSTOM_FONT_STACK,
+    footer: DEFAULT_CUSTOM_FONT_STACK,
+    extra1: DEFAULT_CUSTOM_FONT_STACK,
+    extra2: DEFAULT_CUSTOM_FONT_STACK,
+    extra3: DEFAULT_CUSTOM_FONT_STACK
+  },
+  textColors: {
+    schoolName: '#475569',
+    title: '#0f766e',
+    name: '#0f172a',
+    nis: '#475569',
+    nisn: '#475569',
+    className: '#0f766e',
+    codeLabel: '#475569',
+    payload: '#475569',
+    footer: '#475569',
+    extra1: '#475569',
+    extra2: '#475569',
+    extra3: '#475569'
+  },
+  titleFontSize: 11,
+  nameFontSize: 16,
+  detailFontSize: 10,
+  showLogo: true,
+  showSchoolName: true,
+  showTitle: true,
+  showName: true,
+  showNis: true,
+  showNisn: false,
+  showClass: true,
+  showQrLabel: true,
+  showPayload: false,
+  showCode: true,
+  codePosition: 'auto',
+  startDate: '',
+  endDate: '',
+  dateFormat: 'DD/MM/YYYY',
+  schoolNameText: '{school}',
+  titleText: 'KARTU PRESENSI SISWA',
+  footerText: 'Tunjukkan kartu ini ke kamera saat presensi',
+  qrLabelText: 'Scan saya',
+  extraText1: '',
+  extraText2: '',
+  extraText3: '',
+  showExtra1: false,
+  showExtra2: false,
+  showExtra3: false,
+  qrSize: 92,
+  qrBackgroundColor: '#ffffff',
+  qrColor: '#000000',
+  qrErrorCorrection: 'M',
+  codeType: 'qr',
+  codeSizing: 'auto',
+  pageFormat: 'A4',
+  pageOrientation: 'portrait',
+  cardsPerPage: 4,
+  pageMarginMm: 10,
+  gapMm: 5,
+  cutMarks: true
+};
+
+const HEX_COLOR = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
+/** Batas aman data URL agar tidak melebihi kuota localStorage browser. */
+export const MAX_BACKGROUND_DATA_URL = 2_500_000;
+
+function numberIn(value: unknown, min: number, max: number, fallback: number): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
+}
+
+function colorOr(value: unknown, fallback: string): string {
+  return typeof value === 'string' && HEX_COLOR.test(value.trim()) ? value.trim() : fallback;
+}
+
+/** Mencegah karakter yang bisa menyuntik CSS saat pengguna menulis font sendiri. */
+function fontStackOr(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const clean = value
+    .replace(/[;{}<>\\]/g, '')
+    .replace(/[\r\n]/g, ' ')
+    .trim()
+    .slice(0, 200);
+  return clean || fallback;
+}
+
+function boolOr(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function textOr(value: unknown, fallback: string): string {
+  return typeof value === 'string' ? value.slice(0, 200) : fallback;
+}
+
+/** Hanya menerima tanggal ISO YYYY-MM-DD agar input tanggal perangkat aman. */
+function isoDateOr(value: unknown): string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+}
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const MONTHS_LONG = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember'
+];
+
+/** Format tanggal kartu tanpa bergantung pada timezone lokal perangkat. */
+export function formatCardDate(value: string, format: CardDateFormat = 'DD/MM/YYYY'): string {
+  if (!isoDateOr(value)) return value.trim() || '-';
+  const [year, month, day] = value.split('-');
+  const monthIndex = Number(month) - 1;
+  if (monthIndex < 0 || monthIndex > 11) return value;
+  switch (format) {
+    case 'YYYY-MM-DD':
+      return value;
+    case 'MM/DD/YYYY':
+      return `${month}/${day}/${year}`;
+    case 'DD MMM YYYY':
+      return `${day} ${MONTHS_SHORT[monthIndex]} ${year}`;
+    case 'MMMM YYYY':
+      return `${MONTHS_LONG[monthIndex]} ${year}`;
+    case 'long':
+      return `${day} ${MONTHS_LONG[monthIndex]} ${year}`;
+    default:
+      return `${day}/${month}/${year}`;
+  }
+}
+
+/** Posisi kode final: auto mengikuti orientasi kartu (lanskap = kanan, potret = bawah). */
+export function resolveCodePosition(template: CardTemplate): ResolvedCodePosition {
+  if (template.codePosition !== 'auto') return template.codePosition;
+  const { widthMm, heightMm } = cardDimensions(template);
+  return widthMm >= heightMm ? 'right' : 'bottom';
+}
+
+export function isHorizontalCodePosition(position: ResolvedCodePosition): boolean {
+  return position === 'left' || position === 'right';
+}
+
+function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof value === 'string' && allowed.includes(value as T) ? (value as T) : fallback;
+}
+
+/** Menggabungkan pengaturan tersimpan dengan bawaan, sekaligus membatasi nilai berbahaya. */
+export function normalizeCardTemplate(input: Partial<CardTemplate> | null | undefined): CardTemplate {
+  const value = input ?? {};
+  const sizes = oneOf(value.sizePreset, ['id-card', 'card-small', 'card-large', 'custom'] as const, 'id-card');
+  const preset = sizes === 'custom' ? null : CARD_SIZE_PRESETS[sizes];
+  const pageSize = oneOf(value.pageFormat, ['A4', 'F4', 'Letter'] as const, 'A4');
+  const globalFont = oneOf(value.fontFamily, Object.keys(CARD_FONTS) as CardFont[], 'sans');
+  const globalCustom = fontStackOr(value.customFontStack, DEFAULT_CUSTOM_FONT_STACK);
+  const globalAccent = colorOr(value.accentColor, DEFAULT_CARD_TEMPLATE.accentColor);
+  const globalText = colorOr(value.textColor, DEFAULT_CARD_TEMPLATE.textColor);
+  const globalMuted = colorOr(value.mutedTextColor, DEFAULT_CARD_TEMPLATE.mutedTextColor);
+  const textFonts = {} as Record<CardTextElement, CardFont>;
+  const textCustomFonts = {} as Record<CardTextElement, string>;
+  const textColors = {} as Record<CardTextElement, string>;
+
+  for (const { key } of CARD_TEXT_ELEMENTS) {
+    // Template lama belum punya font per elemen: pakai font global, kecuali payload yang memang monospace.
+    textFonts[key] = oneOf(
+      value.textFonts?.[key],
+      Object.keys(CARD_FONTS) as CardFont[],
+      key === 'payload' ? 'mono' : globalFont
+    );
+    textCustomFonts[key] = fontStackOr(
+      value.textCustomFonts?.[key],
+      key === 'payload' ? DEFAULT_CUSTOM_FONT_STACK : globalCustom
+    );
+    const inheritedColor =
+      key === 'title' || key === 'className' ? globalAccent : key === 'name' ? globalText : globalMuted;
+    textColors[key] = colorOr(value.textColors?.[key], inheritedColor);
+  }
+
+  return {
+    version: 1,
+    sizePreset: sizes,
+    widthMm: preset?.widthMm ?? numberIn(value.widthMm, 30, 150, DEFAULT_CARD_TEMPLATE.widthMm),
+    heightMm: preset?.heightMm ?? numberIn(value.heightMm, 25, 120, DEFAULT_CARD_TEMPLATE.heightMm),
+    orientation: oneOf(value.orientation, ['landscape', 'portrait'] as const, 'landscape'),
+    backgroundStyle: oneOf(value.backgroundStyle, ['solid', 'gradient', 'image'] as const, 'gradient'),
+    backgroundColor: colorOr(value.backgroundColor, DEFAULT_CARD_TEMPLATE.backgroundColor),
+    backgroundGradientTo: colorOr(value.backgroundGradientTo, DEFAULT_CARD_TEMPLATE.backgroundGradientTo),
+    backgroundImageDataUrl:
+      typeof value.backgroundImageDataUrl === 'string' &&
+      value.backgroundImageDataUrl.startsWith('data:image/') &&
+      value.backgroundImageDataUrl.length <= MAX_BACKGROUND_DATA_URL
+        ? value.backgroundImageDataUrl
+        : null,
+    backgroundImageOpacity: numberIn(value.backgroundImageOpacity, 0.05, 1, DEFAULT_CARD_TEMPLATE.backgroundImageOpacity),
+    backgroundImageFit: oneOf(value.backgroundImageFit, ['cover', 'contain', 'stretch'] as const, 'cover'),
+    accentColor: globalAccent,
+    textColor: globalText,
+    mutedTextColor: globalMuted,
+    borderColor: colorOr(value.borderColor, DEFAULT_CARD_TEMPLATE.borderColor),
+    borderWidth: numberIn(value.borderWidth, 0, 8, DEFAULT_CARD_TEMPLATE.borderWidth),
+    borderRadius: numberIn(value.borderRadius, 0, 30, DEFAULT_CARD_TEMPLATE.borderRadius),
+    fontFamily: globalFont,
+    customFontStack: globalCustom,
+    textFonts,
+    textCustomFonts,
+    textColors,
+    titleFontSize: numberIn(value.titleFontSize, 7, 22, DEFAULT_CARD_TEMPLATE.titleFontSize),
+    nameFontSize: numberIn(value.nameFontSize, 9, 28, DEFAULT_CARD_TEMPLATE.nameFontSize),
+    detailFontSize: numberIn(value.detailFontSize, 7, 18, DEFAULT_CARD_TEMPLATE.detailFontSize),
+    showLogo: boolOr(value.showLogo, DEFAULT_CARD_TEMPLATE.showLogo),
+    showSchoolName: boolOr(value.showSchoolName, DEFAULT_CARD_TEMPLATE.showSchoolName),
+    showTitle: boolOr(value.showTitle, DEFAULT_CARD_TEMPLATE.showTitle),
+    showName: boolOr(value.showName, DEFAULT_CARD_TEMPLATE.showName),
+    showNis: boolOr(value.showNis, DEFAULT_CARD_TEMPLATE.showNis),
+    showNisn: boolOr(value.showNisn, DEFAULT_CARD_TEMPLATE.showNisn),
+    showClass: boolOr(value.showClass, DEFAULT_CARD_TEMPLATE.showClass),
+    showQrLabel: boolOr(value.showQrLabel, DEFAULT_CARD_TEMPLATE.showQrLabel),
+    showPayload: boolOr(value.showPayload, DEFAULT_CARD_TEMPLATE.showPayload),
+    showCode: boolOr(value.showCode, DEFAULT_CARD_TEMPLATE.showCode),
+    codePosition: oneOf(value.codePosition, ['auto', 'left', 'right', 'top', 'bottom'] as const, 'auto'),
+    startDate: isoDateOr(value.startDate),
+    endDate: isoDateOr(value.endDate),
+    dateFormat: oneOf(
+      value.dateFormat,
+      CARD_DATE_FORMATS.map((option) => option.value),
+      DEFAULT_CARD_TEMPLATE.dateFormat
+    ),
+    schoolNameText: textOr(value.schoolNameText, DEFAULT_CARD_TEMPLATE.schoolNameText),
+    titleText: textOr(value.titleText, DEFAULT_CARD_TEMPLATE.titleText),
+    footerText: textOr(value.footerText, DEFAULT_CARD_TEMPLATE.footerText),
+    qrLabelText: textOr(value.qrLabelText, DEFAULT_CARD_TEMPLATE.qrLabelText),
+    extraText1: textOr(value.extraText1, DEFAULT_CARD_TEMPLATE.extraText1),
+    extraText2: textOr(value.extraText2, DEFAULT_CARD_TEMPLATE.extraText2),
+    extraText3: textOr(value.extraText3, DEFAULT_CARD_TEMPLATE.extraText3),
+    showExtra1: boolOr(value.showExtra1, DEFAULT_CARD_TEMPLATE.showExtra1),
+    showExtra2: boolOr(value.showExtra2, DEFAULT_CARD_TEMPLATE.showExtra2),
+    showExtra3: boolOr(value.showExtra3, DEFAULT_CARD_TEMPLATE.showExtra3),
+    qrSize: numberIn(value.qrSize, 16, 300, DEFAULT_CARD_TEMPLATE.qrSize),
+    qrBackgroundColor: colorOr(value.qrBackgroundColor, DEFAULT_CARD_TEMPLATE.qrBackgroundColor),
+    qrColor: colorOr(value.qrColor, DEFAULT_CARD_TEMPLATE.qrColor),
+    qrErrorCorrection: oneOf(value.qrErrorCorrection, ['L', 'M', 'Q', 'H'] as const, 'M'),
+    codeType: oneOf(value.codeType, ['qr', 'barcode'] as const, 'qr'),
+    codeSizing: oneOf(value.codeSizing, ['auto', 'fixed'] as const, 'auto'),
+    pageFormat: pageSize,
+    pageOrientation: oneOf(value.pageOrientation, ['portrait', 'landscape'] as const, 'portrait'),
+    cardsPerPage: numberIn(value.cardsPerPage, 1, 12, DEFAULT_CARD_TEMPLATE.cardsPerPage),
+    pageMarginMm: numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm),
+    gapMm: numberIn(value.gapMm, 0, 20, DEFAULT_CARD_TEMPLATE.gapMm),
+    cutMarks: boolOr(value.cutMarks, DEFAULT_CARD_TEMPLATE.cutMarks)
+  };
+}
+
+/** Stack font global (bawaan) kartu, termasuk stack buatan pengguna. */
+export function cardFontStack(template: CardTemplate): string {
+  return template.fontFamily === 'custom' ? template.customFontStack : CARD_FONTS[template.fontFamily].stack;
+}
+
+/** Stack font untuk satu elemen teks. Bisa berbeda dari font global. */
+export function cardTextFontStack(template: CardTemplate, element: CardTextElement): string {
+  const family = template.textFonts[element] ?? template.fontFamily;
+  const custom = template.textCustomFonts[element] ?? template.customFontStack;
+  return family === 'custom' ? custom : CARD_FONTS[family].stack;
+}
+
+/** Warna teks untuk satu elemen. Bisa berbeda dari warna global kartu. */
+export function cardTextColor(template: CardTemplate, element: CardTextElement): string {
+  return template.textColors[element] ?? template.textColor;
+}
+
+/** Ukuran akhir kartu dalam milimeter, setelah preset dan orientasi diterapkan. */
+export function cardDimensions(template: CardTemplate): { widthMm: number; heightMm: number } {
+  const short = Math.min(template.widthMm, template.heightMm);
+  const long = Math.max(template.widthMm, template.heightMm);
+  return template.orientation === 'portrait' ? { widthMm: short, heightMm: long } : { widthMm: long, heightMm: short };
+}
+
+/** Ukuran kertas cetak dalam milimeter, setelah orientasi halaman diterapkan. */
+export function pageDimensions(template: CardTemplate): { widthMm: number; heightMm: number } {
+  const base = PAGE_FORMATS[template.pageFormat];
+  return template.pageOrientation === 'landscape'
+    ? { widthMm: base.heightMm, heightMm: base.widthMm }
+    : { widthMm: base.widthMm, heightMm: base.heightMm };
+}
+
+/** Ruang aman untuk kode (QR/barcode) di dalam kartu, dalam piksel. */
+export interface CodeBox {
+  maxWidth: number;
+  maxHeight: number;
+  preferredSize: number;
+}
+
+export const MM_TO_PX = 3.779527559;
+
+/**
+ * Menghitung ruang tersisa untuk kode setelah header, judul, data siswa, label, dan footer.
+ * Dipakai supaya QR/barcode otomatis mengecil pada kartu kecil tanpa menimpa teks.
+ */
+export function calculateCodeBox(template: CardTemplate): CodeBox {
+  const { widthMm, heightMm } = cardDimensions(template);
+  const padXMm = Math.min(4, widthMm / 20);
+  const padYMm = Math.min(4, heightMm / 12);
+  const innerWidth = Math.max(40, (widthMm - 2 * padXMm) * MM_TO_PX - 12);
+  const innerHeight = Math.max(30, (heightMm - 2 * padYMm) * MM_TO_PX - 12);
+  const gapPx = 3 * MM_TO_PX;
+  const horizontal = !template.showCode || isHorizontalCodePosition(resolveCodePosition(template));
+
+  let reservedHeight = gapPx;
+  if (template.showLogo || template.showSchoolName) reservedHeight += 6 * MM_TO_PX;
+  if (template.showTitle) reservedHeight += template.titleFontSize * 1.25;
+  if (template.showPayload) reservedHeight += Math.max(6, template.detailFontSize - 3) * 2.5;
+  if (template.footerText.trim()) reservedHeight += Math.max(7, template.detailFontSize - 1) * 1.25;
+  if (template.showQrLabel) reservedHeight += Math.max(7, template.detailFontSize - 1) * 1.25;
+  const extraCount = [template.showExtra1, template.showExtra2, template.showExtra3].filter(Boolean).length;
+  reservedHeight += extraCount * Math.max(7, template.detailFontSize - 1) * 1.25;
+
+  const hasText = template.showName || template.showNis || template.showNisn || template.showClass;
+  const textWidth = horizontal && hasText ? Math.min(innerWidth * 0.42, 110) + gapPx : 0;
+  const heightLimit = horizontal ? innerHeight - reservedHeight : Math.min(innerHeight - reservedHeight, innerHeight * 0.55);
+
+  return {
+    maxWidth: Math.max(40, Math.floor(innerWidth - textWidth - 6)),
+    maxHeight: Math.max(30, Math.floor(heightLimit)),
+    preferredSize: template.qrSize
+  };
+}
+
+/** Alokasi ruang teks di dalam kartu, dalam piksel, setelah area kode dihitung. */
+export interface CardTextSpace {
+  innerWidth: number;
+  innerHeight: number;
+  textWidth: number;
+  headerHeight: number;
+  titleHeight: number;
+  middleHeight: number;
+  payloadHeight: number;
+  footerHeight: number;
+  extraHeight: number;
+  gapPx: number;
+}
+
+/**
+ * Membagi tinggi kartu untuk tiap blok teks. Blok diberi tinggi maksimum, lalu teks
+ * akan menyusut/membungkus di dalamnya sehingga tidak ada huruf yang terpotong.
+ */
+export function calculateTextSpace(template: CardTemplate, codeWidthPx = 0, codeHeightPx = 0): CardTextSpace {
+  const { widthMm, heightMm } = cardDimensions(template);
+  const padXMm = Math.min(4, widthMm / 20);
+  const padYMm = Math.min(4, heightMm / 12);
+  const gapPx = 0.6 * MM_TO_PX;
+  const innerWidth = Math.max(40, (widthMm - 2 * padXMm) * MM_TO_PX - 4);
+  const innerHeight = Math.max(30, (heightMm - 2 * padYMm) * MM_TO_PX - 4);
+  const horizontal = !template.showCode || isHorizontalCodePosition(resolveCodePosition(template));
+  const codeReserve = !horizontal && template.showCode ? Math.max(0, codeHeightPx) : 0;
+  const hasHeader = template.showLogo || template.showSchoolName;
+  const hasFooter = template.footerText.trim().length > 0;
+  const extras = [template.showExtra1, template.showExtra2, template.showExtra3].filter(Boolean);
+  const blocks = [
+    hasHeader,
+    template.showTitle,
+    true,
+    template.showPayload,
+    hasFooter,
+    ...extras
+  ].filter(Boolean).length;
+  const totalGap = gapPx * Math.max(0, blocks - 1);
+
+  // Saat kode di atas/bawah, tingginya dipotong dari area tengah. Saat di samping,
+  // area tengah tetap perlu ruang minimum agar kode dan label tidak keluar kartu.
+  const minMiddleHeight = horizontal ? 30 + (template.showCode && template.showQrLabel ? 10 : 0) : 18;
+  const shareable = Math.max(0, innerHeight - totalGap - codeReserve - minMiddleHeight);
+  const titleLengthFactor = Math.min(3, 1 + template.titleText.length / 60);
+  const footerLengthFactor = Math.min(3, 1 + template.footerText.length / 60);
+  const schoolLengthFactor = Math.min(2.5, 1 + template.schoolNameText.length / 80);
+
+  let headerHeight = hasHeader
+    ? Math.min(6 * MM_TO_PX * schoolLengthFactor, shareable * 0.2)
+    : 0;
+  let titleHeight = template.showTitle
+    ? Math.min(template.titleFontSize * 1.4 * titleLengthFactor, shareable * 0.34)
+    : 0;
+  let payloadHeight = template.showPayload
+    ? Math.min(Math.max(6, template.detailFontSize - 3) * 2.6, shareable * 0.2)
+    : 0;
+  let footerHeight = hasFooter
+    ? Math.min(Math.max(7, template.detailFontSize - 1) * 2.4 * footerLengthFactor, shareable * 0.34)
+    : 0;
+  let extraHeight = extras.length
+    ? Math.min(Math.max(7, template.detailFontSize - 1) * 1.4 * extras.length, shareable * 0.25)
+    : 0;
+
+  const totalTopBottom = headerHeight + titleHeight + payloadHeight + footerHeight + extraHeight;
+  if (totalTopBottom > shareable) {
+    const scale = shareable / totalTopBottom;
+    headerHeight *= scale;
+    titleHeight *= scale;
+    payloadHeight *= scale;
+    footerHeight *= scale;
+    extraHeight *= scale;
+  }
+
+  const middleHeight = Math.max(
+    minMiddleHeight,
+    innerHeight - totalGap - codeReserve - headerHeight - titleHeight - payloadHeight - footerHeight - extraHeight
+  );
+  const textWidth =
+    horizontal && template.showCode ? Math.max(36, innerWidth - Math.max(0, codeWidthPx) - gapPx) : innerWidth;
+
+  return {
+    innerWidth,
+    innerHeight,
+    textWidth,
+    headerHeight,
+    titleHeight,
+    middleHeight,
+    payloadHeight,
+    footerHeight,
+    extraHeight,
+    gapPx
+  };
+}
+
+/** Perhitungan akhir ukuran kode berdasarkan posisi, ruang kartu, dan elemen teks. */
+export interface CodeLayout {
+  position: ResolvedCodePosition;
+  horizontal: boolean;
+  innerWidth: number;
+  paddingPx: number;
+  labelHeight: number;
+  /** Batas ukuran kode yang masih muat di kartu tanpa menimpa teks. */
+  maxSize: number;
+  /** Ukuran otomatis yang seimbang dengan elemen kartu lainnya. */
+  autoSize: number;
+}
+
+/**
+ * Menghasilkan batas ukuran kode yang benar-benar muat, plus ukuran otomatis yang
+ * seimbang (kode tidak mendominasi kartu potret). Dipakai oleh pratinjau dan UI
+ * supaya mode manual dan mode otomatis memakai perhitungan yang sama.
+ */
+export function calculateCodeLayout(template: CardTemplate): CodeLayout {
+  const position = template.showCode ? resolveCodePosition(template) : 'right';
+  const horizontal = isHorizontalCodePosition(position);
+  const draft = calculateTextSpace(template, 0, 0);
+  const paddingPx = 1.2 * MM_TO_PX * 2;
+  const labelHeight = template.showCode && template.showQrLabel
+    ? Math.max(8, Math.min(Math.max(7, template.detailFontSize - 1) * 1.35, draft.middleHeight * 0.18))
+    : 0;
+  // Kode selalu berada di dalam area tengah. Sisakan ruang untuk teks di sampingnya
+  // (lanskap) atau di bawah/atasnya (potret).
+  const minTextHeight = horizontal ? 2 : 18;
+  const minTextWidth = horizontal ? 40 : 0;
+  const maxByHeight = draft.middleHeight - labelHeight - paddingPx - minTextHeight;
+  const maxByWidth = draft.innerWidth - paddingPx - minTextWidth - (horizontal ? draft.gapPx : 0);
+  const maxSize = Math.max(16, Math.floor(Math.min(maxByHeight, maxByWidth)));
+  // Otomatis tidak boleh memakan seluruh kartu: batasi juga dari lebar area tengah.
+  const autoSize = Math.max(
+    16,
+    Math.floor(Math.min(maxSize, draft.innerWidth * (horizontal ? 0.55 : 0.4), draft.middleHeight - labelHeight - paddingPx))
+  );
+
+  return { position, horizontal, innerWidth: draft.innerWidth, paddingPx, labelHeight, maxSize, autoSize };
+}
+
+/** Ukuran kode (px) yang benar-benar dipakai setelah batas kartu diterapkan. */
+export function effectiveCodeSize(template: CardTemplate): number {
+  if (!template.showCode) return 0;
+  const layout = calculateCodeLayout(template);
+  return template.codeSizing === 'fixed'
+    ? Math.max(16, Math.min(template.qrSize, layout.maxSize))
+    : layout.autoSize;
+}
+
+/** Jumlah kolom dan baris untuk jumlah kartu per halaman yang dipilih. */
+export function gridForCount(count: number): { columns: number; rows: number } {
+  const columns =
+    count >= 12 ? 3 : count >= 9 ? 3 : count >= 6 ? 2 : count >= 4 ? 2 : count >= 2 ? 1 : 1;
+  return { columns, rows: Math.max(1, Math.ceil(count / columns)) };
+}
+
+export function chunkCards<T>(items: readonly T[], size: number): T[][] {
+  const perPage = Math.max(1, Math.floor(size));
+  const pages: T[][] = [];
+  for (let index = 0; index < items.length; index += perPage) {
+    pages.push(items.slice(index, index + perPage));
+  }
+  return pages;
+}
+
+/** Variabel yang bisa dipakai di teks kartu, misalnya "{school}" atau "{class}". */
+export function cardTextVariables(input: {
+  schoolName: string;
+  student: Student;
+  classNameLabel?: string;
+  date?: string;
+  startDate?: string;
+  endDate?: string;
+  dateFormat?: CardDateFormat;
+}): Record<string, string> {
+  const format = input.dateFormat ?? 'DD/MM/YYYY';
+  const startDate = formatCardDate(input.startDate ?? '', format);
+  const endDate = formatCardDate(input.endDate ?? '', format);
+  return {
+    school: input.schoolName,
+    schoolName: input.schoolName,
+    name: input.student.full_name,
+    nis: input.student.nis,
+    nisn: input.student.nisn ?? '-',
+    class: input.classNameLabel ?? '-',
+    date: input.date ?? todayInJakarta(),
+    startDate,
+    start: startDate,
+    endDate,
+    end: endDate
+  };
+}
+
+export function renderCardText(text: string, variables: Record<string, string>): string {
+  return text.replace(/\{(\w+)\}/g, (match, key: string) => variables[key] ?? match);
+}
+
+export function loadCardTemplate(): CardTemplate {
+  if (typeof window === 'undefined') return DEFAULT_CARD_TEMPLATE;
+  try {
+    const raw = window.localStorage.getItem(CARD_TEMPLATE_STORAGE_KEY);
+    if (!raw) return DEFAULT_CARD_TEMPLATE;
+    return normalizeCardTemplate(JSON.parse(raw) as Partial<CardTemplate>);
+  } catch {
+    return DEFAULT_CARD_TEMPLATE;
+  }
+}
+
+export function saveCardTemplate(template: Partial<CardTemplate> | null | undefined): CardTemplate {
+  const normalized = normalizeCardTemplate(template);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(CARD_TEMPLATE_STORAGE_KEY, JSON.stringify(normalized));
+    } catch {
+      // Penyimpanan penuh/terblokir tidak boleh mengganggu pratinjau dan cetak.
+    }
+  }
+  return normalized;
+}

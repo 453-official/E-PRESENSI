@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import {
+  parseDelimited,
+  parseStudentRows,
+  studentWriteRows,
+  STUDENT_IMPORT_SAMPLE_CSV,
+  type StudentImportOptions
+} from '../lib/studentImport';
+import type { ClassRow, Student } from '../lib/types';
+
+const classes: ClassRow[] = [
+  {
+    id: 'class-7a',
+    name: '7A',
+    grade_level: 7,
+    academic_year_id: 'year-1',
+    homeroom_teacher_id: null
+  },
+  {
+    id: 'class-8b',
+    name: '8B',
+    grade_level: 8,
+    academic_year_id: 'year-1',
+    homeroom_teacher_id: null
+  }
+];
+
+const existing: Student[] = [
+  {
+    id: 'student-1',
+    nis: '1001',
+    nisn: '1234567890',
+    full_name: 'Siswa Lama',
+    class_id: 'class-7a',
+    gender: 'male',
+    date_of_birth: '2009-01-01',
+    is_active: true
+  }
+];
+
+const options = (overrides: Partial<StudentImportOptions> = {}): StudentImportOptions => ({
+  classes,
+  existing,
+  updateExisting: false,
+  ...overrides
+});
+
+describe('impor data siswa', () => {
+  it('mendeteksi pemisah koma, titik koma, tab, dan pipa', () => {
+    expect(parseDelimited('NIS,Nama\n1001,"Nama, Lengkap"')).toEqual([
+      ['NIS', 'Nama'],
+      ['1001', 'Nama, Lengkap']
+    ]);
+    expect(parseDelimited('NIS;Nama\n1002;Dua')[1]).toEqual(['1002', 'Dua']);
+    expect(parseDelimited('NIS\tNama\n1003\tTiga')[1]).toEqual(['1003', 'Tiga']);
+    expect(parseDelimited('NIS|Nama\n1004|Empat')[1]).toEqual(['1004', 'Empat']);
+  });
+
+  it('membaca BOM, baris kosong, dan kutip ganda', () => {
+    const rows = parseDelimited('\uFEFFNIS;Nama\r\n1005;"Nama ""Satu"""\r\n\r\n');
+    expect(rows).toEqual([
+      ['NIS', 'Nama'],
+      ['1005', 'Nama "Satu"']
+    ]);
+  });
+
+  it('menolak berkas tanpa kolom wajib', () => {
+    expect(parseStudentRows([['NIS', 'Kelas'], ['1006', '7A']], options()).message).toContain('Nama');
+    expect(parseStudentRows([['Nama'], ['Siswa']], options()).message).toContain('NIS');
+  });
+
+  it('mengenali alias judul kolom bahasa Indonesia dan Inggris', () => {
+    const rows = parseDelimited(
+      'Nomor Induk Siswa;Nama Lengkap;Kelas;Jenis Kelamin;Tanggal Lahir;Status\n' +
+        '2001;Siswa Satu;Kelas 7 A;Perempuan;15/01/2009;Aktif'
+    );
+    const preview = parseStudentRows(rows, options());
+    expect(preview.insertCount).toBe(1);
+    expect(preview.rows[0]).toMatchObject({
+      nis: '2001',
+      full_name: 'Siswa Satu',
+      class_id: 'class-7a',
+      gender: 'female',
+      date_of_birth: '2009-01-15',
+      is_active: true
+    });
+  });
+
+  it('menandai siswa yang sudah ada untuk dilewati atau diperbarui', () => {
+    const rows = parseDelimited('NIS;Nama\n1001;Siswa Lama');
+    expect(parseStudentRows(rows, options()).rows[0]).toMatchObject({
+      action: 'skip',
+      matchId: 'student-1'
+    });
+    expect(
+      parseStudentRows(rows, options()).rows[0].warnings.join(' ').toLowerCase()
+    ).toContain('sudah ada siswa');
+    expect(parseStudentRows(rows, options({ updateExisting: true })).rows[0]).toMatchObject({
+      action: 'update',
+      matchId: 'student-1'
+    });
+  });
+
+  it('menolak NIS/NISN yang cocok dengan dua siswa berbeda', () => {
+    const other = { ...existing[0], id: 'student-2', nis: '1002', nisn: '9876543210' };
+    const rows = parseDelimited('NIS;NISN;Nama\n1002;1234567890;Siswa Baru');
+    const row = parseStudentRows(rows, options({ existing: [...existing, other] })).rows[0];
+    expect(row.action).toBe('skip');
+    expect(row.errors.join(' ')).toContain('dua siswa berbeda');
+  });
+
+  it('mendeteksi duplikat di dalam berkas', () => {
+    const rows = parseDelimited('NIS;Nama\n2002;Satu\n2002;Dua');
+    const preview = parseStudentRows(rows, options());
+    expect(preview.insertCount).toBe(1);
+    expect(preview.skipCount).toBe(1);
+    expect(preview.rows[1].errors.join(' ')).toContain('duplikat di berkas');
+  });
+
+  it('memberi peringatan kelas yang tidak ditemukan tanpa membatalkan baris', () => {
+    const preview = parseStudentRows(
+      parseDelimited('NIS;Nama;Kelas\n2003;Siswa Tiga;9C'),
+      options()
+    );
+    expect(preview.insertCount).toBe(1);
+    expect(preview.rows[0].class_id).toBeNull();
+    expect(preview.rows[0].warnings.join(' ')).toContain('9C');
+  });
+
+  it('menolak tanggal, jenis kelamin, dan status yang tidak valid', () => {
+    const preview = parseStudentRows(
+      parseDelimited('NIS;Nama;Jenis Kelamin;Tanggal Lahir;Status\n2004;Siswa Empat;X;31/02/2009;Mungkin'),
+      options()
+    );
+    expect(preview.skipCount).toBe(1);
+    const message = preview.rows[0].errors.join(' ');
+    expect(message).toContain('Tanggal lahir tidak valid');
+    expect(message).toContain('Jenis kelamin');
+    expect(message).toContain('Status');
+  });
+
+  it('hanya menyiapkan baris yang valid untuk ditulis', () => {
+    const preview = parseStudentRows(
+      parseDelimited('NIS;NISN;Nama;Kelas;Jenis Kelamin;Tanggal Lahir;Status\n' +
+        '1001;1234567890;Siswa Lama;7A;L;2009-01-01;Aktif\n' +
+        '2005;;Siswa Baru;8B;;;Aktif\n' +
+        '2006;;Siswa Dua;8B;P;;Nonaktif'),
+      options({ updateExisting: true })
+    );
+    const writes = studentWriteRows(preview);
+    expect(writes).toHaveLength(3);
+    expect(writes[0]).toMatchObject({ matchId: 'student-1', payload: { nis: '1001' } });
+    expect(writes[1]).toMatchObject({
+      matchId: null,
+      payload: { nis: '2005', class_id: 'class-8b', gender: null, date_of_birth: null }
+    });
+    expect(writes[2]).toMatchObject({
+      matchId: null,
+      payload: { nis: '2006', is_active: false, gender: 'female' }
+    });
+  });
+
+  it('contoh CSV dapat langsung dipakai', () => {
+    const preview = parseStudentRows(parseDelimited(STUDENT_IMPORT_SAMPLE_CSV), options());
+    // Baris pertama contoh memakai NISN yang sama dengan data siswa lama dummy.
+    expect(preview.total).toBe(2);
+    expect(preview.insertCount).toBe(1);
+    expect(preview.skipCount).toBe(1);
+    expect(preview.message).toBeNull();
+  });
+});
