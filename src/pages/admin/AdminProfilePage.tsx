@@ -66,7 +66,7 @@ export function AdminProfilePage() {
       if (emailChanged) {
         const { data, error: authError } = await supabase.auth.updateUser(
           { email: nextEmail },
-          { emailRedirectTo: window.location.origin }
+          { emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href }
         );
         if (authError) throw new Error(errorMessage(authError));
         pendingEmail = Boolean(data.user?.new_email);
