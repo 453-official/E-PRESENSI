@@ -1,10 +1,67 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, LogIn } from 'lucide-react';
-import { Button, Card, ErrorBanner, Field, TextInput } from '../components/ui';
+import {
+  ClipboardCheck,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  Lock,
+  LogIn,
+  Mail,
+  QrCode,
+  ShieldCheck,
+  WifiOff
+} from 'lucide-react';
+import { Button, ErrorBanner, Field, TextInput } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { emailError } from '../lib/validation';
+
+const features = [
+  {
+    icon: QrCode,
+    title: 'Presensi sekali pindai',
+    description: 'Kamera HP membaca QR siswa dengan cepat dan akurat.'
+  },
+  {
+    icon: ClipboardCheck,
+    title: 'Rekap otomatis',
+    description: 'Kehadiran tersusun rapi dan siap dilihat kapan saja.'
+  },
+  {
+    icon: WifiOff,
+    title: 'Tetap jalan saat offline',
+    description: 'Data tersimpan lokal dan sinkron saat koneksi kembali.'
+  }
+];
+
+function SchoolLogo({
+  logoUrl,
+  schoolName,
+  className = ''
+}: {
+  logoUrl: string | null;
+  schoolName: string;
+  className?: string;
+}) {
+  if (logoUrl) {
+    return (
+      <img
+        src={logoUrl}
+        alt={`Logo ${schoolName}`}
+        className={`rounded-2xl bg-white object-contain p-1.5 shadow-lg ring-1 ring-white/25 ${className}`}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`flex items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white shadow-lg ${className}`}
+    >
+      <GraduationCap className="h-1/2 w-1/2" aria-hidden />
+    </div>
+  );
+}
 
 export function LoginPage() {
   const { profile, loading, signIn } = useAuth();
@@ -40,70 +97,176 @@ export function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-teal-50 to-slate-100 px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="mb-6 text-center">
-          {logoUrl && (
-            <img
-              src={logoUrl}
-              alt="Logo sekolah"
-              className="mx-auto mb-3 h-16 w-16 rounded-2xl border border-slate-200 bg-white object-contain p-1"
-            />
-          )}
-          <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">Presensi Digital</p>
-          <h1 className="mt-2 text-xl font-bold leading-tight text-slate-900 sm:text-2xl">
-            {schoolName}
-          </h1>
-          <p className="mt-2 text-sm text-slate-600">Masuk menggunakan akun sekolah Anda.</p>
-        </div>
+    <main className="relative min-h-screen overflow-hidden bg-slate-50">
+      <div
+        aria-hidden
+        className="absolute inset-x-0 top-0 h-56 bg-gradient-to-br from-teal-950 via-teal-800 to-emerald-700 lg:hidden"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-24 top-24 h-72 w-72 rounded-full bg-teal-200/40 blur-3xl"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-emerald-200/30 blur-3xl"
+      />
 
-        <Card>
-          <ErrorBanner message={error ?? validation} />
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <Field label="Email" error={validation}>
-              <TextInput
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  setValidation(null);
-                }}
-                placeholder="nama@sekolah.example"
-              />
-            </Field>
-            <Field label="Kata sandi">
-              <div className="relative">
-                <TextInput
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  minLength={10}
-                  className="pr-12"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Masukkan kata sandi"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((visible) => !visible)}
-                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+      <div className="relative mx-auto grid min-h-screen w-full max-w-[1440px] lg:grid-cols-[1.08fr_1fr]">
+        <section className="relative hidden overflow-hidden bg-gradient-to-br from-teal-950 via-teal-800 to-emerald-700 p-10 lg:flex xl:p-14">
+          <div aria-hidden className="pointer-events-none absolute inset-0">
+            <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full border border-white/10" />
+            <div className="absolute -right-8 top-24 h-48 w-48 rounded-full border border-white/10" />
+            <div className="absolute -bottom-32 -left-24 h-96 w-96 rounded-full border border-white/10" />
+            <div className="absolute right-10 top-1/2 h-40 w-40 rounded-full bg-emerald-400/20 blur-3xl" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.16),transparent_45%)]" />
+          </div>
+
+          <div className="login-enter relative z-10 flex w-full flex-col justify-between">
+            <div>
+              <div className="flex items-center gap-3.5">
+                <SchoolLogo logoUrl={logoUrl} schoolName={schoolName} className="h-14 w-14 shrink-0" />
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-teal-200/90">
+                    Presensi Digital
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-white">{schoolName}</p>
+                </div>
               </div>
-            </Field>
-            <Button type="submit" loading={busy} className="w-full">
-              <LogIn className="h-4 w-4" /> Masuk
-            </Button>
-          </form>
-        </Card>
 
-        <p className="mt-4 text-center text-xs text-slate-500">
-          Pendaftaran publik dinonaktifkan. Akun dibuat oleh administrator.
-        </p>
+              <div className="mt-14 max-w-xl">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-50">
+                  <QrCode className="h-3.5 w-3.5" aria-hidden /> Kehadiran tanpa antre
+                </span>
+                <h1 className="mt-6 text-4xl font-bold leading-[1.15] tracking-tight text-white xl:text-5xl">
+                  Catat kehadiran <span className="text-emerald-300">lebih cepat</span>, data lebih rapi.
+                </h1>
+                <p className="mt-5 max-w-md text-[15px] leading-relaxed text-teal-100/80">
+                  Satu aplikasi untuk presensi harian, pemindaian kartu siswa, dan rekap kehadiran sekolah.
+                </p>
+              </div>
+
+              <ul className="mt-10 space-y-4">
+                {features.map((feature) => {
+                  const Icon = feature.icon;
+                  return (
+                    <li key={feature.title} className="flex items-start gap-3.5">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-emerald-200">
+                        <Icon className="h-5 w-5" aria-hidden />
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold text-white">{feature.title}</p>
+                        <p className="mt-0.5 text-sm leading-relaxed text-teal-100/70">
+                          {feature.description}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            <div className="mt-10 flex items-center gap-2 text-xs text-teal-100/60">
+              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden />
+              <span>Data presensi tersimpan aman dan hanya dapat diakses akun sekolah.</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="flex min-h-screen flex-col justify-center px-5 pb-10 pt-8 sm:px-8 lg:px-10 lg:py-12 xl:px-16">
+          <div className="mx-auto w-full max-w-md">
+            <div className="mb-7 flex items-center gap-3 lg:hidden">
+              <SchoolLogo logoUrl={logoUrl} schoolName={schoolName} className="h-12 w-12 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-100/90">
+                  Presensi Digital
+                </p>
+                <p className="truncate text-sm font-bold text-white">{schoolName}</p>
+              </div>
+            </div>
+
+            <div className="login-enter-late rounded-[28px] border border-white/70 bg-white/95 p-6 shadow-[0_24px_70px_-24px_rgba(15,23,42,0.35)] backdrop-blur sm:p-8">
+              <span className="inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-700">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Portal Sekolah
+              </span>
+              <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
+                Selamat datang kembali
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+                Masuk untuk mencatat kehadiran dan mengelola data sekolah.
+              </p>
+
+              <div className="mt-6">
+                <ErrorBanner message={error ?? validation} />
+                <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                  <Field label="Email" error={validation}>
+                    <div className="relative">
+                      <Mail
+                        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                        aria-hidden
+                      />
+                      <TextInput
+                        type="email"
+                        autoComplete="email"
+                        required
+                        value={email}
+                        onChange={(event) => {
+                          setEmail(event.target.value);
+                          setValidation(null);
+                        }}
+                        placeholder="nama@sekolah.example"
+                        className="pl-10"
+                      />
+                    </div>
+                  </Field>
+
+                  <Field label="Kata sandi">
+                    <div className="relative">
+                      <Lock
+                        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                        aria-hidden
+                      />
+                      <TextInput
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        required
+                        minLength={10}
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        placeholder="Masukkan kata sandi"
+                        className="pl-10 pr-12"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((visible) => !visible)}
+                        aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </Field>
+
+                  <Button
+                    type="submit"
+                    loading={busy}
+                    className="mt-1 min-h-11 w-full shadow-lg shadow-teal-900/15"
+                  >
+                    <LogIn className="h-4 w-4" /> Masuk
+                  </Button>
+                </form>
+              </div>
+
+              <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-500">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" aria-hidden />
+                <p>Pendaftaran publik dinonaktifkan. Akun dibuat oleh Operator atau Admin sekolah.</p>
+              </div>
+            </div>
+
+            <p className="mt-6 text-center text-xs text-slate-400">
+              © {new Date().getFullYear()} Presensi Digital · {schoolName}
+            </p>
+          </div>
+        </section>
       </div>
     </main>
   );
