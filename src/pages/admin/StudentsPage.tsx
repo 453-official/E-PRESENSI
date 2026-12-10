@@ -437,7 +437,7 @@ export function StudentsPage() {
                 <thead className="text-xs uppercase text-slate-500">
                   <tr>
                     <th className="py-2 w-10">
-                      <input type="checkbox" aria-label="Pilih semua" checked={allFilteredSelected} onChange={toggleAllFiltered} className="h-4 w-4 accent-teal-700" />
+                      <input type="checkbox" aria-label="Pilih semua" checked={allFilteredSelected} onChange={toggleAllFiltered} className="h-4 w-4 accent-brand-700" />
                     </th>
                     <th className="py-2">NIS</th>
                     <th className="py-2">Nama</th>
@@ -450,7 +450,7 @@ export function StudentsPage() {
                   {filtered.map((student) => (
                     <tr key={student.id} className={selectedIds.has(student.id) ? 'bg-rose-50/40' : undefined}>
                       <td className="py-2">
-                        <input type="checkbox" aria-label={`Pilih ${student.full_name}`} checked={selectedIds.has(student.id)} onChange={() => toggleOne(student.id)} className="h-4 w-4 accent-teal-700" />
+                        <input type="checkbox" aria-label={`Pilih ${student.full_name}`} checked={selectedIds.has(student.id)} onChange={() => toggleOne(student.id)} className="h-4 w-4 accent-brand-700" />
                       </td>
                       <td className="py-2 font-mono text-xs">{student.nis ?? '-'}</td>
                       <td className="py-2 font-medium">
@@ -525,7 +525,7 @@ export function StudentsPage() {
                 type="checkbox"
                 checked={form.is_active}
                 onChange={(event) => setForm({ ...form, is_active: event.target.checked })}
-                className="h-4 w-4 accent-teal-700"
+                className="h-4 w-4 accent-brand-700"
               />
               Siswa aktif
             </label>
@@ -597,7 +597,7 @@ export function StudentsPage() {
                 setUpdateExisting(event.target.checked);
                 setImportResult(null);
               }}
-              className="mt-0.5 h-4 w-4 accent-teal-700"
+              className="mt-0.5 h-4 w-4 accent-brand-700"
             />
             <span><strong>Sinkronkan/update data siswa yang sudah ada</strong> (cocok berdasarkan <strong>NISN</strong> / NIS). Data lama diperbarui mengikuti file baru, tanpa menghapus jejak digital/riwayat presensi. Kolom yang dikosongkan tidak menimpa data lama. Jika tidak dicentang, baris yang sudah ada dilewati.</span>
           </label>

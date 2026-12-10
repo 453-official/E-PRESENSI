@@ -62,7 +62,7 @@ export function AdminLayout() {
           className={({ isActive }) =>
             `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
               isActive
-                ? 'bg-teal-700 text-white'
+                ? 'bg-brand-700 text-white'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`
           }
@@ -88,7 +88,7 @@ export function AdminLayout() {
         <div className="flex min-w-0 items-center justify-center gap-2">
           {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 rounded object-contain" />}
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-teal-800">{schoolName}</p>
+            <p className="truncate text-sm font-bold text-brand-800">{schoolName}</p>
             <p className="text-xs text-slate-500">Panel Administrator</p>
           </div>
         </div>
@@ -114,7 +114,7 @@ export function AdminLayout() {
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 rounded object-contain" />}
-                <p className="truncate text-sm font-bold text-teal-800">{schoolName}</p>
+                <p className="truncate text-sm font-bold text-brand-800">{schoolName}</p>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Tutup menu" className="p-1">
                 <X className="h-5 w-5 text-slate-500" />
@@ -130,7 +130,7 @@ export function AdminLayout() {
           <div className="mb-6 flex items-center gap-2">
             {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-9 w-9 shrink-0 rounded object-contain" />}
             <div className="min-w-0">
-              <p className="text-sm font-bold leading-tight text-teal-800">{schoolName}</p>
+              <p className="text-sm font-bold leading-tight text-brand-800">{schoolName}</p>
               <p className="mt-1 text-xs text-slate-500">Panel Administrator</p>
             </div>
           </div>

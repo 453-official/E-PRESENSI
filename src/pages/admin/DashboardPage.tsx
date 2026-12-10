@@ -62,7 +62,7 @@ export function DashboardPage() {
           <Card>
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="font-semibold text-slate-900">Catatan terakhir</h2>
-              <Link to="/admin/recap" className="text-sm font-semibold text-teal-700 hover:underline">
+              <Link to="/admin/recap" className="text-sm font-semibold text-brand-700 hover:underline">
                 Lihat rekap
               </Link>
             </div>

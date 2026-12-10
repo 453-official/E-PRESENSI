@@ -166,7 +166,7 @@ export function QrScanner({ onPayload, disabled = false }: QrScannerProps) {
             onClick={() => changeFacing('environment')}
             aria-pressed={facing === 'environment'}
             className={`min-h-10 px-3 text-sm font-semibold ${
-              facing === 'environment' ? 'bg-teal-700 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'
+              facing === 'environment' ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'
             }`}
           >
             Belakang
@@ -176,7 +176,7 @@ export function QrScanner({ onPayload, disabled = false }: QrScannerProps) {
             onClick={() => changeFacing('user')}
             aria-pressed={facing === 'user'}
             className={`min-h-10 px-3 text-sm font-semibold ${
-              facing === 'user' ? 'bg-teal-700 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'
+              facing === 'user' ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'
             }`}
           >
             Depan

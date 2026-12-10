@@ -50,7 +50,7 @@ export function TeacherLayout() {
           onClick={() => setOpen(false)}
           className={({ isActive }) =>
             `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
-              isActive ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'
+              isActive ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-100'
             }`
           }
         >
@@ -75,7 +75,7 @@ export function TeacherLayout() {
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 rounded object-contain" />}
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-teal-800">{schoolName}</p>
+            <p className="truncate text-sm font-bold text-brand-800">{schoolName}</p>
             <p className="text-xs text-slate-500">Panel Guru</p>
           </div>
         </div>
@@ -129,7 +129,7 @@ export function TeacherLayout() {
             end={end}
             className={({ isActive }) =>
               `flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium ${
-                isActive ? 'text-teal-700' : 'text-slate-500'
+                isActive ? 'text-brand-700' : 'text-slate-500'
               }`
             }
           >

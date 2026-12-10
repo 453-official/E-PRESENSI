@@ -42,7 +42,7 @@ export function HomePage() {
           <Card>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-semibold text-slate-900">Catatan terakhir</h2>
-              <Link to="/teacher/history" className="inline-flex items-center gap-1 text-sm font-semibold text-teal-700">
+              <Link to="/teacher/history" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
                 Riwayat <ArrowRight className="h-4 w-4" />
               </Link>
             </div>

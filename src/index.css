@@ -1,5 +1,24 @@
 @import 'tailwindcss';
 
+/* Palet dan tipografi mengikuti website sekolah (smp45-3kdp.web.id). */
+@theme {
+  --color-brand-50: #eef3fe;
+  --color-brand-100: #dbe7fd;
+  --color-brand-200: #bcd2fb;
+  --color-brand-300: #8fb0f7;
+  --color-brand-400: #5b85f0;
+  --color-brand-500: #3b6ee8;
+  --color-brand-600: #1e4fd6;
+  --color-brand-700: #1c44bb;
+  --color-brand-800: #183a9e;
+  --color-brand-900: #101e46;
+  --color-brand-950: #0a1533;
+  --color-cyan-soft: #5cc8f2;
+  --color-gold: #d9a521;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -8,8 +27,14 @@
   body {
     margin: 0;
     font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-    background: #f8fafc;
+    background: #f7f9fc;
     color: #0f172a;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   }
 
   #root {

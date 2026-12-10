@@ -239,7 +239,7 @@ export function SettingsPage() {
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
                     onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)}
-                    className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-teal-700 hover:file:bg-teal-100"
+                    className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
                   />
                   <p className="mt-1 text-xs text-slate-500">
                     {logoFile ? `Akan diunggah: ${logoFile.name}` : 'PNG/JPEG/WebP, maksimal 2 MB.'}

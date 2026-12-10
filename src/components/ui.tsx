@@ -50,17 +50,17 @@ export function Button({
   ...props
 }: ButtonProps) {
   const styles = {
-    primary: 'bg-teal-700 text-white hover:bg-teal-800 disabled:bg-teal-300',
+    primary: 'bg-brand-700 text-white hover:bg-brand-800 disabled:bg-brand-300',
     secondary: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:text-slate-400',
     danger: 'bg-rose-600 text-white hover:bg-rose-700 disabled:bg-rose-300',
-    ghost: 'text-teal-700 hover:bg-teal-50 disabled:text-slate-400'
+    ghost: 'text-brand-700 hover:bg-brand-50 disabled:text-slate-400'
   }[variant];
 
   return (
     <button
       {...props}
       disabled={disabled || loading}
-      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed ${styles} ${className}`}
+      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed ${styles} ${className}`}
     >
       {loading && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
       {children}
@@ -93,7 +93,7 @@ export function Field({
 }
 
 const inputClass =
-  'w-full min-h-10 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100';
+  'w-full min-h-10 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:bg-slate-100';
 
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputClass} ${props.className ?? ''}`} />;
@@ -119,7 +119,7 @@ export function Badge({
     success: 'bg-emerald-100 text-emerald-800',
     warning: 'bg-amber-100 text-amber-800',
     danger: 'bg-rose-100 text-rose-800',
-    info: 'bg-teal-100 text-teal-800'
+    info: 'bg-brand-100 text-brand-800'
   }[tone];
   return (
     <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${tones}`}>
@@ -156,7 +156,7 @@ export function ErrorBanner({ message }: { message: string | null }) {
 
 export function InfoBanner({ children }: { children: ReactNode }) {
   return (
-    <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+    <div className="mb-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
       {children}
     </div>
   );

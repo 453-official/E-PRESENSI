@@ -41,7 +41,7 @@ def make_pixels(size, maskable=False):
         (x0 + s * 0.45, y0 + s * 0.74),
         (x0 + s * 0.80, y0 + s * 0.27),
     )
-    background = (15, 118, 110)
+    background = (30, 79, 214)
     foreground = (255, 255, 255)
     rows = []
     for y in range(size):

@@ -46,7 +46,9 @@ export function SchoolSettingsProvider({ children }: { children: ReactNode }) {
     () => ({
       settings,
       schoolName: settings?.school_name?.trim() || SCHOOL_NAME,
-      logoUrl: schoolLogoUrl(settings?.logo_path ?? null, settings?.updated_at ?? null),
+      logoUrl:
+        schoolLogoUrl(settings?.logo_path ?? null, settings?.updated_at ?? null) ??
+        `${import.meta.env.BASE_URL}logo-sekolah.png`,
       loading,
       refresh
     }),

@@ -130,24 +130,24 @@ export function LoginPage() {
     <main className="relative min-h-screen overflow-hidden bg-slate-50">
       <div
         aria-hidden
-        className="absolute inset-x-0 top-0 h-56 bg-gradient-to-br from-teal-950 via-teal-800 to-emerald-700 lg:hidden"
+        className="absolute inset-x-0 top-0 h-56 bg-gradient-to-br from-brand-950 via-brand-800 to-brand-600 lg:hidden"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -right-24 top-24 h-72 w-72 rounded-full bg-teal-200/40 blur-3xl"
+        className="pointer-events-none absolute -right-24 top-24 h-72 w-72 rounded-full bg-brand-200/40 blur-3xl"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-emerald-200/30 blur-3xl"
+        className="pointer-events-none absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-cyan-soft/30 blur-3xl"
       />
 
       <div className="relative mx-auto grid min-h-screen w-full max-w-[1440px] lg:grid-cols-[1.08fr_1fr]">
-        <section className="relative hidden overflow-hidden bg-gradient-to-br from-teal-950 via-teal-800 to-emerald-700 p-10 lg:flex xl:p-14">
+        <section className="relative hidden overflow-hidden bg-gradient-to-br from-brand-950 via-brand-800 to-brand-600 p-10 lg:flex xl:p-14">
           <div aria-hidden className="pointer-events-none absolute inset-0">
             <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full border border-white/10" />
             <div className="absolute -right-8 top-24 h-48 w-48 rounded-full border border-white/10" />
             <div className="absolute -bottom-32 -left-24 h-96 w-96 rounded-full border border-white/10" />
-            <div className="absolute right-10 top-1/2 h-40 w-40 rounded-full bg-emerald-400/20 blur-3xl" />
+            <div className="absolute right-10 top-1/2 h-40 w-40 rounded-full bg-cyan-soft/20 blur-3xl" />
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.16),transparent_45%)]" />
           </div>
 
@@ -156,7 +156,7 @@ export function LoginPage() {
               <div className="flex items-center gap-3.5">
                 <SchoolLogo logoUrl={logoUrl} schoolName={schoolName} className="h-14 w-14 shrink-0" />
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-teal-200/90">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-brand-200/90">
                     Presensi Digital
                   </p>
                   <p className="mt-0.5 text-sm font-semibold text-white">{schoolName}</p>
@@ -164,13 +164,13 @@ export function LoginPage() {
               </div>
 
               <div className="mt-14 max-w-xl">
-                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-50">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-50">
                   <QrCode className="h-3.5 w-3.5" aria-hidden /> Kehadiran tanpa antre
                 </span>
                 <h1 className="mt-6 text-4xl font-bold leading-[1.15] tracking-tight text-white xl:text-5xl">
-                  Catat kehadiran <span className="text-emerald-300">lebih cepat</span>, data lebih rapi.
+                  Catat kehadiran <span className="text-cyan-soft">lebih cepat</span>, data lebih rapi.
                 </h1>
-                <p className="mt-5 max-w-md text-[15px] leading-relaxed text-teal-100/80">
+                <p className="mt-5 max-w-md text-[15px] leading-relaxed text-brand-100/80">
                   Satu aplikasi untuk presensi harian, pemindaian kartu siswa, dan rekap kehadiran sekolah.
                 </p>
               </div>
@@ -180,12 +180,12 @@ export function LoginPage() {
                   const Icon = feature.icon;
                   return (
                     <li key={feature.title} className="flex items-start gap-3.5">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-emerald-200">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-cyan-soft">
                         <Icon className="h-5 w-5" aria-hidden />
                       </span>
                       <div>
                         <p className="text-sm font-semibold text-white">{feature.title}</p>
-                        <p className="mt-0.5 text-sm leading-relaxed text-teal-100/70">
+                        <p className="mt-0.5 text-sm leading-relaxed text-brand-100/70">
                           {feature.description}
                         </p>
                       </div>
@@ -195,7 +195,7 @@ export function LoginPage() {
               </ul>
             </div>
 
-            <div className="mt-10 flex items-center gap-2 text-xs text-teal-100/60">
+            <div className="mt-10 flex items-center gap-2 text-xs text-brand-100/60">
               <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden />
               <span>Data presensi tersimpan aman dan hanya dapat diakses akun sekolah.</span>
             </div>
@@ -207,7 +207,7 @@ export function LoginPage() {
             <div className="mb-7 flex items-center gap-3 lg:hidden">
               <SchoolLogo logoUrl={logoUrl} schoolName={schoolName} className="h-12 w-12 shrink-0" />
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-100/90">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-brand-100/90">
                   Presensi Digital
                 </p>
                 <p className="truncate text-sm font-bold text-white">{schoolName}</p>
@@ -215,7 +215,7 @@ export function LoginPage() {
             </div>
 
             <div className="login-enter-late rounded-[28px] border border-white/70 bg-white/95 p-6 shadow-[0_24px_70px_-24px_rgba(15,23,42,0.35)] backdrop-blur sm:p-8">
-              <span className="inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-700">
+              <span className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-700">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Portal Sekolah
               </span>
               <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
@@ -228,7 +228,7 @@ export function LoginPage() {
               <div className="mt-6">
                 <ErrorBanner message={error ?? validation} />
                 {ssoInfo && (
-                  <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-3 text-sm text-teal-900">
+                  <div className="mb-4 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-sm text-brand-900">
                     <p className="font-semibold">Masuk lewat Portal SMP 45 3</p>
                     <p className="mt-0.5 leading-relaxed">{ssoInfo}</p>
                   </div>
@@ -285,7 +285,7 @@ export function LoginPage() {
                   <Button
                     type="submit"
                     loading={busy}
-                    className="mt-1 min-h-11 w-full shadow-lg shadow-teal-900/15"
+                    className="mt-1 min-h-11 w-full shadow-lg shadow-brand-900/15"
                   >
                     <LogIn className="h-4 w-4" /> Masuk
                   </Button>
@@ -300,9 +300,9 @@ export function LoginPage() {
                   type="button"
                   disabled={ssoBusy}
                   onClick={() => { setError(null); setSsoBusy(true); void mulaiSsoPortal().catch((e) => { setError(e instanceof Error ? e.message : 'Gagal membuka Portal SSO.'); setSsoBusy(false); }); }}
-                  className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-teal-200 bg-white px-4 py-2.5 text-sm font-semibold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:opacity-60"
+                  className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-white px-4 py-2.5 text-sm font-semibold text-brand-800 shadow-sm transition hover:bg-brand-50 disabled:opacity-60"
                 >
-                  <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden />
+                  <ShieldCheck className="h-4 w-4 text-brand-700" aria-hidden />
                   {ssoBusy ? 'Menghubungkan ke Portal…' : 'Masuk dengan Portal SMP 45 3'}
                 </button>
                 <p className="mt-2 text-center text-[11px] leading-relaxed text-slate-500">
@@ -311,7 +311,7 @@ export function LoginPage() {
               </div>
 
               <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-500">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" aria-hidden />
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden />
                 <p>Pendaftaran publik dinonaktifkan. Akun dibuat oleh Operator atau Admin sekolah.</p>
               </div>
             </div>

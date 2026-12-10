@@ -56,7 +56,7 @@ function ToggleField({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="h-4 w-4 accent-teal-700"
+        className="h-4 w-4 accent-brand-700"
       />
       {label}
     </label>
@@ -340,7 +340,7 @@ export function QrCodesPage() {
                                 checked ? [...current, code.id] : current.filter((id) => id !== code.id)
                               )
                             }
-                            className="h-4 w-4 shrink-0 accent-teal-700"
+                            className="h-4 w-4 shrink-0 accent-brand-700"
                           />
                           <span className="truncate">{student?.full_name ?? code.student_id}</span>
                           <span className="ml-auto shrink-0 text-xs text-slate-400">{student?.nis ?? '-'}</span>
@@ -619,7 +619,7 @@ export function QrCodesPage() {
                             accept="image/jpeg,image/png,image/webp,image/gif"
                             aria-label="Pilih gambar background"
                             onChange={(event) => void handleBackgroundImage(event)}
-                            className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-teal-700 file:px-3 file:text-sm file:font-semibold file:text-white"
+                            className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
                           />
                           {template.backgroundImageDataUrl && (
                             <>
