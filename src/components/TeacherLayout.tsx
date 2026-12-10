@@ -41,23 +41,29 @@ export function TeacherLayout() {
   };
 
   const links = (
-    <nav className="flex flex-col gap-1" aria-label="Navigasi guru">
+    <nav className="grid grid-cols-3 gap-1.5 lg:flex lg:flex-col lg:items-center" aria-label="Navigasi guru">
       {nav.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
           to={to}
           end={end}
           onClick={() => setOpen(false)}
+          aria-label={label}
+          title={label}
           className={({ isActive }) =>
-            `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-all duration-200 ${
+            `flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2.5 text-[9px] font-semibold transition-all duration-200 lg:w-full lg:py-3 ${
               isActive
                 ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
-                : 'text-brand-100/80 hover:bg-white/10 hover:text-white'
+                : 'text-brand-100/70 hover:bg-white/10 hover:text-white'
             }`
           }
         >
-          <Icon className="h-4 w-4 shrink-0" aria-hidden />
-          {label}
+          {({ isActive }) => (
+            <>
+              <Icon className="h-5 w-5 shrink-0" aria-hidden />
+              <span className={isActive ? 'block leading-tight' : 'hidden'}>{label}</span>
+            </>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -107,11 +113,20 @@ export function TeacherLayout() {
       )}
 
       <div className="mx-auto flex w-full max-w-[1400px]">
-        <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-60 shrink-0 flex-col border-r border-brand-800 bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-4 lg:flex">
+        <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-20 shrink-0 flex-col border-r border-brand-800 bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-3 lg:flex">
           <div className="flex-1">{links}</div>
-          <p className="truncate border-t border-white/10 pt-4 text-sm font-medium text-brand-100/90">
-            {profile?.full_name}
-          </p>
+          <div
+            className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border-t-0 bg-white/10 font-heading text-sm font-bold text-white ring-1 ring-white/20"
+            title={profile?.full_name ?? 'Guru'}
+            aria-hidden
+          >
+            {(profile?.full_name ?? 'G')
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((word) => word.charAt(0).toUpperCase())
+              .join('')}
+          </div>
         </aside>
         <main className="min-w-0 flex-1 px-4 py-6 pb-24 sm:px-6 lg:pb-6">
           {(error ?? syncError) && (
@@ -129,14 +144,30 @@ export function TeacherLayout() {
             key={to}
             to={to}
             end={end}
+            aria-label={label}
+            title={label}
             className={({ isActive }) =>
-              `flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium transition-colors ${
+              `flex min-h-16 flex-col items-center justify-center gap-1 px-1 transition-colors ${
                 isActive ? 'font-semibold text-brand-600' : 'text-slate-500'
               }`
             }
           >
-            <Icon className="h-5 w-5" aria-hidden />
-            {label === 'Sinkronisasi' ? 'Sinkron' : label}
+            {({ isActive }) => (
+              <>
+                <span
+                  className={`rounded-full px-3 py-1 transition ${
+                    isActive
+                      ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" aria-hidden />
+                </span>
+                {isActive && (
+                  <span className="text-[10px] leading-none">{label === 'Sinkronisasi' ? 'Sinkron' : label}</span>
+                )}
+              </>
+            )}
           </NavLink>
         ))}
       </nav>

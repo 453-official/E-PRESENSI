@@ -105,9 +105,10 @@ export function TeachersPage() {
                         <Button
                           variant={teacher.is_active ? 'secondary' : 'primary'}
                           onClick={() => toggleActive(teacher.id, teacher.is_active)}
+                          aria-label={teacher.is_active ? `Nonaktifkan ${teacher.full_name}` : `Aktifkan ${teacher.full_name}`}
+                          title={teacher.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                         >
                           {teacher.is_active ? <UserRoundX className="h-4 w-4" /> : <UserRoundCheck className="h-4 w-4" />}
-                          {teacher.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                         </Button>
                       </td>
                     </tr>

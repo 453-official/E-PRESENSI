@@ -551,19 +551,19 @@ export function StudentsPage() {
                       </td>
                       <td className="py-2 text-right">
                         <div className="inline-flex items-center gap-1">
-                          <Button variant="ghost" onClick={() => pickPhoto(student)} loading={photoBusyId === student.id} aria-label={`Unggah foto ${student.full_name}`}>
-                            <Camera className="h-4 w-4" /> Foto
+                          <Button variant="ghost" onClick={() => pickPhoto(student)} loading={photoBusyId === student.id} aria-label={`Unggah foto ${student.full_name}`} title="Unggah foto">
+                            <Camera className="h-4 w-4" />
                           </Button>
                           {student.photo_path && (
                             <Button variant="ghost" onClick={() => void removePhoto(student)} aria-label={`Hapus foto ${student.full_name}`} disabled={photoBusyId === student.id} className="text-rose-700 hover:bg-rose-50">
                               <X className="h-4 w-4" />
                             </Button>
                           )}
-                          <Button variant="ghost" onClick={() => setHistoryStudentId(student.id)} aria-label={`Riwayat ${student.full_name}`}>
-                            <History className="h-4 w-4" /> Riwayat
+                          <Button variant="ghost" onClick={() => setHistoryStudentId(student.id)} aria-label={`Riwayat ${student.full_name}`} title="Riwayat">
+                            <History className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" onClick={() => openForm(student)} aria-label={`Ubah ${student.full_name}`}>
-                            <Pencil className="h-4 w-4" /> Ubah
+                          <Button variant="ghost" onClick={() => openForm(student)} aria-label={`Ubah ${student.full_name}`} title="Ubah">
+                            <Pencil className="h-4 w-4" />
                           </Button>
                           <Button variant="ghost" onClick={() => deleteStudents([student.id])} aria-label={`Hapus data secara permanen untuk ${student.full_name}`} disabled={deleteBusy} className="text-rose-700 hover:bg-rose-50">
                             <Trash2 className="h-4 w-4" />

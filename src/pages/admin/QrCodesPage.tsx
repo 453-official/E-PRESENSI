@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import {
-  ChevronDown,
   FlipHorizontal2,
   Image as ImageIcon,
   Minus,
@@ -244,9 +243,7 @@ function FontField({
 }
 
 function TemplateSection({
-  title,
   open,
-  onToggle,
   children
 }: {
   title: string;
@@ -254,23 +251,8 @@ function TemplateSection({
   onToggle: () => void;
   children: ReactNode;
 }) {
-  return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white/70">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex min-h-11 w-full items-center justify-between gap-3 bg-gradient-to-r from-brand-50/80 to-white px-4 py-3 text-left text-sm font-semibold text-slate-800 transition hover:from-brand-50"
-      >
-        <span>{title}</span>
-        <ChevronDown
-          className={`h-4 w-4 shrink-0 text-brand-700 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
-          aria-hidden
-        />
-      </button>
-      {open && <div className="border-t border-slate-200 px-4 py-4">{children}</div>}
-    </div>
-  );
+  if (!open) return null;
+  return <div className="rounded-2xl border border-slate-200 bg-white/70 px-4 py-4">{children}</div>;
 }
 
 export function QrCodesPage() {

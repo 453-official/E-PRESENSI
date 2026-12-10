@@ -54,23 +54,29 @@ export function AdminLayout() {
   };
 
   const links = (
-    <nav className="flex flex-col gap-1" aria-label="Navigasi administrator">
+    <nav className="grid grid-cols-4 gap-1.5 lg:flex lg:flex-col lg:items-center" aria-label="Navigasi administrator">
       {nav.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
           to={to}
           end={end}
           onClick={() => setOpen(false)}
+          aria-label={label}
+          title={label}
           className={({ isActive }) =>
-            `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-all duration-200 ${
+            `flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2.5 text-[9px] font-semibold transition-all duration-200 lg:w-full lg:py-3 ${
               isActive
                 ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
-                : 'text-brand-100/80 hover:bg-white/10 hover:text-white'
+                : 'text-brand-100/70 hover:bg-white/10 hover:text-white'
             }`
           }
         >
-          <Icon className="h-4 w-4 shrink-0" aria-hidden />
-          {label}
+          {({ isActive }) => (
+            <>
+              <Icon className="h-5 w-5 shrink-0" aria-hidden />
+              <span className={isActive ? 'block leading-tight' : 'hidden'}>{label}</span>
+            </>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -128,23 +134,32 @@ export function AdminLayout() {
       )}
 
       <div className="mx-auto flex w-full max-w-[1600px]">
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-brand-800 bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-4 lg:flex">
-          <div className="mb-6 flex items-center gap-2">
-            {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-white/25" />}
-            <div className="min-w-0">
-              <p className="text-sm font-bold leading-tight text-white">{schoolName}</p>
-              <p className="mt-1 text-xs text-brand-200/70">Panel Administrator</p>
-            </div>
+        <aside className="sticky top-0 hidden h-screen w-20 shrink-0 flex-col border-r border-brand-800 bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-3 lg:flex">
+          <div className="mb-6 flex items-center justify-center" title={schoolName}>
+            {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-white/25" />}
           </div>
           <div className="flex-1 overflow-y-auto">{links}</div>
-          <div className="mt-4 border-t border-white/10 pt-4">
-            <p className="mb-2 truncate text-sm font-medium text-brand-100/90">{profile?.full_name}</p>
+          <div className="mt-4 flex flex-col items-center gap-2 border-t border-white/10 pt-4">
+            <div
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 font-heading text-sm font-bold text-white ring-1 ring-white/20"
+              title={profile?.full_name ?? 'Administrator'}
+              aria-hidden
+            >
+              {(profile?.full_name ?? 'A')
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((word) => word.charAt(0).toUpperCase())
+                .join('')}
+            </div>
             <button
               type="button"
               onClick={handleLogout}
-              className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium text-brand-100/90 transition hover:bg-white/10 hover:text-white"
+              aria-label="Keluar"
+              title="Keluar"
+              className="flex min-h-10 items-center justify-center rounded-xl px-3 text-sm font-medium text-brand-100/90 transition hover:bg-white/10 hover:text-white"
             >
-              <LogOut className="h-4 w-4" /> Keluar
+              <LogOut className="h-5 w-5" />
             </button>
           </div>
         </aside>
