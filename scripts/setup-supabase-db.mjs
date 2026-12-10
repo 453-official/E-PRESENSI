@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { hash } from 'bcryptjs';
 import pg from 'pg';
 
-const REF = 'murcpzbqsoptjnbkuzky';
+const REF = 'przyzadovuauxyzotrpn';
 const PROJECT_URL = `https://${REF}.supabase.co`;
 const dbPassword = (process.env.SUPABASE_DB_PASSWORD ?? '').trim();
 const anonKey = (process.env.SUPABASE_ANON_KEY ?? '').trim();
@@ -24,7 +24,7 @@ const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
 const client = new pg.Client({
-  host: 'aws-0-ap-southeast-1.pooler.supabase.com',
+  host: 'aws-1-ap-southeast-2.pooler.supabase.com',
   port: 5432,
   user: `postgres.${REF}`,
   password: dbPassword,

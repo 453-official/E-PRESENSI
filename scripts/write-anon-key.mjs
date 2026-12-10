@@ -1,7 +1,7 @@
 // Menulis anon/public key ke .env setelah memvalidasinya ke project sungguhan.
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const REF = 'murcpzbqsoptjnbkuzky';
+const REF = 'przyzadovuauxyzotrpn';
 const PROJECT_URL = `https://${REF}.supabase.co`;
 const key = (process.env.SUPABASE_ANON_KEY ?? '').trim();
 

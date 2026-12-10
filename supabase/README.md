@@ -2,12 +2,12 @@
 
 ## Status project sungguhan
 
-Project `murcpzbqsoptjnbkuzky` (`https://murcpzbqsoptjnbkuzky.supabase.co`) sudah siap:
+Project `przyzadovuauxyzotrpn` (`https://przyzadovuauxyzotrpn.supabase.co`) sudah siap:
 
-- Ketiga migrasi berhasil dijalankan; 10 tabel ber-RLS, 36 kebijakan publik, dan 4 kebijakan Storage. Migrasi 3 (`school_settings` + bucket logo) sudah aktif di project sungguhan dan diverifikasi langsung.
-- `.env` berisi Project URL dan publishable key yang sudah divalidasi.
-- *Allow new users to sign up* sudah dimatikan.
-- Administrator dibuat melalui Auth Admin API. **Catatan penting:** pengguna yang hanya disisipkan langsung ke `auth.users` lewat SQL tidak dikenal oleh layanan Auth pada project ini dan tidak bisa login. Pembuatan akun guru harus melalui Edge Function `create-teacher` yang memanggil Auth Admin API, bukan RPC lama `create_teacher_account`.
+- Ketiga migrasi berhasil dijalankan; 10 tabel ber-RLS, 36 kebijakan publik, dan bucket logo `school-assets` publik.
+- `.env` berisi Project URL dan publishable key project baru.
+- Administrator dibuat lewat Authentication → Users (dashboard) dan profilnya diaktifkan lewat SQL. **Catatan penting:** pengguna yang hanya disisipkan langsung ke `auth.users` lewat SQL tidak dikenal oleh layanan Auth pada project ini dan tidak bisa login.
+- **Belum dikerjakan:** *Allow new users to sign up* masih aktif di project baru (matikan di dashboard), dan Edge Function `create-teacher` belum dideploy ke project baru. Pembuatan akun guru dari UI baru berfungsi setelah function itu dideploy.
 
 ## Langkah 1 — Migrasi
 

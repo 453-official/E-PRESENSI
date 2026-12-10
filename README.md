@@ -30,7 +30,7 @@ Perintah penting:
 | `npm run apply:school-settings` | Menjalankan migrasi Tahap 3 ke project sungguhan (butuh connection string atau kata sandi database lewat kartu rahasia) |
 | `npm run icons` | Membuat ikon PWA PNG (tidak bergantung library) |
 
-Project yang sudah disiapkan: `https://murcpzbqsoptjnbkuzky.supabase.co` (perhatikan `.supabase.co`, bukan `.supabase.com`).
+Project yang sudah disiapkan: `https://przyzadovuauxyzotrpn.supabase.co` (perhatikan `.supabase.co`, bukan `.supabase.com`).
 
 Alamat web publik: https://lordboymobile-design.github.io/ — repository `lordboymobile-design.github.io` melayani hasil build dari cabang `gh-pages`. Untuk memperbarui: jalankan `npm run build` (base `/`), lalu `npm run deploy:pages` dengan `GITHUB_TOKEN` (classic PAT, scope `repo`) lewat kartu rahasia.
 
@@ -194,10 +194,10 @@ Halaman **Data Siswa** mendukung impor berkas dari perangkat:
 
 ## 10. Status dan batas tahap ini
 
-- Ketiga migrasi **sudah dijalankan** di project `murcpzbqsoptjnbkuzky`. Verifikasi langsung di database sungguhan: 10/10 tabel ber-RLS, 36 kebijakan publik, 4 kebijakan Storage, bucket `school-assets` publik (batas 2 MiB), dan trigger sinkronisasi email Auth aktif. Tabel `school_settings` sengaja masih kosong sampai administrator mengisi data resmi sekolah.
-- `.env` sudah berisi Project URL dan publishable key yang telah divalidasi ke Auth API Supabase.
-- Administrator dibuat melalui Auth Admin API (bukan hanya `auth.users`) agar dikenal oleh layanan Auth; akun lama yang tidak dikenal Auth sudah dinonaktifkan.
-- *Allow new users to sign up* sudah dimatikan di dashboard Supabase.
+- Ketiga migrasi **sudah dijalankan** di project `przyzadovuauxyzotrpn`. Verifikasi langsung: 10/10 tabel ber-RLS, 36 kebijakan publik, dan bucket `school-assets` publik. Tabel `school_settings` masih kosong sampai administrator mengisi data resmi sekolah.
+- `.env` sudah berisi Project URL dan publishable key project baru.
+- Administrator dibuat lewat Authentication → Users (dashboard), lalu profil `role=administrator` diaktifkan dari database.
+- **Perlu dilakukan di dashboard:** matikan *Allow new users to sign up*, lalu deploy Edge Function `create-teacher` (lihat `supabase/README.md`).
 - Login end-to-end ke API Supabase sungguhan sudah diuji: HTTP 200, token diterima, dan RLS mengembalikan profil `administrator`.
 - Tahap 2, kode Tahap 3, template kartu, dan impor data siswa sudah lolos `npm run typecheck`, `npm test` (43 tes), `npm run build`, `npm run check:rls`, dan `npm run test:sql`.
 - Function `create-teacher` sudah aktif di project sungguhan dengan kode dari `supabase/functions/create-teacher/index.ts`. Verifikasi endpoint: panggilan tanpa JWT ditolak 401 `Autentikasi diperlukan`, dan JWT tidak valid ditolak 401 `Invalid JWT`. Selanjutnya administrator bisa memakai halaman Data Guru untuk membuat akun guru sungguhan. PAT tidak pernah disimpan; deploy otomatis tidak dipakai karena token tidak memiliki izin `edge_functions:write`.

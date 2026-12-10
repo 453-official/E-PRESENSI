@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-const REF = 'murcpzbqsoptjnbkuzky';
+const REF = 'przyzadovuauxyzotrpn';
 const PROJECT_URL = `https://${REF}.supabase.co`;
 const API = 'https://api.supabase.com';
 const token = (process.env.SUPABASE_PAT ?? '').trim();

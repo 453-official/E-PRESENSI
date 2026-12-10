@@ -2,7 +2,7 @@
 // Membutuhkan SUPABASE_PAT dengan izin edge_functions:write di lingkungan proses.
 import { readFile } from 'node:fs/promises';
 
-const REF = 'murcpzbqsoptjnbkuzky';
+const REF = 'przyzadovuauxyzotrpn';
 const SLUG = 'create-teacher';
 const token = (process.env.SUPABASE_PAT ?? '').trim();
 if (!token) throw new Error('SUPABASE_PAT tidak ada.');

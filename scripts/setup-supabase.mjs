@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { hash } from 'bcryptjs';
 
-const REF = 'murcpzbqsoptjnbkuzky';
+const REF = 'przyzadovuauxyzotrpn';
 const PROJECT_URL = `https://${REF}.supabase.co`;
 const API = 'https://api.supabase.com';
 const token = (process.env.SUPABASE_PAT ?? '').trim();

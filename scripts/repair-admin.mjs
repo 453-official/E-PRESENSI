@@ -3,12 +3,12 @@ import { randomBytes } from 'node:crypto';
 import { hash } from 'bcryptjs';
 import pg from 'pg';
 
-const REF = 'murcpzbqsoptjnbkuzky';
+const REF = 'przyzadovuauxyzotrpn';
 const dbPassword = (process.env.SUPABASE_DB_PASSWORD ?? '').trim();
 if (!dbPassword) throw new Error('SUPABASE_DB_PASSWORD tidak ada.');
 
 const client = new pg.Client({
-  host: 'aws-0-ap-southeast-1.pooler.supabase.com',
+  host: 'aws-1-ap-southeast-2.pooler.supabase.com',
   port: 5432,
   user: `postgres.${REF}`,
   password: dbPassword,

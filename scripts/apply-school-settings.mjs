@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 
-const REF = 'murcpzbqsoptjnbkuzky';
-const POOLER_HOST = 'aws-0-ap-southeast-1.pooler.supabase.com';
+const REF = 'przyzadovuauxyzotrpn';
+const POOLER_HOST = 'aws-1-ap-southeast-2.pooler.supabase.com';
 const input = (
   process.env.SUPABASE_DB_URL ||
   process.env.SUPABASE_DB_PASSWORD ||
