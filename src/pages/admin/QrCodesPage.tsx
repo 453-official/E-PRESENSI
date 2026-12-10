@@ -34,7 +34,6 @@ import {
   resolveCodePosition,
   type CardFont,
   type CustomTextItem,
-  type CardTextElement,
   type TextAlign
 } from '../../lib/cardTemplate';
 import { imageFileToDataUrl } from '../../lib/cardImage';
