@@ -1,5 +1,10 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { CERT_FONTS, type CertificateSigner, type CertificateTemplate } from '../lib/certificateTemplate';
+import {
+  CERT_FONTS,
+  type CertBlockId,
+  type CertificateSigner,
+  type CertificateTemplate
+} from '../lib/certificateTemplate';
 import { cardTextVariables, formatCardDate, renderCardText } from '../lib/cardTemplate';
 import type { Student } from '../lib/types';
 
@@ -62,6 +67,12 @@ export function CertificateSheet({
     ...(template.showLogo && logoUrl ? [{ key: 'sekolah', src: logoUrl, sizeMm: template.logoSizeMm }] : [])
   ];
 
+  const bt = (id: CertBlockId) => template.blockTransforms[id];
+  const blockStyle = (id: CertBlockId, origin: string) => ({
+    transform: `translate(${bt(id).x}mm, ${bt(id).y}mm) rotate(${bt(id).rotation}deg) scale(${bt(id).scale})`,
+    transformOrigin: origin
+  });
+
   const kop = template.kopLayout;
   const logosNode =
     logoItems.length > 0 ? (
@@ -109,15 +120,27 @@ export function CertificateSheet({
   );
   const headerNode =
     kop === 'center' ? (
-      <div style={{ marginTop: '4mm', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3mm' }}>
+      <div
+        data-obj="header"
+        style={{
+          marginTop: '4mm',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '3mm',
+          ...blockStyle('header', 'top center')
+        }}
+      >
         {logosNode}
         {nameNode}
       </div>
     ) : (
       <div
+        data-obj="header"
         style={{
           marginTop: '4mm',
           width: '100%',
+          ...blockStyle('header', kop === 'left' ? 'top left' : 'top right'),
           display: 'flex',
           alignItems: 'center',
           justifyContent: kop === 'left' ? 'flex-start' : 'flex-end',
@@ -191,9 +214,11 @@ export function CertificateSheet({
         {headerNode}
 
         <div
+          data-obj="title"
           style={{
             marginTop: '7mm',
-            fontSize: landscape ? '38px' : '34px',
+            ...blockStyle('title', 'top center'),
+            fontSize: `${(landscape ? 38 : 34) * bt('title').scale}px`,
             fontWeight: 800,
             letterSpacing: '0.2em',
             lineHeight: 1.15,
@@ -205,15 +230,26 @@ export function CertificateSheet({
         </div>
 
         {template.subtitleText.trim() && (
-          <div style={{ marginTop: '7mm', fontSize: '16px', fontStyle: 'italic', color: template.mutedTextColor }}>
+          <div
+            data-obj="subtitle"
+            style={{
+              marginTop: '7mm',
+              ...blockStyle('subtitle', 'top center'),
+              fontSize: `${16 * bt('subtitle').scale}px`,
+              fontStyle: 'italic',
+              color: template.mutedTextColor
+            }}
+          >
             {renderCardText(template.subtitleText, variables)}
           </div>
         )}
 
         <div
+          data-obj="name"
           style={{
             marginTop: '3mm',
-            fontSize: landscape ? '33px' : '30px',
+            ...blockStyle('name', 'top center'),
+            fontSize: `${(landscape ? 33 : 30) * bt('name').scale}px`,
             fontWeight: 700,
             color: template.textColor,
             borderBottom: '0.8mm solid #d9a521',
@@ -225,10 +261,12 @@ export function CertificateSheet({
         </div>
 
         <div
+          data-obj="body"
           style={{
             marginTop: '7mm',
+            ...blockStyle('body', 'top center'),
             maxWidth: landscape ? '195mm' : '150mm',
-            fontSize: '15.5px',
+            fontSize: `${15.5 * bt('body').scale}px`,
             lineHeight: 1.75,
             color: template.textColor
           }}
@@ -247,11 +285,29 @@ export function CertificateSheet({
             gap: '14mm'
           }}
         >
-          <div style={{ textAlign: 'left', fontSize: '13px', color: template.mutedTextColor, lineHeight: 1.6 }}>
+          <div
+            data-obj="closing"
+            style={{
+              textAlign: 'left',
+              fontSize: '13px',
+              color: template.mutedTextColor,
+              lineHeight: 1.6,
+              ...blockStyle('closing', 'top left')
+            }}
+          >
             {renderCardText(template.closingText, variables)}
           </div>
 
-          <div style={{ display: 'flex', gap: '12mm', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+          <div
+            data-obj="signers"
+            style={{
+              display: 'flex',
+              gap: '12mm',
+              justifyContent: 'flex-end',
+              flexWrap: 'wrap',
+              ...blockStyle('signers', 'top center')
+            }}
+          >
             {signers.map((signer) => (
               <div key={signer.id} style={{ width: '62mm', textAlign: 'center' }}>
                 <div

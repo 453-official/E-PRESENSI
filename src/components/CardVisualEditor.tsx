@@ -4,24 +4,29 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode
 } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Brush,
   Check,
   ChevronDown,
   ChevronUp,
   Circle,
   Copy,
+  Eraser,
   Expand,
   Eye,
+  Image as ImageIcon,
   EyeOff,
   LayoutGrid,
   Layers,
   Lock,
   LockOpen,
+  MousePointer2,
   Magnet,
   Maximize,
   Minus,
@@ -35,6 +40,8 @@ import {
   Type,
   Undo2
 } from 'lucide-react';
+import { imageFileToDataUrl } from '../lib/cardImage';
+import { errorMessage } from '../lib/supabase';
 import { StudentCard, type CardPrintItem } from './StudentCard';
 import { Button, Field, SelectInput, TextInput } from './ui';
 import {
@@ -46,8 +53,10 @@ import {
   cardTextFontStack,
   customTextFontStack,
   type CardFont,
+  type CardImageItem,
   type CardShapeItem,
   type CardShapeType,
+  type CardStroke,
   type CardTemplate,
   type CardTextElement,
   type CustomTextItem,
@@ -56,7 +65,7 @@ import {
 
 const BASE = 3.7795; // px per mm pada 96dpi
 
-type ObjKind = 'code' | 'photo' | 'text' | 'custom' | 'shape';
+type ObjKind = 'code' | 'photo' | 'text' | 'custom' | 'shape' | 'image' | 'stroke';
 
 const SHAPE_LABELS: Record<CardShapeType, string> = {
   rect: 'Persegi',
@@ -216,6 +225,13 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
   const selected = selectedIds[selectedIds.length - 1] ?? null;
   const [guides, setGuides] = useState({ v: false, h: false });
   const [inlineEdit, setInlineEdit] = useState<null | { id: string; anchor: string }>(null);
+  const [toolMode, setToolMode] = useState<'select' | 'brush' | 'eraser'>('select');
+  const [brushColor, setBrushColor] = useState('#1e4fd6');
+  const [brushWidth, setBrushWidth] = useState(1.5);
+  const [livePoints, setLivePoints] = useState<Array<{ x: number; y: number }>>([]);
+  const [editorError, setEditorError] = useState<string | null>(null);
+  const drawingRef = useRef<null | { points: Array<{ x: number; y: number }>; anchor: string }>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<'properti' | 'layer' | 'tambah'>('properti');
   const [showGrid, setShowGrid] = useState(true);
   const [snapOn, setSnapOn] = useState(true);
@@ -350,7 +366,11 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
           ? 'custom'
           : id.startsWith('shape:')
             ? 'shape'
-            : 'text';
+            : id.startsWith('image:')
+              ? 'image'
+              : id.startsWith('stroke:')
+                ? 'stroke'
+                : 'text';
 
   const baseFontSize = (id: CardTextElement) =>
     id === 'title' ? template.titleFontSize : id === 'name' ? template.nameFontSize : template.detailFontSize;
@@ -366,6 +386,14 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
     customTexts: (template.customTexts ?? []).map((item) => (item.id === customId ? { ...item, ...patch } : item))
   });
 
+  const patchImage = (imageId: string, patch: Partial<CardImageItem>) => ({
+    images: (template.images ?? []).map((image) => (image.id === imageId ? { ...image, ...patch } : image))
+  });
+
+  const patchStroke = (strokeId: string, patch: Partial<CardStroke>) => ({
+    strokes: (template.strokes ?? []).map((stroke) => (stroke.id === strokeId ? { ...stroke, ...patch } : stroke))
+  });
+
   const patchShape = (shapeId: string, patch: Partial<CardShapeItem>) => ({
     shapes: (template.shapes ?? []).map((shape) => (shape.id === shapeId ? { ...shape, ...patch } : shape))
   });
@@ -378,7 +406,11 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
         ? (template.customTexts ?? []).find((item) => item.id === mid.slice('custom:'.length))
         : undefined;
     const sh =
-      mkind === 'shape' ? (template.shapes ?? []).find((item) => item.id === mid.slice('shape:'.length)) : undefined;
+      mkind === 'shape'
+        ? (template.shapes ?? []).find((item) => item.id === mid.slice('shape:'.length))
+        : mkind === 'image'
+          ? (template.images ?? []).find((item) => item.id === mid.slice('image:'.length))
+          : undefined;
     return {
       id: mid,
       kind: mkind,
@@ -395,6 +427,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
 
   const startDrag = (event: ReactPointerEvent, id: string, mode: 'move' | 'resize' | 'rotate') => {
     if (locked.includes(id)) return;
+    if (toolMode !== 'select') return;
     event.stopPropagation();
     if (!selectedIds.includes(id)) setSelectedIds([id]);
     const moverIds = selectedIds.includes(id) ? selectedIds : [id];
@@ -406,6 +439,8 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       kind === 'custom' ? (template.customTexts ?? []).find((item) => item.id === id.slice('custom:'.length)) : undefined;
     const shapeItem =
       kind === 'shape' ? (template.shapes ?? []).find((item) => item.id === id.slice('shape:'.length)) : undefined;
+    const imageItem =
+      kind === 'image' ? (template.images ?? []).find((item) => item.id === id.slice('image:'.length)) : undefined;
     const rect = rects[id];
     const vp = viewportRef.current;
     const vpRect = vp?.getBoundingClientRect();
@@ -431,10 +466,10 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       origPhotoW: template.photoWidthMm,
       origPhotoOffsetX: template.photoOffsetXmm,
       origPhotoOffsetY: template.photoOffsetYmm,
-      origShapeX: shapeItem?.x ?? 0,
-      origShapeY: shapeItem?.y ?? 0,
-      origShapeW: shapeItem?.widthMm ?? 30,
-      origShapeH: shapeItem?.heightMm ?? 20,
+      origShapeX: shapeItem?.x ?? imageItem?.x ?? 0,
+      origShapeY: shapeItem?.y ?? imageItem?.y ?? 0,
+      origShapeW: shapeItem?.widthMm ?? imageItem?.widthMm ?? 30,
+      origShapeH: shapeItem?.heightMm ?? imageItem?.heightMm ?? 20,
       origRect: rects[id],
       movers,
       origFontSize:
@@ -465,6 +500,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
   const applyMultiMove = (drag: DragState, dxMm: number, dyMm: number) => {
     let customs = template.customTexts ?? [];
     let shapes = template.shapes ?? [];
+    let images = template.images ?? [];
     let textStyles = template.textStyles;
     let photoX = template.photoOffsetXmm;
     let photoY = template.photoOffsetYmm;
@@ -493,12 +529,19 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
             ? { ...s, x: clamp(snapMm(mover.origShapeX + dxMm), 0, 300), y: clamp(snapMm(mover.origShapeY + dyMm), 0, 300) }
             : s
         );
+      } else if (mover.kind === 'image') {
+        const iid = mover.id.slice('image:'.length);
+        images = images.map((image) =>
+          image.id === iid
+            ? { ...image, x: clamp(snapMm(mover.origShapeX + dxMm), 0, 300), y: clamp(snapMm(mover.origShapeY + dyMm), 0, 300) }
+            : image
+        );
       } else if (mover.kind === 'photo') {
         photoX = clamp(snapMm(mover.origPhotoOffsetX - dxMm), 0, 80);
         photoY = clamp(snapMm(mover.origPhotoOffsetY + dyMm), 0, 80);
       }
     }
-    update({ customTexts: customs, shapes, textStyles, photoOffsetXmm: photoX, photoOffsetYmm: photoY });
+    update({ customTexts: customs, shapes, images, textStyles, photoOffsetXmm: photoX, photoOffsetYmm: photoY });
   };
 
   const applyDragMove = (event: ReactPointerEvent) => {
@@ -526,6 +569,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       else if (drag.kind === 'text') update(patchTextStyle(id as CardTextElement, { rotation }));
       else if (drag.kind === 'photo') update({ photoRotation: rotation });
       else if (drag.kind === 'shape') update(patchShape(id.slice('shape:'.length), { rotation }));
+      else if (drag.kind === 'image') update(patchImage(id.slice('image:'.length), { rotation }));
       return;
     }
 
@@ -539,12 +583,13 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
           codeSizing: 'fixed',
           qrSize: clamp(Math.round(drag.origFontSize + dxPx), 16, calculateCodeLayout(template).maxSize)
         });
-      } else if (drag.kind === 'shape') {
+      } else if (drag.kind === 'shape' || drag.kind === 'image') {
+        const resizePatch = {
+          widthMm: clamp(snapMm(drag.origShapeW + dxMm), 2, 200),
+          heightMm: clamp(snapMm(drag.origShapeH + dyMm), 2, 200)
+        };
         update(
-          patchShape(id.slice('shape:'.length), {
-            widthMm: clamp(snapMm(drag.origShapeW + dxMm), 2, 200),
-            heightMm: clamp(snapMm(drag.origShapeH + dyMm), 2, 200)
-          })
+          drag.kind === 'shape' ? patchShape(id.slice('shape:'.length), resizePatch) : patchImage(id.slice('image:'.length), resizePatch)
         );
       } else {
         update(
@@ -557,7 +602,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
     }
 
     // move — panduan tengah kartu menyala dan snap saat objek dekat tengah
-    if ((drag.kind === 'custom' || drag.kind === 'shape' || drag.kind === 'photo') && drag.origRect) {
+    if ((drag.kind === 'custom' || drag.kind === 'shape' || drag.kind === 'photo' || drag.kind === 'image') && drag.origRect) {
       const centerXmm = drag.origRect.x / BASE + drag.origRect.w / BASE / 2;
       const centerYmm = drag.origRect.y / BASE + drag.origRect.h / BASE / 2;
       let gv = false;
@@ -600,6 +645,13 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
           y: clamp(snapMm(drag.origShapeY + dyMm), 0, 300)
         })
       );
+    } else if (drag.kind === 'image') {
+      update(
+        patchImage(id.slice('image:'.length), {
+          x: clamp(snapMm(drag.origShapeX + dxMm), 0, 300),
+          y: clamp(snapMm(drag.origShapeY + dyMm), 0, 300)
+        })
+      );
     } else if (drag.kind === 'code') {
       setCodeDelta({ x: dxPx, y: dyPx });
     }
@@ -628,6 +680,44 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
     dragRef.current = null;
   };
 
+  const screenToMm = (clientX: number, clientY: number) => {
+    const vp = viewportRef.current;
+    if (!vp) return null;
+    const r = vp.getBoundingClientRect();
+    const x = (clientX - r.left - pan.x) / zoom / BASE;
+    const y = (clientY - r.top - pan.y) / zoom / BASE;
+    if (x < 0 || y < 0 || x > dims.widthMm || y > dims.heightMm) return null;
+    return { x, y };
+  };
+
+  const eraseStrokeAt = (pt: { x: number; y: number }) => {
+    const strokes = template.strokes ?? [];
+    const segDist = (
+      p: { x: number; y: number },
+      a: { x: number; y: number },
+      b: { x: number; y: number }
+    ) => {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len2 = dx * dx + dy * dy;
+      const t = len2 > 0 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0, 1) : 0;
+      return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+    };
+    let bestId: string | null = null;
+    let bestDist = Infinity;
+    for (const stroke of strokes) {
+      if (!stroke.visible) continue;
+      for (let i = 0; i < stroke.points.length - 1; i += 1) {
+        const d = segDist(pt, stroke.points[i], stroke.points[i + 1]);
+        if (d < bestDist) {
+          bestDist = d;
+          bestId = stroke.id;
+        }
+      }
+    }
+    if (bestId && bestDist <= 3) commitUpdate({ strokes: strokes.filter((s) => s.id !== bestId) });
+  };
+
   const onViewportPointerDownCapture = (event: ReactPointerEvent) => {
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     try {
@@ -639,6 +729,19 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
 
   const onViewportPointerDown = (event: ReactPointerEvent) => {
     if (pointersRef.current.size >= 2) return;
+    if (toolMode === 'brush') {
+      const pt = screenToMm(event.clientX, event.clientY);
+      if (pt) {
+        drawingRef.current = { points: [pt], anchor: JSON.stringify(template) };
+        setLivePoints([pt]);
+      }
+      return;
+    }
+    if (toolMode === 'eraser') {
+      const pt = screenToMm(event.clientX, event.clientY);
+      if (pt) eraseStrokeAt(pt);
+      return;
+    }
     const target = event.target as HTMLElement;
     const isBackground = target === viewportRef.current || target.dataset.canvasBg !== undefined;
     if (isBackground && !dragRef.current) {
@@ -678,6 +781,18 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       });
       return;
     }
+    if (drawingRef.current) {
+      const pt = screenToMm(event.clientX, event.clientY);
+      if (pt) {
+        const pts = drawingRef.current.points;
+        const last = pts[pts.length - 1];
+        if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) > 0.4) {
+          pts.push(pt);
+          setLivePoints([...pts]);
+        }
+      }
+      return;
+    }
     if (dragRef.current) {
       applyDragMove(event);
       return;
@@ -693,6 +808,22 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
   const onViewportPointerUp = (event: ReactPointerEvent) => {
     pointersRef.current.delete(event.pointerId);
     if (pointersRef.current.size < 2) pinchRef.current = null;
+    if (drawingRef.current) {
+      const drawing = drawingRef.current;
+      drawingRef.current = null;
+      setLivePoints([]);
+      if (drawing.points.length >= 2) {
+        const strokeId = `stroke-${Date.now()}`;
+        pushPast(drawing.anchor);
+        update({
+          strokes: [
+            ...(template.strokes ?? []),
+            { id: strokeId, points: drawing.points, color: brushColor, widthMm: brushWidth, opacity: 1, visible: true }
+          ]
+        });
+        setSelectedIds([`stroke:${strokeId}`]);
+      }
+    }
     endDrag();
     panDragRef.current = null;
   };
@@ -760,6 +891,20 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       kind: 'shape' as ObjKind,
       visible: shape.visible,
       canToggle: true
+    })),
+    ...(template.images ?? []).map((image, index) => ({
+      id: `image:${image.id}`,
+      label: `Gambar ${index + 1}`,
+      kind: 'image' as ObjKind,
+      visible: image.visible,
+      canToggle: true
+    })),
+    ...(template.strokes ?? []).map((_stroke, index) => ({
+      id: `stroke:${_stroke.id}`,
+      label: `Goresan ${index + 1}`,
+      kind: 'stroke' as ObjKind,
+      visible: _stroke.visible,
+      canToggle: true
     }))
   ];
   const selectedDef = defs.find((def) => def.id === selected) ?? null;
@@ -769,6 +914,10 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       commitUpdate(patchCustom(def.id.slice('custom:'.length), { visible }));
     } else if (def.kind === 'shape') {
       commitUpdate(patchShape(def.id.slice('shape:'.length), { visible }));
+    } else if (def.kind === 'image') {
+      commitUpdate(patchImage(def.id.slice('image:'.length), { visible }));
+    } else if (def.kind === 'stroke') {
+      commitUpdate(patchStroke(def.id.slice('stroke:'.length), { visible }));
     } else {
       commitUpdate(visibilityPatch(def.id, visible));
     }
@@ -818,11 +967,15 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       }
       if (inField) return;
       if ((event.key === 'Delete' || event.key === 'Backspace') && selectedIds.length > 0) {
-        const hasDeletable = selectedIds.some((id) => id.startsWith('custom:') || id.startsWith('shape:'));
+        const hasDeletable = selectedIds.some(
+          (id) => id.startsWith('custom:') || id.startsWith('shape:') || id.startsWith('image:') || id.startsWith('stroke:')
+        );
         if (!hasDeletable) return;
         commitUpdate({
           customTexts: (template.customTexts ?? []).filter((item) => !selectedIds.includes(`custom:${item.id}`)),
-          shapes: (template.shapes ?? []).filter((item) => !selectedIds.includes(`shape:${item.id}`))
+          shapes: (template.shapes ?? []).filter((item) => !selectedIds.includes(`shape:${item.id}`)),
+          images: (template.images ?? []).filter((item) => !selectedIds.includes(`image:${item.id}`)),
+          strokes: (template.strokes ?? []).filter((item) => !selectedIds.includes(`stroke:${item.id}`))
         });
         setSelectedIds([]);
         return;
@@ -1086,6 +1239,36 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       </label>
       <p className="text-xs text-slate-500">Foto berasal dari Data Siswa. Seret foto di kanvas untuk memindah, seret sudut kanan bawah untuk ukuran, lingkaran atas untuk rotasi.</p>
       <div className="space-y-2 border-t border-slate-100 pt-3">
+        <p className="text-xs font-semibold text-slate-700">Geser isi foto (crop)</p>
+        {(
+          [
+            ['Geser foto X', 'photoCropX'],
+            ['Geser foto Y', 'photoCropY']
+          ] as const
+        ).map(([label, key]) => (
+          <label key={key} className="block text-xs font-medium text-slate-600">
+            <span className="flex justify-between">
+              <span>{label}</span>
+              <span className="text-slate-400">{Math.round(template[key])}%</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={template[key]}
+              aria-label={label}
+              onPointerDown={anchorHistory}
+              onPointerUp={commitAnchored}
+              onChange={(event) => update({ [key]: Number(event.target.value) } as Partial<CardTemplate>)}
+              className="mt-1 w-full accent-brand-600"
+            />
+          </label>
+        ))}
+        <Button variant="secondary" onClick={() => commitUpdate({ photoCropX: 50, photoCropY: 50 })}>
+          Tengahkan crop
+        </Button>
+      </div>
+      <div className="space-y-2 border-t border-slate-100 pt-3">
         <p className="text-xs font-semibold text-slate-700">Filter foto</p>
         {(
           [
@@ -1230,6 +1413,26 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       if (align === 'centerV') patch.photoOffsetYmm = clamp(snapMm((dims.heightMm - h) / 2), 0, 80);
       if (align === 'bottom') patch.photoOffsetYmm = clamp(snapMm(dims.heightMm - h), 0, 80);
       commitUpdate(patch);
+    } else if (kind === 'image') {
+      const image = (template.images ?? []).find((item) => `image:${item.id}` === selected);
+      if (!image) return;
+      const x =
+        align === 'left'
+          ? 0
+          : align === 'centerH'
+            ? (dims.widthMm - image.widthMm) / 2
+            : align === 'right'
+              ? dims.widthMm - image.widthMm
+              : image.x;
+      const y =
+        align === 'top'
+          ? 0
+          : align === 'centerV'
+            ? (dims.heightMm - image.heightMm) / 2
+            : align === 'bottom'
+              ? dims.heightMm - image.heightMm
+              : image.y;
+      commitUpdate(patchImage(image.id, { x: clamp(snapMm(x), 0, 300), y: clamp(snapMm(y), 0, 300) }));
     }
   };
 
@@ -1267,6 +1470,17 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
             size: axis === 'x' ? shape.widthMm : shape.heightMm
           });
         }
+      } else if (kind === 'image') {
+        const image = (template.images ?? []).find((item) => item.id === id.slice('image:'.length));
+        if (image) {
+          items.push({
+            key: id,
+            kind,
+            refId: image.id,
+            center: axis === 'x' ? image.x + image.widthMm / 2 : image.y + image.heightMm / 2,
+            size: axis === 'x' ? image.widthMm : image.heightMm
+          });
+        }
       }
     }
     if (items.length < 3) return;
@@ -1289,6 +1503,13 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
         return axis === 'x'
           ? { ...shape, x: clamp(snapMm(pos), 0, 300) }
           : { ...shape, y: clamp(snapMm(pos), 0, 300) };
+      }),
+      images: (template.images ?? []).map((image) => {
+        const pos = positions.get(`image:${image.id}`);
+        if (pos === undefined) return image;
+        return axis === 'x'
+          ? { ...image, x: clamp(snapMm(pos), 0, 300) }
+          : { ...image, y: clamp(snapMm(pos), 0, 300) };
       })
     });
   };
@@ -1361,6 +1582,129 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
     </div>
   );
 
+  const renderImageProps = (image: CardImageItem) => (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        {numberRow('X (mm)', image.x, (v) => commitUpdate(patchImage(image.id, { x: clamp(v, 0, 300) })), 0, 300, 0.5)}
+        {numberRow('Y (mm)', image.y, (v) => commitUpdate(patchImage(image.id, { y: clamp(v, 0, 300) })), 0, 300, 0.5)}
+        {numberRow('Lebar (mm)', image.widthMm, (v) => commitUpdate(patchImage(image.id, { widthMm: clamp(v, 2, 200) })), 2, 200, 0.5)}
+        {numberRow('Tinggi (mm)', image.heightMm, (v) => commitUpdate(patchImage(image.id, { heightMm: clamp(v, 2, 200) })), 2, 200, 0.5)}
+        {numberRow('Rotasi (°)', image.rotation, (v) => commitUpdate(patchImage(image.id, { rotation: normalizeAngle(v) })), -180, 180)}
+      </div>
+      <label className="block text-xs font-medium text-slate-600">
+        <span className="flex justify-between">
+          <span>Opacity</span>
+          <span className="text-slate-400">{Math.round(image.opacity * 100)}%</span>
+        </span>
+        <input
+          type="range"
+          min={5}
+          max={100}
+          value={Math.round(image.opacity * 100)}
+          aria-label="Opacity gambar"
+          onPointerDown={anchorHistory}
+          onPointerUp={commitAnchored}
+          onChange={(event) => update(patchImage(image.id, { opacity: Number(event.target.value) / 100 }))}
+          className="mt-1 w-full accent-brand-600"
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" checked={image.border} onChange={(e) => commitUpdate(patchImage(image.id, { border: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Bingkai gambar
+      </label>
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" checked={image.visible} onChange={(e) => commitUpdate(patchImage(image.id, { visible: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Tampil
+      </label>
+      <Field label="Ganti gambar">
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          aria-label="Ganti gambar objek"
+          onChange={(event) => void handleReplaceImage(image.id, event)}
+          className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
+        />
+      </Field>
+      <div className="flex gap-2">
+        <Button variant="secondary" onClick={() => duplicateImage(image)}>
+          <Copy className="h-4 w-4" aria-hidden /> Duplikat
+        </Button>
+        <Button
+          variant="secondary"
+          className="text-rose-700 hover:bg-rose-50"
+          onClick={() => {
+            commitUpdate({ images: (template.images ?? []).filter((item) => item.id !== image.id) });
+            setSelectedIds([]);
+          }}
+        >
+          <Trash2 className="h-4 w-4" aria-hidden /> Hapus
+        </Button>
+      </div>
+    </div>
+  );
+
+  const shiftStroke = (stroke: CardStroke, dx: number, dy: number) => {
+    commitUpdate(
+      patchStroke(stroke.id, {
+        points: stroke.points.map((p) => ({ x: clamp(p.x + dx, 0, 300), y: clamp(p.y + dy, 0, 300) }))
+      })
+    );
+  };
+
+  const renderStrokeProps = (stroke: CardStroke) => (
+    <div className="space-y-3">
+      <Field label="Warna goresan">
+        <input
+          type="color"
+          aria-label="Warna goresan"
+          value={stroke.color}
+          onChange={(event) => commitUpdate(patchStroke(stroke.id, { color: event.target.value }))}
+          className="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+        />
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        {numberRow('Ketebalan (mm)', stroke.widthMm, (v) => commitUpdate(patchStroke(stroke.id, { widthMm: clamp(v, 0.3, 12) })), 0.3, 12, 0.5)}
+      </div>
+      <label className="block text-xs font-medium text-slate-600">
+        <span className="flex justify-between">
+          <span>Opacity</span>
+          <span className="text-slate-400">{Math.round(stroke.opacity * 100)}%</span>
+        </span>
+        <input
+          type="range"
+          min={5}
+          max={100}
+          value={Math.round(stroke.opacity * 100)}
+          aria-label="Opacity goresan"
+          onPointerDown={anchorHistory}
+          onPointerUp={commitAnchored}
+          onChange={(event) => update(patchStroke(stroke.id, { opacity: Number(event.target.value) / 100 }))}
+          className="mt-1 w-full accent-brand-600"
+        />
+      </label>
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-slate-700">Geser goresan (1 mm)</p>
+        <div className="grid grid-cols-4 gap-1.5">
+          <Button variant="secondary" onClick={() => shiftStroke(stroke, -1, 0)}>←</Button>
+          <Button variant="secondary" onClick={() => shiftStroke(stroke, 0, -1)}>↑</Button>
+          <Button variant="secondary" onClick={() => shiftStroke(stroke, 0, 1)}>↓</Button>
+          <Button variant="secondary" onClick={() => shiftStroke(stroke, 1, 0)}>→</Button>
+        </div>
+      </div>
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" checked={stroke.visible} onChange={(e) => commitUpdate(patchStroke(stroke.id, { visible: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Tampil
+      </label>
+      <Button
+        variant="secondary"
+        className="text-rose-700 hover:bg-rose-50"
+        onClick={() => {
+          commitUpdate({ strokes: (template.strokes ?? []).filter((item) => item.id !== stroke.id) });
+          setSelectedIds([]);
+        }}
+      >
+        <Trash2 className="h-4 w-4" aria-hidden /> Hapus goresan
+      </Button>
+    </div>
+  );
+
   const renderProps = () => {
     if (!selectedDef) {
       return (
@@ -1376,7 +1720,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
     }
 
     const alignBar =
-      selectedDef.kind === 'custom' || selectedDef.kind === 'shape' || selectedDef.kind === 'photo' ? (
+      selectedDef.kind === 'custom' || selectedDef.kind === 'shape' || selectedDef.kind === 'photo' || selectedDef.kind === 'image' ? (
         <div className="mb-3">
           <p className="mb-1.5 text-xs font-semibold text-slate-700">Ratakan ke kartu</p>
           <div className="grid grid-cols-3 gap-1.5">
@@ -1431,7 +1775,9 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
               onClick={() => {
                 commitUpdate({
                   customTexts: (template.customTexts ?? []).filter((item) => !selectedIds.includes(`custom:${item.id}`)),
-                  shapes: (template.shapes ?? []).filter((item) => !selectedIds.includes(`shape:${item.id}`))
+                  shapes: (template.shapes ?? []).filter((item) => !selectedIds.includes(`shape:${item.id}`)),
+                  images: (template.images ?? []).filter((item) => !selectedIds.includes(`image:${item.id}`)),
+                  strokes: (template.strokes ?? []).filter((item) => !selectedIds.includes(`stroke:${item.id}`))
                 });
                 setSelectedIds([]);
               }}
@@ -1449,6 +1795,12 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
     else if (selectedDef.kind === 'shape') {
       const shape = (template.shapes ?? []).find((item) => `shape:${item.id}` === selectedDef.id);
       content = shape ? renderShapeProps(shape) : <p className="text-sm text-slate-500">Objek tidak ditemukan.</p>;
+    } else if (selectedDef.kind === 'image') {
+      const image = (template.images ?? []).find((item) => `image:${item.id}` === selectedDef.id);
+      content = image ? renderImageProps(image) : <p className="text-sm text-slate-500">Objek tidak ditemukan.</p>;
+    } else if (selectedDef.kind === 'stroke') {
+      const stroke = (template.strokes ?? []).find((item) => `stroke:${item.id}` === selectedDef.id);
+      content = stroke ? renderStrokeProps(stroke) : <p className="text-sm text-slate-500">Objek tidak ditemukan.</p>;
     } else if (selectedDef.kind === 'custom') {
       const ct = (template.customTexts ?? []).find((item) => `custom:${item.id}` === selectedDef.id);
       content = ct ? renderCustomProps(ct) : <p className="text-sm text-slate-500">Objek tidak ditemukan.</p>;
@@ -1483,6 +1835,66 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
     };
     commitUpdate({ shapes: [...(template.shapes ?? []), copy] });
     setSelectedIds([`shape:${copy.id}`]);
+  };
+
+  const moveImage = (imageId: string, dir: 1 | -1) => {
+    const list = [...(template.images ?? [])];
+    const index = list.findIndex((item) => item.id === imageId);
+    const target = index + dir;
+    if (index < 0 || target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    commitUpdate({ images: list });
+  };
+
+  const duplicateImage = (image: CardImageItem) => {
+    const copy: CardImageItem = {
+      ...image,
+      id: `img-${Date.now()}`,
+      x: clamp(image.x + 4, 0, 300),
+      y: clamp(image.y + 4, 0, 300)
+    };
+    commitUpdate({ images: [...(template.images ?? []), copy] });
+    setSelectedIds([`image:${copy.id}`]);
+  };
+
+  const handleAddImage = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setEditorError(null);
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      const item: CardImageItem = {
+        id: `img-${Date.now()}`,
+        dataUrl,
+        x: clamp((dims.widthMm - 40) / 2, 0, 300),
+        y: clamp((dims.heightMm - 30) / 2, 0, 300),
+        widthMm: 40,
+        heightMm: 30,
+        rotation: 0,
+        opacity: 1,
+        border: false,
+        visible: true
+      };
+      commitUpdate({ images: [...(template.images ?? []), item] });
+      setSelectedIds([`image:${item.id}`]);
+      setTab('properti');
+    } catch (caught) {
+      setEditorError(errorMessage(caught));
+    }
+  };
+
+  const handleReplaceImage = async (imageId: string, event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setEditorError(null);
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      commitUpdate(patchImage(imageId, { dataUrl }));
+    } catch (caught) {
+      setEditorError(errorMessage(caught));
+    }
   };
 
   const addShape = (type: CardShapeType) => {
@@ -1553,6 +1965,8 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
         const isLocked = locked.includes(def.id);
         const ct = def.kind === 'custom' ? (template.customTexts ?? []).find((item) => `custom:${item.id}` === def.id) : undefined;
         const shape = def.kind === 'shape' ? (template.shapes ?? []).find((item) => `shape:${item.id}` === def.id) : undefined;
+        const image = def.kind === 'image' ? (template.images ?? []).find((item) => `image:${item.id}` === def.id) : undefined;
+        const stroke = def.kind === 'stroke' ? (template.strokes ?? []).find((item) => `stroke:${item.id}` === def.id) : undefined;
         return (
           <div
             key={def.id}
@@ -1621,6 +2035,45 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
                 </button>
               </>
             )}
+            {image && (
+              <>
+                <button type="button" aria-label="Naikkan layer gambar" title="Naikkan layer" onClick={() => moveImage(image.id, 1)} className="rounded p-1 hover:bg-white/15">
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </button>
+                <button type="button" aria-label="Turunkan layer gambar" title="Turunkan layer" onClick={() => moveImage(image.id, -1)} className="rounded p-1 hover:bg-white/15">
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+                <button type="button" aria-label="Duplikat gambar" title="Duplikat" onClick={() => duplicateImage(image)} className="rounded p-1 hover:bg-white/15">
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Hapus gambar"
+                  title="Hapus"
+                  onClick={() => {
+                    commitUpdate({ images: (template.images ?? []).filter((item) => item.id !== image.id) });
+                    setSelectedIds([]);
+                  }}
+                  className="rounded p-1 hover:bg-white/15"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
+            {stroke && (
+              <button
+                type="button"
+                aria-label="Hapus goresan"
+                title="Hapus goresan"
+                onClick={() => {
+                  commitUpdate({ strokes: (template.strokes ?? []).filter((item) => item.id !== stroke.id) });
+                  setSelectedIds([]);
+                }}
+                className="rounded p-1 hover:bg-white/15"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               type="button"
               aria-label={isLocked ? 'Buka kunci' : 'Kunci'}
@@ -1652,6 +2105,18 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       <Button variant="primary" className="w-full" onClick={addCustomText}>
         <Type className="h-4 w-4" aria-hidden /> Tambah teks bebas
       </Button>
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className="hidden"
+        onChange={(event) => void handleAddImage(event)}
+        aria-label="Pilih gambar untuk kartu"
+      />
+      <Button variant="secondary" className="w-full" onClick={() => imageInputRef.current?.click()}>
+        <ImageIcon className="h-4 w-4" aria-hidden /> Tambah gambar dari perangkat
+      </Button>
+      {editorError && <p className="text-xs font-medium text-rose-600">{editorError}</p>}
       <div>
         <p className="mb-1.5 text-xs font-semibold text-slate-700">Tambah bentuk</p>
         <div className="grid grid-cols-2 gap-1.5">
@@ -1743,6 +2208,15 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
         <button type="button" onClick={fitView} aria-label="Pas ke layar" title="Pas ke layar" className={toolBtn}>
           <Maximize className="h-5 w-5" />
         </button>
+        <button type="button" onClick={() => setToolMode('select')} aria-label="Alat pilih" title="Pilih & geser objek" aria-pressed={toolMode === 'select'} className={`${toolBtn} ${toolMode === 'select' ? 'bg-white/15 text-sky-300' : ''}`}>
+          <MousePointer2 className="h-5 w-5" />
+        </button>
+        <button type="button" onClick={() => setToolMode('brush')} aria-label="Kuas" title="Kuas — gambar bebas di kanvas" aria-pressed={toolMode === 'brush'} className={`${toolBtn} ${toolMode === 'brush' ? 'bg-white/15 text-sky-300' : ''}`}>
+          <Brush className="h-5 w-5" />
+        </button>
+        <button type="button" onClick={() => setToolMode('eraser')} aria-label="Penghapus" title="Penghapus goresan" aria-pressed={toolMode === 'eraser'} className={`${toolBtn} ${toolMode === 'eraser' ? 'bg-white/15 text-sky-300' : ''}`}>
+          <Eraser className="h-5 w-5" />
+        </button>
         <button type="button" onClick={() => setShowGrid((v) => !v)} aria-label="Tampilkan grid" title="Grid pembantu" aria-pressed={showGrid} className={`${toolBtn} ${showGrid ? 'bg-white/15 text-sky-300' : ''}`}>
           <LayoutGrid className="h-5 w-5" />
         </button>
@@ -1803,6 +2277,28 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
               />
             </>
           )}
+          {toolMode === 'brush' && (
+            <div className="absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 shadow-lg">
+              <input
+                type="color"
+                value={brushColor}
+                onChange={(event) => setBrushColor(event.target.value)}
+                aria-label="Warna goresan"
+                className="h-7 w-9 cursor-pointer rounded border border-slate-300 bg-white p-0.5"
+              />
+              <input
+                type="range"
+                min={0.5}
+                max={8}
+                step={0.5}
+                value={brushWidth}
+                onChange={(event) => setBrushWidth(Number(event.target.value))}
+                aria-label="Ketebalan goresan"
+                className="w-24 accent-brand-600"
+              />
+              <span className="text-xs font-semibold whitespace-nowrap text-slate-600">{brushWidth} mm</span>
+            </div>
+          )}
           <div
             className="absolute shadow-2xl shadow-black/60"
             style={{
@@ -1821,6 +2317,24 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
               )}
               {guides.h && (
                 <div aria-hidden className="pointer-events-none absolute left-0 right-0 h-px bg-rose-400/80" style={{ top: cardH / 2, zIndex: 40 }} />
+              )}
+              {livePoints.length > 1 && (
+                <svg
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  viewBox={`0 0 ${dims.widthMm} ${dims.heightMm}`}
+                  preserveAspectRatio="none"
+                  style={{ zIndex: 35 }}
+                >
+                  <polyline
+                    points={livePoints.map((p) => `${p.x},${p.y}`).join(' ')}
+                    fill="none"
+                    stroke={brushColor}
+                    strokeWidth={brushWidth}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               )}
               {defs.map((def) => {
                 const rect = rects[def.id];

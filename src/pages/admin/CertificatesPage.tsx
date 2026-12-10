@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { FolderOpen, Minus, Palette, Plus, Printer, RotateCcw, Save, Type, UserRound } from 'lucide-react';
+import { FolderOpen, Minus, Palette, PenTool, Plus, Printer, RotateCcw, Save, Type, UserRound } from 'lucide-react';
+import { CertificateVisualEditor } from '../../components/CertificateVisualEditor';
 import { DocTabs } from '../../components/DocTabs';
 import { CertificateSheet, type CertificateSheetProps } from '../../components/CertificateSheet';
 import {
@@ -168,6 +169,7 @@ export function CertificatesPage() {
   const [savingVault, setSavingVault] = useState(false);
   const [vaultMsg, setVaultMsg] = useState<string | null>(null);
   const [panel, setPanel] = useState<CertPanelId>('penerima');
+  const [certEditorOpen, setCertEditorOpen] = useState(false);
   const [certZoom, setCertZoom] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 1280
       ? Math.min(1, Math.max(0.28, (window.innerWidth - 48) / 1150))
@@ -837,6 +839,14 @@ export function CertificatesPage() {
                 </div>
               </div>
             </div>
+            <Button
+              variant="secondary"
+              className="mt-3 w-full"
+              disabled={!student}
+              onClick={() => setCertEditorOpen(true)}
+            >
+              <PenTool className="h-4 w-4" aria-hidden /> Buka editor visual
+            </Button>
             <Button className="mt-3 w-full" onClick={() => window.print()} disabled={!student}>
               <Printer className="h-4 w-4" aria-hidden /> Cetak piagam
             </Button>
@@ -891,6 +901,14 @@ export function CertificatesPage() {
         </div>
       </Modal>
 
+      {certEditorOpen && sheetProps && (
+        <CertificateVisualEditor
+          template={template}
+          update={update}
+          onClose={() => setCertEditorOpen(false)}
+          sample={sheetProps}
+        />
+      )}
       {sheetProps && <CertificatePrintSheet {...sheetProps} />}
     </>
   );

@@ -83,6 +83,30 @@ export interface CardShapeItem {
   visible: boolean;
 }
 
+/** Objek gambar yang bisa digeser, diubah ukuran, dan diputar di editor visual. */
+export interface CardImageItem {
+  id: string;
+  dataUrl: string;
+  x: number;
+  y: number;
+  widthMm: number;
+  heightMm: number;
+  rotation: number;
+  opacity: number;
+  border: boolean;
+  visible: boolean;
+}
+
+/** Satu goresan bebas (brush) pada kartu. */
+export interface CardStroke {
+  id: string;
+  points: Array<{ x: number; y: number }>;
+  color: string;
+  widthMm: number;
+  opacity: number;
+  visible: boolean;
+}
+
 /** Font khusus yang diunggah admin (disimpan sebagai data URL di template). */
 export interface CustomFontFace {
   family: 'KartuCustom';
@@ -185,6 +209,10 @@ export interface CardTemplate {
   photoBlur: number;
   photoGrayscale: number;
   photoOpacity: number;
+  photoCropX: number;
+  photoCropY: number;
+  images: CardImageItem[];
+  strokes: CardStroke[];
 }
 
 export const CARD_TEMPLATE_STORAGE_KEY = 'presensi-card-template-v1';
@@ -473,7 +501,11 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   photoSaturation: 100,
   photoBlur: 0,
   photoGrayscale: 0,
-  photoOpacity: 1
+  photoOpacity: 1,
+  photoCropX: 50,
+  photoCropY: 50,
+  images: [],
+  strokes: []
 };
 
 const HEX_COLOR = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
@@ -1198,6 +1230,51 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     photoBlur: numberIn(value.photoBlur, 0, 20, DEFAULT_CARD_TEMPLATE.photoBlur),
     photoGrayscale: numberIn(value.photoGrayscale, 0, 100, DEFAULT_CARD_TEMPLATE.photoGrayscale),
     photoOpacity: numberIn(value.photoOpacity, 0.05, 1, DEFAULT_CARD_TEMPLATE.photoOpacity),
+    photoCropX: numberIn(value.photoCropX, 0, 100, DEFAULT_CARD_TEMPLATE.photoCropX),
+    photoCropY: numberIn(value.photoCropY, 0, 100, DEFAULT_CARD_TEMPLATE.photoCropY),
+    images: (() => {
+      const rawImages = Array.isArray((value as any).images) ? ((value as any).images as any[]) : [];
+      return rawImages
+        .slice(0, 20)
+        .map((image, i) => ({
+          id: typeof image?.id === 'string' && image.id ? image.id.slice(0, 60) : `img-${i}`,
+          dataUrl:
+            typeof image?.dataUrl === 'string' &&
+            image.dataUrl.startsWith('data:image/') &&
+            image.dataUrl.length <= MAX_BACKGROUND_DATA_URL
+              ? image.dataUrl
+              : '',
+          x: numberIn(image?.x, 0, 300, 10),
+          y: numberIn(image?.y, 0, 300, 10),
+          widthMm: numberIn(image?.widthMm, 2, 200, 40),
+          heightMm: numberIn(image?.heightMm, 2, 200, 30),
+          rotation: numberIn(image?.rotation, -180, 180, 0),
+          opacity: numberIn(image?.opacity, 0.05, 1, 1),
+          border: boolOr(image?.border, false),
+          visible: boolOr(image?.visible, true)
+        }))
+        .filter((image) => image.dataUrl.length > 0);
+    })(),
+    strokes: (() => {
+      const rawStrokes = Array.isArray((value as any).strokes) ? ((value as any).strokes as any[]) : [];
+      return rawStrokes
+        .slice(0, 50)
+        .map((stroke, i) => ({
+          id: typeof stroke?.id === 'string' && stroke.id ? stroke.id.slice(0, 60) : `stroke-${i}`,
+          points: (Array.isArray(stroke?.points) ? stroke.points : [])
+            .slice(0, 500)
+            .map((p: any) => ({
+              x: numberIn(p?.x, 0, 300, 0),
+              y: numberIn(p?.y, 0, 300, 0)
+            }))
+            .filter((p: { x: number; y: number }) => Number.isFinite(p.x) && Number.isFinite(p.y)),
+          color: colorOr(stroke?.color, '#1e4fd6'),
+          widthMm: numberIn(stroke?.widthMm, 0.3, 12, 1.5),
+          opacity: numberIn(stroke?.opacity, 0.05, 1, 1),
+          visible: boolOr(stroke?.visible, true)
+        }))
+        .filter((stroke) => stroke.points.length >= 2);
+    })(),
     customFontFace: (() => {
       const face = value.customFontFace;
       if (

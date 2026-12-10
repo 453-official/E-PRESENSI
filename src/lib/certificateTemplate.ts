@@ -4,6 +4,24 @@ export type CertFontKey = 'serifElegan' | 'sansModern' | 'klasik' | 'tulisTangan
 export type CertOrientation = 'landscape' | 'portrait';
 export type CertSignerMode = 'image' | 'qr' | 'script';
 export type CertKopLayout = 'center' | 'left' | 'right';
+export type CertBlockId = 'header' | 'title' | 'subtitle' | 'name' | 'body' | 'closing' | 'signers';
+
+export interface CertBlockTransform {
+  x: number;
+  y: number;
+  rotation: number;
+  scale: number;
+}
+
+export const CERT_BLOCKS: Array<{ id: CertBlockId; label: string }> = [
+  { id: 'header', label: 'Kop Lembaga' },
+  { id: 'title', label: 'Judul Piagam' },
+  { id: 'subtitle', label: 'Subjudul' },
+  { id: 'name', label: 'Nama Penerima' },
+  { id: 'body', label: 'Isi Piagam' },
+  { id: 'closing', label: 'Penutup / Tanggal' },
+  { id: 'signers', label: 'Penandatangan' }
+];
 
 /** Satu penandatangan: kepala sekolah, panitia, atau orang lain yang ditambahkan. */
 export interface CertificateSigner {
@@ -53,6 +71,7 @@ export interface CertificateTemplate {
   headingColor: string;
   extraLogos: CertificateLogo[];
   signers: CertificateSigner[];
+  blockTransforms: Record<CertBlockId, CertBlockTransform>;
 }
 
 export const CERTIFICATE_STORAGE_KEY = 'presensi-certificate-template-v1';
@@ -90,7 +109,16 @@ export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplate = {
       mode: 'script',
       imageDataUrl: null
     }
-  ]
+  ],
+  blockTransforms: {
+    header: { x: 0, y: 0, rotation: 0, scale: 1 },
+    title: { x: 0, y: 0, rotation: 0, scale: 1 },
+    subtitle: { x: 0, y: 0, rotation: 0, scale: 1 },
+    name: { x: 0, y: 0, rotation: 0, scale: 1 },
+    body: { x: 0, y: 0, rotation: 0, scale: 1 },
+    closing: { x: 0, y: 0, rotation: 0, scale: 1 },
+    signers: { x: 0, y: 0, rotation: 0, scale: 1 }
+  }
 };
 
 const HEX_COLOR = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
@@ -181,7 +209,21 @@ export function normalizeCertificateTemplate(
     mutedTextColor: colorOr(value.mutedTextColor, DEFAULT_CERTIFICATE_TEMPLATE.mutedTextColor),
     headingColor: colorOr(value.headingColor, DEFAULT_CERTIFICATE_TEMPLATE.headingColor),
     extraLogos,
-    signers: finalSigners
+    signers: finalSigners,
+    blockTransforms: (() => {
+      const raw = (value.blockTransforms ?? {}) as Partial<Record<CertBlockId, Partial<CertBlockTransform>>>;
+      const result = {} as Record<CertBlockId, CertBlockTransform>;
+      for (const block of CERT_BLOCKS) {
+        const t = raw[block.id] ?? {};
+        result[block.id] = {
+          x: numberIn(t.x, -120, 120, 0),
+          y: numberIn(t.y, -120, 120, 0),
+          rotation: numberIn(t.rotation, -180, 180, 0),
+          scale: numberIn(t.scale, 0.5, 2, 1)
+        };
+      }
+      return result;
+    })()
   };
 }
 

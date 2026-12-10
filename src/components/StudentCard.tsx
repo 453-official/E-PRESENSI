@@ -453,6 +453,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
+                objectPosition: `${template.photoCropX}% ${template.photoCropY}%`,
                 filter: cardPhotoFilter(template),
                 opacity: template.photoOpacity
               }}
@@ -517,6 +518,55 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
               />
             )}
           </div>
+        ))}
+
+      {/* Objek gambar — diposisikan manual */}
+      {(template.images ?? [])
+        .filter((image) => image.visible)
+        .map((image) => (
+          <div
+            key={image.id}
+            data-obj={`image:${image.id}`}
+            style={{
+              position: 'absolute',
+              left: `${image.x}mm`,
+              top: `${image.y}mm`,
+              width: `${image.widthMm}mm`,
+              height: `${image.heightMm}mm`,
+              transform: `rotate(${image.rotation}deg)`,
+              opacity: image.opacity,
+              border: image.border ? `0.5mm solid ${template.accentColor}` : 'none',
+              boxSizing: 'border-box',
+              overflow: 'hidden',
+              zIndex: 3,
+              pointerEvents: 'none'
+            }}
+          >
+            <img src={image.dataUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          </div>
+        ))}
+
+      {/* Goresan bebas (brush) */}
+      {(template.strokes ?? [])
+        .filter((stroke) => stroke.visible)
+        .map((stroke) => (
+          <svg
+            key={stroke.id}
+            aria-hidden
+            className="absolute inset-0 h-full w-full"
+            viewBox={`0 0 ${widthMm} ${heightMm}`}
+            preserveAspectRatio="none"
+            style={{ opacity: stroke.opacity, zIndex: 6, pointerEvents: 'none' }}
+          >
+            <polyline
+              points={stroke.points.map((p) => `${p.x},${p.y}`).join(' ')}
+              fill="none"
+              stroke={stroke.color}
+              strokeWidth={stroke.widthMm}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         ))}
 
       {/* Teks bebas (kustom) — diposisikan manual */}

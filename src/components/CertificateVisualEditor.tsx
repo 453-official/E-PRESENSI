@@ -1,0 +1,798 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent
+} from 'react';
+import {
+  ArrowLeft,
+  Check,
+  Expand,
+  Layers,
+  LayoutGrid,
+  Lock,
+  LockOpen,
+  Magnet,
+  Maximize,
+  Minus,
+  Plus,
+  Printer,
+  Redo2,
+  RotateCw,
+  SlidersHorizontal,
+  Undo2
+} from 'lucide-react';
+import { CertificateSheet, type CertificateSheetProps } from './CertificateSheet';
+import { Button, Field, SelectInput, TextInput } from './ui';
+import {
+  CERT_BLOCKS,
+  type CertBlockId,
+  type CertificateTemplate
+} from '../lib/certificateTemplate';
+
+const BASE = 3.7795;
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface DragState {
+  id: CertBlockId;
+  mode: 'move' | 'resize' | 'rotate';
+  startX: number;
+  startY: number;
+  snapshot: string;
+  committed: boolean;
+  origX: number;
+  origY: number;
+  origRotation: number;
+  origScale: number;
+  centerScreen: { x: number; y: number };
+  startAngle: number;
+}
+
+interface CertificateVisualEditorProps {
+  template: CertificateTemplate;
+  update: (patch: Partial<CertificateTemplate>) => void;
+  onClose: () => void;
+  sample: Omit<CertificateSheetProps, 'template'>;
+}
+
+const BLOCK_TEXT_FIELD: Partial<Record<CertBlockId, 'titleText' | 'subtitleText' | 'bodyText' | 'closingText'>> = {
+  title: 'titleText',
+  subtitle: 'subtitleText',
+  body: 'bodyText',
+  closing: 'closingText'
+};
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const normalizeAngle = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
+
+export function CertificateVisualEditor({ template, update, onClose, sample }: CertificateVisualEditorProps) {
+  const landscape = template.orientation !== 'portrait';
+  const widthMm = landscape ? 297 : 210;
+  const heightMm = landscape ? 210 : 297;
+  const cardW = widthMm * BASE;
+  const cardH = heightMm * BASE;
+
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [selected, setSelected] = useState<CertBlockId | null>(null);
+  const [tab, setTab] = useState<'properti' | 'blok'>('properti');
+  const [showGrid, setShowGrid] = useState(true);
+  const [snapOn, setSnapOn] = useState(true);
+  const [locked, setLocked] = useState<CertBlockId[]>([]);
+  const [past, setPast] = useState<string[]>([]);
+  const [future, setFuture] = useState<string[]>([]);
+  const [rects, setRects] = useState<Record<string, Rect>>({});
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [inlineEdit, setInlineEdit] = useState<null | { id: CertBlockId; anchor: string }>(null);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<null | { dist: number; zoom: number; worldX: number; worldY: number }>(null);
+  const panDragRef = useRef<null | { startX: number; startY: number; origX: number; origY: number }>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const historyAnchorRef = useRef<string | null>(null);
+  const firstRenderRef = useRef(true);
+
+  const snapMm = useCallback(
+    (value: number) => (snapOn ? Math.round(value * 2) / 2 : Math.round(value * 10) / 10),
+    [snapOn]
+  );
+
+  const pushPast = useCallback((snapshot: string) => {
+    setPast((prev) => [...prev.slice(-49), snapshot]);
+    setFuture([]);
+  }, []);
+
+  const commitUpdate = useCallback(
+    (patch: Partial<CertificateTemplate>) => {
+      pushPast(JSON.stringify(template));
+      update(patch);
+    },
+    [pushPast, template, update]
+  );
+
+  const patchBlock = useCallback(
+    (id: CertBlockId, patch: Partial<CertificateTemplate['blockTransforms'][CertBlockId]>) => ({
+      blockTransforms: {
+        ...template.blockTransforms,
+        [id]: { ...template.blockTransforms[id], ...patch }
+      }
+    }),
+    [template.blockTransforms]
+  );
+
+  const anchorHistory = useCallback(() => {
+    historyAnchorRef.current = JSON.stringify(template);
+  }, [template]);
+
+  const commitAnchored = useCallback(() => {
+    const anchor = historyAnchorRef.current;
+    historyAnchorRef.current = null;
+    if (anchor && anchor !== JSON.stringify(template)) pushPast(anchor);
+  }, [pushPast, template]);
+
+  const undo = useCallback(() => {
+    const prev = past[past.length - 1];
+    if (!prev) return;
+    setFuture((next) => [...next, JSON.stringify(template)]);
+    setPast(past.slice(0, -1));
+    update(JSON.parse(prev) as CertificateTemplate);
+  }, [past, template, update]);
+
+  const redo = useCallback(() => {
+    const next = future[future.length - 1];
+    if (!next) return;
+    setPast((prev) => [...prev, JSON.stringify(template)]);
+    setFuture(future.slice(0, -1));
+    update(JSON.parse(next) as CertificateTemplate);
+  }, [future, template, update]);
+
+  useEffect(() => {
+    if (firstRenderRef.current) {
+      firstRenderRef.current = false;
+      return;
+    }
+    setSavedAt(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+  }, [template]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const inField =
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        redo();
+        return;
+      }
+      if (inField || !selected || locked.includes(selected)) return;
+      const step = event.altKey ? 0.1 : 1;
+      const current = template.blockTransforms[selected];
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        commitUpdate(patchBlock(selected, { x: clamp(current.x - step, -120, 120) }));
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        commitUpdate(patchBlock(selected, { x: clamp(current.x + step, -120, 120) }));
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        commitUpdate(patchBlock(selected, { y: clamp(current.y - step, -120, 120) }));
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        commitUpdate(patchBlock(selected, { y: clamp(current.y + step, -120, 120) }));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const measure = useCallback(() => {
+    const wrap = measureRef.current;
+    if (!wrap) return;
+    const base = wrap.getBoundingClientRect();
+    const next: Record<string, Rect> = {};
+    wrap.querySelectorAll<HTMLElement>('[data-obj]').forEach((el) => {
+      const id = el.getAttribute('data-obj');
+      if (!id) return;
+      const r = el.getBoundingClientRect();
+      next[id] = {
+        x: (r.left - base.left) / zoom,
+        y: (r.top - base.top) / zoom,
+        w: r.width / zoom,
+        h: r.height / zoom
+      };
+    });
+    setRects(next);
+  }, [zoom]);
+
+  useLayoutEffect(() => {
+    measure();
+  }, [measure, template, sample]);
+
+  const fitView = useCallback(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const aw = Math.max(80, vp.clientWidth - 32);
+    const ah = Math.max(80, vp.clientHeight - 32);
+    const z = clamp(Math.min(aw / cardW, ah / cardH), 0.15, 3);
+    setZoom(z);
+    setPan({ x: (vp.clientWidth - cardW * z) / 2, y: (vp.clientHeight - cardH * z) / 2 });
+  }, [cardW, cardH]);
+
+  useLayoutEffect(() => {
+    fitView();
+  }, [fitView]);
+
+  const zoomAt = useCallback(
+    (clientX: number, clientY: number, nextZoomRaw: number) => {
+      const vp = viewportRef.current;
+      if (!vp) return;
+      const rect = vp.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const nz = clamp(nextZoomRaw, 0.15, 4);
+      const wx = (px - pan.x) / zoom;
+      const wy = (py - pan.y) / zoom;
+      setZoom(nz);
+      setPan({ x: px - wx * nz, y: py - wy * nz });
+    },
+    [pan, zoom]
+  );
+
+  const startDrag = (event: ReactPointerEvent, id: CertBlockId, mode: 'move' | 'resize' | 'rotate') => {
+    if (locked.includes(id)) return;
+    event.stopPropagation();
+    setSelected(id);
+    const block = template.blockTransforms[id];
+    const rect = rects[id];
+    const vpRect = viewportRef.current?.getBoundingClientRect();
+    const centerScreen =
+      rect && vpRect
+        ? {
+            x: vpRect.left + pan.x + (rect.x + rect.w / 2) * zoom,
+            y: vpRect.top + pan.y + (rect.y + rect.h / 2) * zoom
+          }
+        : { x: event.clientX, y: event.clientY };
+    dragRef.current = {
+      id,
+      mode,
+      startX: event.clientX,
+      startY: event.clientY,
+      snapshot: JSON.stringify(template),
+      committed: false,
+      origX: block.x,
+      origY: block.y,
+      origRotation: block.rotation,
+      origScale: block.scale,
+      centerScreen,
+      startAngle: (Math.atan2(event.clientY - centerScreen.y, event.clientX - centerScreen.x) * 180) / Math.PI
+    };
+  };
+
+  const applyDragMove = (event: ReactPointerEvent) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const overdue = Math.abs(event.clientX - drag.startX) > 2 || Math.abs(event.clientY - drag.startY) > 2;
+    if (!overdue) return;
+    if (!drag.committed) {
+      drag.committed = true;
+      pushPast(drag.snapshot);
+    }
+    const dxMm = (event.clientX - drag.startX) / zoom / BASE;
+    const dyMm = (event.clientY - drag.startY) / zoom / BASE;
+    if (drag.mode === 'rotate') {
+      const angle = (Math.atan2(event.clientY - drag.centerScreen.y, event.clientX - drag.centerScreen.x) * 180) / Math.PI;
+      let delta = normalizeAngle(angle - drag.startAngle);
+      if (snapOn) delta = Math.round(delta / 5) * 5;
+      update(patchBlock(drag.id, { rotation: normalizeAngle(drag.origRotation + delta) }));
+      return;
+    }
+    if (drag.mode === 'resize') {
+      const dyPx = (event.clientY - drag.startY) / zoom;
+      update(patchBlock(drag.id, { scale: clamp(Math.round((drag.origScale + dyPx / 300) * 100) / 100, 0.5, 2) }));
+      return;
+    }
+    update(
+      patchBlock(drag.id, {
+        x: clamp(snapMm(drag.origX + dxMm), -120, 120),
+        y: clamp(snapMm(drag.origY + dyMm), -120, 120)
+      })
+    );
+  };
+
+  const onViewportPointerDownCapture = (event: ReactPointerEvent) => {
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    try {
+      viewportRef.current?.setPointerCapture(event.pointerId);
+    } catch {
+      // diamkan
+    }
+  };
+
+  const onViewportPointerDown = (event: ReactPointerEvent) => {
+    if (pointersRef.current.size >= 2) return;
+    const target = event.target as HTMLElement;
+    const isBackground = target === viewportRef.current || target.dataset.canvasBg !== undefined;
+    if (isBackground && !dragRef.current) {
+      panDragRef.current = { startX: event.clientX, startY: event.clientY, origX: pan.x, origY: pan.y };
+    }
+  };
+
+  const onViewportPointerMove = (event: ReactPointerEvent) => {
+    if (pointersRef.current.has(event.pointerId)) {
+      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    }
+    const pts = [...pointersRef.current.values()];
+    if (pts.length === 2) {
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      if (!pinchRef.current) {
+        dragRef.current = null;
+        const rect = viewportRef.current?.getBoundingClientRect();
+        if (!rect) return;
+        pinchRef.current = {
+          dist,
+          zoom,
+          worldX: (mid.x - rect.left - pan.x) / zoom,
+          worldY: (mid.y - rect.top - pan.y) / zoom
+        };
+        return;
+      }
+      const nz = clamp((pinchRef.current.zoom * dist) / Math.max(1, pinchRef.current.dist), 0.15, 4);
+      const rect = viewportRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setZoom(nz);
+      setPan({
+        x: mid.x - rect.left - pinchRef.current.worldX * nz,
+        y: mid.y - rect.top - pinchRef.current.worldY * nz
+      });
+      return;
+    }
+    if (dragRef.current) {
+      applyDragMove(event);
+      return;
+    }
+    if (panDragRef.current) {
+      setPan({
+        x: panDragRef.current.origX + (event.clientX - panDragRef.current.startX),
+        y: panDragRef.current.origY + (event.clientY - panDragRef.current.startY)
+      });
+    }
+  };
+
+  const onViewportPointerUp = (event: ReactPointerEvent) => {
+    pointersRef.current.delete(event.pointerId);
+    if (pointersRef.current.size < 2) pinchRef.current = null;
+    dragRef.current = null;
+    panDragRef.current = null;
+  };
+
+  const startInlineEdit = (id: CertBlockId) => {
+    setSelected(id);
+    setInlineEdit({ id, anchor: JSON.stringify(template) });
+    setTab('properti');
+  };
+
+  const handleDoubleClick = (id: CertBlockId) => {
+    if (BLOCK_TEXT_FIELD[id]) startInlineEdit(id);
+    else setTab('properti');
+  };
+
+  const commitInlineEdit = () => {
+    if (!inlineEdit) return;
+    if (JSON.stringify(template) !== inlineEdit.anchor) pushPast(inlineEdit.anchor);
+    setInlineEdit(null);
+  };
+
+  const cancelInlineEdit = () => {
+    if (!inlineEdit) return;
+    update(JSON.parse(inlineEdit.anchor) as CertificateTemplate);
+    setInlineEdit(null);
+  };
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void rootRef.current?.requestFullscreen().catch(() => {});
+  };
+
+  const toolBtn =
+    'rounded-lg p-2 text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35';
+
+  const numberRow = (
+    label: string,
+    value: number,
+    onChange: (value: number) => void,
+    min: number,
+    max: number,
+    step = 1
+  ) => (
+    <Field label={label}>
+      <TextInput
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => {
+          const parsed = Number(event.target.value);
+          if (Number.isFinite(parsed)) onChange(parsed);
+        }}
+      />
+    </Field>
+  );
+
+  const renderTransformControls = (id: CertBlockId) => {
+    const block = template.blockTransforms[id];
+    return (
+      <div className="grid grid-cols-2 gap-2">
+        {numberRow('Geser X (mm)', block.x, (v) => commitUpdate(patchBlock(id, { x: clamp(v, -120, 120) })), -120, 120, 0.5)}
+        {numberRow('Geser Y (mm)', block.y, (v) => commitUpdate(patchBlock(id, { y: clamp(v, -120, 120) })), -120, 120, 0.5)}
+        {numberRow('Rotasi (°)', block.rotation, (v) => commitUpdate(patchBlock(id, { rotation: normalizeAngle(v) })), -180, 180)}
+        {numberRow('Skala', block.scale, (v) => commitUpdate(patchBlock(id, { scale: clamp(v, 0.5, 2) })), 0.5, 2, 0.05)}
+      </div>
+    );
+  };
+
+  const renderBlockProps = () => {
+    if (!selected) {
+      return (
+        <p className="text-sm text-slate-600">
+          Ketuk blok pada kanvas atau daftar **Blok** untuk mengedit. Seret untuk memindah, sudut kanan bawah untuk
+          skala, lingkaran atas untuk rotasi.
+        </p>
+      );
+    }
+    const block = template.blockTransforms[selected];
+    const textField = BLOCK_TEXT_FIELD[selected];
+    return (
+      <div className="space-y-3">
+        {textField && (
+          <Field label="Isi teks">
+            <TextInput
+              id={`cert-editor-focus-${selected}`}
+              value={String(template[textField] ?? '')}
+              onFocus={anchorHistory}
+              onBlur={commitAnchored}
+              onChange={(event) => update({ [textField]: event.target.value } as Partial<CertificateTemplate>)}
+            />
+          </Field>
+        )}
+        {selected === 'header' && (
+          <>
+            <Field label="Tata letak kop lembaga">
+              <SelectInput
+                value={template.kopLayout}
+                onChange={(event) => commitUpdate({ kopLayout: event.target.value as typeof template.kopLayout })}
+              >
+                <option value="center">Tengah (logo di atas nama)</option>
+                <option value="left">Kiri (logo di samping nama)</option>
+                <option value="right">Kanan (logo di samping nama)</option>
+              </SelectInput>
+            </Field>
+            <div className="max-w-[220px]">
+              {numberRow('Ukuran logo (mm)', template.logoSizeMm, (v) => commitUpdate({ logoSizeMm: clamp(v, 8, 40) }), 8, 40)}
+            </div>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={template.showLogo}
+                onChange={(event) => commitUpdate({ showLogo: event.target.checked })}
+                className="h-4 w-4 accent-brand-700"
+              />{' '}
+              Tampilkan logo sekolah
+            </label>
+          </>
+        )}
+        {selected === 'name' && (
+          <p className="text-xs text-slate-500">Nama penerima berasal dari data siswa terpilih.</p>
+        )}
+        {selected === 'signers' && (
+          <p className="text-xs text-slate-500">
+            Penandatangan (nama, jabatan, QR/gambar) diatur di panel halaman sertifikat.
+          </p>
+        )}
+        {renderTransformControls(selected)}
+        <button
+          type="button"
+          onClick={() => commitUpdate(patchBlock(selected, { x: 0, y: 0, rotation: 0, scale: 1 }))}
+          className="text-xs font-semibold text-brand-700 hover:underline"
+        >
+          Atur ulang posisi blok ini
+        </button>
+        <span className="sr-only">{block.x}</span>
+      </div>
+    );
+  };
+
+  const blocksContent = (
+    <div className="space-y-1.5">
+      {CERT_BLOCKS.map((block) => {
+        const isSelected = selected === block.id;
+        const isLocked = locked.includes(block.id);
+        return (
+          <div
+            key={block.id}
+            className={`flex items-center gap-1 rounded-xl px-2 py-1.5 transition ${
+              isSelected
+                ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30'
+                : 'text-slate-700 hover:bg-brand-50'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setSelected(block.id);
+                setTab('properti');
+              }}
+              className="min-w-0 flex-1 truncate text-left text-xs font-semibold"
+              title={block.label}
+            >
+              {block.label}
+            </button>
+            <button
+              type="button"
+              aria-label={isLocked ? 'Buka kunci' : 'Kunci'}
+              title={isLocked ? 'Buka kunci' : 'Kunci'}
+              onClick={() => setLocked((prev) => (isLocked ? prev.filter((id) => id !== block.id) : [...prev, block.id]))}
+              className="rounded p-1 hover:bg-white/15"
+            >
+              {isLocked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const tabButton = (id: 'properti' | 'blok', label: string, Icon: typeof Layers) => (
+    <button
+      key={id}
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
+      onClick={() => setTab(id)}
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+        tab === id
+          ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30'
+          : 'text-slate-600 hover:bg-brand-50 hover:text-brand-800'
+      }`}
+    >
+      <Icon className="h-3.5 w-3.5" aria-hidden /> {label}
+    </button>
+  );
+
+  return (
+    <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white">
+      <header className="flex items-center gap-1.5 border-b border-white/10 bg-slate-900 px-3 py-2 sm:gap-2 sm:px-4">
+        <button type="button" onClick={onClose} aria-label="Kembali ke pengaturan" title="Kembali" className={toolBtn}>
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-bold">Editor Sertifikat</p>
+          <p className="truncate text-xs text-slate-400">
+            {sample.student.full_name} · A4 {landscape ? 'lanskap 297×210' : 'potret 210×297'} mm
+          </p>
+        </div>
+        <button type="button" onClick={undo} disabled={past.length === 0} aria-label="Urungkan" title="Urungkan (Ctrl+Z)" className={toolBtn}>
+          <Undo2 className="h-5 w-5" />
+        </button>
+        <button type="button" onClick={redo} disabled={future.length === 0} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)" className={toolBtn}>
+          <Redo2 className="h-5 w-5" />
+        </button>
+        <div className="hidden items-center gap-1 sm:flex" aria-label="Perbesaran kanvas">
+          <button type="button" aria-label="Perkecil" onClick={() => setZoom((z) => clamp(z / 1.2, 0.15, 4))} className={toolBtn}>
+            <Minus className="h-4 w-4" />
+          </button>
+          <span className="w-11 text-center text-xs font-semibold text-slate-300">{Math.round(zoom * 100)}%</span>
+          <button type="button" aria-label="Perbesar" onClick={() => setZoom((z) => clamp(z * 1.2, 0.15, 4))} className={toolBtn}>
+            <Plus className="h-4 w-4" />
+          </button>
+        </div>
+        <button type="button" onClick={fitView} aria-label="Pas ke layar" title="Pas ke layar" className={toolBtn}>
+          <Maximize className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowGrid((v) => !v)}
+          aria-label="Tampilkan grid"
+          title="Grid pembantu"
+          aria-pressed={showGrid}
+          className={`${toolBtn} ${showGrid ? 'bg-white/15 text-sky-300' : ''}`}
+        >
+          <LayoutGrid className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setSnapOn((v) => !v)}
+          aria-label="Magnet snap"
+          title="Snap 0,5 mm"
+          aria-pressed={snapOn}
+          className={`${toolBtn} ${snapOn ? 'bg-white/15 text-sky-300' : ''}`}
+        >
+          <Magnet className="h-5 w-5" />
+        </button>
+        <span className="hidden items-center gap-1 text-xs font-medium text-emerald-300 md:inline-flex" title="Template tersimpan otomatis di perangkat">
+          <Check className="h-4 w-4" aria-hidden /> {savedAt ? `Tersimpan ${savedAt}` : 'Autosave'}
+        </span>
+        <button type="button" onClick={toggleFullscreen} aria-label="Layar penuh" title="Layar penuh" className={toolBtn}>
+          <Expand className="h-5 w-5" />
+        </button>
+        <Button onClick={() => window.print()} className="ml-1 hidden sm:inline-flex">
+          <Printer className="h-4 w-4" aria-hidden /> Cetak
+        </Button>
+        <button type="button" onClick={() => window.print()} aria-label="Cetak" title="Cetak piagam" className={`${toolBtn} sm:hidden`}>
+          <Printer className="h-5 w-5" />
+        </button>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[240px_minmax(0,1fr)_320px]">
+        <section
+          ref={viewportRef}
+          data-canvas-bg="1"
+          className={`relative order-1 min-h-[240px] flex-1 touch-none overflow-hidden select-none lg:order-2 lg:min-h-0 ${showGrid ? 'bg-blueprint' : ''}`}
+          style={{ backgroundColor: '#0b1220' }}
+          onPointerDownCapture={onViewportPointerDownCapture}
+          onPointerDown={onViewportPointerDown}
+          onPointerMove={onViewportPointerMove}
+          onPointerUp={onViewportPointerUp}
+          onPointerCancel={onViewportPointerUp}
+          onWheel={(event) => {
+            const factor = Math.exp(-event.deltaY * 0.001);
+            zoomAt(event.clientX, event.clientY, zoom * factor);
+          }}
+        >
+          <div
+            className="absolute shadow-2xl shadow-black/60"
+            style={{
+              left: pan.x,
+              top: pan.y,
+              width: cardW,
+              height: cardH,
+              transform: `scale(${zoom})`,
+              transformOrigin: '0 0'
+            }}
+          >
+            <div ref={measureRef} className="relative" style={{ width: cardW, height: cardH }}>
+              <CertificateSheet template={template} {...sample} />
+              {CERT_BLOCKS.map((block) => {
+                const rect = rects[block.id];
+                if (!rect) return null;
+                const isSelected = selected === block.id;
+                const isLocked = locked.includes(block.id);
+                return (
+                  <div
+                    key={block.id}
+                    role="button"
+                    tabIndex={-1}
+                    aria-label={block.label}
+                    onPointerDown={(event) => startDrag(event, block.id, 'move')}
+                    onDoubleClick={(event) => {
+                      event.stopPropagation();
+                      handleDoubleClick(block.id);
+                    }}
+                    className="absolute touch-none"
+                    style={{
+                      left: rect.x,
+                      top: rect.y,
+                      width: Math.max(16, rect.w),
+                      height: Math.max(12, rect.h),
+                      outline: isSelected ? '2px solid #38bdf8' : '1px dashed rgba(56,189,248,0.35)',
+                      outlineOffset: 1,
+                      cursor: isLocked ? 'not-allowed' : 'move',
+                      zIndex: isSelected ? 30 : 10,
+                      background: isSelected ? 'rgba(56,189,248,0.08)' : 'transparent'
+                    }}
+                  >
+                    {isSelected && (
+                      <>
+                        <button
+                          type="button"
+                          aria-label={`Putar ${block.label}`}
+                          title="Putar (seret)"
+                          onPointerDown={(event) => startDrag(event, block.id, 'rotate')}
+                          className="absolute -top-8 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-white text-sky-600 shadow-md ring-1 ring-sky-300"
+                        >
+                          <RotateCw className="h-3.5 w-3.5" />
+                        </button>
+                        <span aria-hidden className="absolute -top-2 left-1/2 h-2 w-px -translate-x-1/2 bg-sky-400" />
+                        <button
+                          type="button"
+                          aria-label={`Ubah skala ${block.label}`}
+                          title="Ubah skala (seret ke bawah/atas)"
+                          onPointerDown={(event) => startDrag(event, block.id, 'resize')}
+                          className="absolute -right-2 -bottom-2 h-4 w-4 cursor-nwse-resize rounded-sm border-2 border-sky-400 bg-white shadow"
+                        />
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+              {inlineEdit &&
+                rects[inlineEdit.id] &&
+                (() => {
+                  const r = rects[inlineEdit.id];
+                  const field = BLOCK_TEXT_FIELD[inlineEdit.id];
+                  if (!field) return null;
+                  return (
+                    <textarea
+                      autoFocus
+                      value={String(template[field] ?? '')}
+                      aria-label="Edit teks langsung di kanvas"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onChange={(event) => update({ [field]: event.target.value } as Partial<CertificateTemplate>)}
+                      onBlur={commitInlineEdit}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') {
+                          event.preventDefault();
+                          cancelInlineEdit();
+                        }
+                        if (event.key === 'Enter' && !event.shiftKey) {
+                          event.preventDefault();
+                          event.currentTarget.blur();
+                        }
+                      }}
+                      className="absolute z-40 resize-none overflow-hidden rounded bg-white/90 p-1 text-center outline outline-2 outline-sky-400"
+                      style={{
+                        left: r.x,
+                        top: r.y,
+                        width: Math.max(120, r.w),
+                        minHeight: Math.max(24, r.h),
+                        fontSize: 16,
+                        lineHeight: 1.3
+                      }}
+                    />
+                  );
+                })()}
+            </div>
+          </div>
+          <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-200">
+            {Math.round(zoom * 100)}%
+          </span>
+        </section>
+
+        <div className="order-2 flex gap-1 border-t border-slate-200 bg-white px-3 py-2 lg:hidden" role="tablist" aria-label="Panel editor sertifikat">
+          {tabButton('properti', 'Properti', SlidersHorizontal)}
+          {tabButton('blok', 'Blok', Layers)}
+        </div>
+
+        <aside
+          className={`order-3 h-[38vh] shrink-0 flex-col gap-2 overflow-y-auto border-t border-slate-200 bg-white p-3 text-slate-800 lg:order-1 lg:h-auto lg:border-r lg:border-t-0 ${
+            tab === 'blok' ? 'flex' : 'hidden'
+          } lg:flex`}
+          aria-label="Blok piagam"
+        >
+          <p className="font-heading text-sm font-bold">Blok Piagam</p>
+          {blocksContent}
+        </aside>
+
+        <aside
+          className={`order-3 h-[38vh] shrink-0 flex-col overflow-y-auto border-t border-slate-200 bg-white lg:order-3 lg:h-auto lg:border-l lg:border-t-0 ${
+            tab === 'blok' ? 'hidden' : 'flex'
+          } lg:flex`}
+          aria-label="Properti blok"
+        >
+          <div className="p-3">
+            {selected && <p className="mb-3 text-sm font-bold text-slate-900">{CERT_BLOCKS.find((b) => b.id === selected)?.label}</p>}
+            {renderBlockProps()}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
