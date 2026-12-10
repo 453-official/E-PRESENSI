@@ -60,10 +60,10 @@ export function AdminLayout() {
           end={end}
           onClick={() => setOpen(false)}
           className={({ isActive }) =>
-            `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
+            `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-all duration-200 ${
               isActive
-                ? 'bg-brand-700 text-white'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
+                : 'text-brand-100/80 hover:bg-white/10 hover:text-white'
             }`
           }
         >
@@ -75,18 +75,18 @@ export function AdminLayout() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+    <div className="min-h-screen text-slate-900">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-950/10 bg-white/80 px-4 py-3 shadow-sm backdrop-blur-xl lg:hidden">
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Buka menu"
-          className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+          className="rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
         >
           <Menu className="h-5 w-5" />
         </button>
         <div className="flex min-w-0 items-center justify-center gap-2">
-          {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 rounded object-contain" />}
+          {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-brand-950/10" />}
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-brand-800">{schoolName}</p>
             <p className="text-xs text-slate-500">Panel Administrator</p>
@@ -96,7 +96,7 @@ export function AdminLayout() {
           type="button"
           onClick={handleLogout}
           aria-label="Keluar"
-          className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+          className="rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
         >
           <LogOut className="h-5 w-5" />
         </button>
@@ -107,17 +107,17 @@ export function AdminLayout() {
           <button
             type="button"
             aria-label="Tutup menu"
-            className="absolute inset-0 bg-slate-900/50"
+            className="absolute inset-0 bg-brand-950/60 backdrop-blur-sm"
             onClick={() => setOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-white p-4 shadow-xl">
+          <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-4 shadow-2xl shadow-brand-950/40">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 rounded object-contain" />}
-                <p className="truncate text-sm font-bold text-brand-800">{schoolName}</p>
+                {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-brand-950/10" />}
+                <p className="truncate text-sm font-bold text-white">{schoolName}</p>
               </div>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Tutup menu" className="p-1">
-                <X className="h-5 w-5 text-slate-500" />
+              <button type="button" onClick={() => setOpen(false)} aria-label="Tutup menu" className="rounded-lg p-1.5 text-brand-200 transition hover:bg-white/10 hover:text-white">
+                <X className="h-5 w-5" />
               </button>
             </div>
             {links}
@@ -126,21 +126,21 @@ export function AdminLayout() {
       )}
 
       <div className="mx-auto flex w-full max-w-[1600px]">
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white p-4 lg:flex">
+        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-brand-800 bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-4 lg:flex">
           <div className="mb-6 flex items-center gap-2">
-            {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-9 w-9 shrink-0 rounded object-contain" />}
+            {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-white/25" />}
             <div className="min-w-0">
-              <p className="text-sm font-bold leading-tight text-brand-800">{schoolName}</p>
-              <p className="mt-1 text-xs text-slate-500">Panel Administrator</p>
+              <p className="text-sm font-bold leading-tight text-white">{schoolName}</p>
+              <p className="mt-1 text-xs text-brand-200/70">Panel Administrator</p>
             </div>
           </div>
           <div className="flex-1 overflow-y-auto">{links}</div>
-          <div className="mt-4 border-t border-slate-200 pt-4">
-            <p className="mb-2 truncate text-sm font-medium text-slate-700">{profile?.full_name}</p>
+          <div className="mt-4 border-t border-white/10 pt-4">
+            <p className="mb-2 truncate text-sm font-medium text-brand-100/90">{profile?.full_name}</p>
             <button
               type="button"
               onClick={handleLogout}
-              className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"
+              className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium text-brand-100/90 transition hover:bg-white/10 hover:text-white"
             >
               <LogOut className="h-4 w-4" /> Keluar
             </button>

@@ -49,8 +49,10 @@ export function TeacherLayout() {
           end={end}
           onClick={() => setOpen(false)}
           className={({ isActive }) =>
-            `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
-              isActive ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-100'
+            `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-all duration-200 ${
+              isActive
+                ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
+                : 'text-brand-100/80 hover:bg-white/10 hover:text-white'
             }`
           }
         >
@@ -62,18 +64,18 @@ export function TeacherLayout() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
+    <div className="min-h-screen text-slate-900">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-950/10 bg-white/80 px-4 py-3 shadow-sm backdrop-blur-xl">
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Buka menu"
-          className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+          className="rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 lg:hidden"
         >
           <Menu className="h-5 w-5" />
         </button>
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 rounded object-contain" />}
+          {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-brand-950/10" />}
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-brand-800">{schoolName}</p>
             <p className="text-xs text-slate-500">Panel Guru</p>
@@ -83,7 +85,7 @@ export function TeacherLayout() {
           type="button"
           onClick={handleLogout}
           aria-label="Keluar"
-          className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+          className="rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
         >
           <LogOut className="h-5 w-5" />
         </button>
@@ -91,12 +93,12 @@ export function TeacherLayout() {
 
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <button type="button" aria-label="Tutup menu" className="absolute inset-0 bg-slate-900/50" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-white p-4 shadow-xl">
+          <button type="button" aria-label="Tutup menu" className="absolute inset-0 bg-brand-950/60 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-4 shadow-2xl shadow-brand-950/40">
             <div className="mb-4 flex items-center justify-between">
-              <p className="text-sm font-bold">{profile?.full_name}</p>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Tutup menu" className="p-1">
-                <X className="h-5 w-5 text-slate-500" />
+              <p className="text-sm font-bold text-white">{profile?.full_name}</p>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Tutup menu" className="rounded-lg p-1.5 text-brand-200 transition hover:bg-white/10 hover:text-white">
+                <X className="h-5 w-5" />
               </button>
             </div>
             {links}
@@ -105,9 +107,9 @@ export function TeacherLayout() {
       )}
 
       <div className="mx-auto flex w-full max-w-[1400px]">
-        <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-60 shrink-0 flex-col border-r border-slate-200 bg-white p-4 lg:flex">
+        <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-60 shrink-0 flex-col border-r border-brand-800 bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-4 lg:flex">
           <div className="flex-1">{links}</div>
-          <p className="truncate border-t border-slate-200 pt-4 text-sm font-medium text-slate-700">
+          <p className="truncate border-t border-white/10 pt-4 text-sm font-medium text-brand-100/90">
             {profile?.full_name}
           </p>
         </aside>
@@ -121,15 +123,15 @@ export function TeacherLayout() {
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-brand-950/10 bg-white/85 shadow-[0_-8px_30px_-12px_rgb(16_24_70/0.25)] backdrop-blur-xl pb-[env(safe-area-inset-bottom)] lg:hidden">
         {nav.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium ${
-                isActive ? 'text-brand-700' : 'text-slate-500'
+              `flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium transition-colors ${
+                isActive ? 'font-semibold text-brand-600' : 'text-slate-500'
               }`
             }
           >

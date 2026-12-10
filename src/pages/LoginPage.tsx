@@ -132,22 +132,24 @@ export function LoginPage() {
         aria-hidden
         className="absolute inset-x-0 top-0 h-56 bg-gradient-to-br from-brand-950 via-brand-800 to-brand-600 lg:hidden"
       />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-blueprint lg:hidden" />
       <div
         aria-hidden
-        className="pointer-events-none absolute -right-24 top-24 h-72 w-72 rounded-full bg-brand-200/40 blur-3xl"
+        className="pointer-events-none absolute -right-24 top-24 h-72 w-72 animate-float rounded-full bg-brand-200/40 blur-3xl"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-cyan-soft/30 blur-3xl"
+        className="pointer-events-none absolute -left-24 bottom-0 h-72 w-72 animate-float rounded-full bg-cyan-soft/30 blur-3xl [animation-delay:1.4s]"
       />
 
       <div className="relative mx-auto grid min-h-screen w-full max-w-[1440px] lg:grid-cols-[1.08fr_1fr]">
         <section className="relative hidden overflow-hidden bg-gradient-to-br from-brand-950 via-brand-800 to-brand-600 p-10 lg:flex xl:p-14">
           <div aria-hidden className="pointer-events-none absolute inset-0">
+            <div className="absolute inset-0 bg-blueprint" />
             <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full border border-white/10" />
             <div className="absolute -right-8 top-24 h-48 w-48 rounded-full border border-white/10" />
             <div className="absolute -bottom-32 -left-24 h-96 w-96 rounded-full border border-white/10" />
-            <div className="absolute right-10 top-1/2 h-40 w-40 rounded-full bg-cyan-soft/20 blur-3xl" />
+            <div className="absolute right-10 top-1/2 h-40 w-40 animate-float rounded-full bg-cyan-soft/20 blur-3xl" />
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.16),transparent_45%)]" />
           </div>
 
@@ -168,7 +170,7 @@ export function LoginPage() {
                   <QrCode className="h-3.5 w-3.5" aria-hidden /> Kehadiran tanpa antre
                 </span>
                 <h1 className="mt-6 text-4xl font-bold leading-[1.15] tracking-tight text-white xl:text-5xl">
-                  Catat kehadiran <span className="text-cyan-soft">lebih cepat</span>, data lebih rapi.
+                  Catat kehadiran <span className="text-shine">lebih cepat</span>, data lebih rapi.
                 </h1>
                 <p className="mt-5 max-w-md text-[15px] leading-relaxed text-brand-100/80">
                   Satu aplikasi untuk presensi harian, pemindaian kartu siswa, dan rekap kehadiran sekolah.
@@ -179,8 +181,8 @@ export function LoginPage() {
                 {features.map((feature) => {
                   const Icon = feature.icon;
                   return (
-                    <li key={feature.title} className="flex items-start gap-3.5">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-cyan-soft">
+                    <li key={feature.title} className="group flex items-start gap-3.5">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-cyan-soft backdrop-blur transition duration-300 group-hover:bg-cyan-soft/25 group-hover:text-white">
                         <Icon className="h-5 w-5" aria-hidden />
                       </span>
                       <div>
@@ -214,7 +216,11 @@ export function LoginPage() {
               </div>
             </div>
 
-            <div className="login-enter-late rounded-[28px] border border-white/70 bg-white/95 p-6 shadow-[0_24px_70px_-24px_rgba(15,23,42,0.35)] backdrop-blur sm:p-8">
+            <div className="login-enter-late relative overflow-hidden rounded-[28px] border border-white/70 bg-white/95 p-6 shadow-[0_24px_70px_-24px_rgba(30,79,214,0.45)] backdrop-blur sm:p-8">
+              <span
+                aria-hidden
+                className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-brand-600 via-cyan-soft to-gold"
+              />
               <span className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-700">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Portal Sekolah
               </span>
@@ -285,7 +291,7 @@ export function LoginPage() {
                   <Button
                     type="submit"
                     loading={busy}
-                    className="mt-1 min-h-11 w-full shadow-lg shadow-brand-900/15"
+                    className="mt-1 min-h-11 w-full shadow-glow"
                   >
                     <LogIn className="h-4 w-4" /> Masuk
                   </Button>
