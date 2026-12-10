@@ -21,13 +21,13 @@ export function nameError(value: string): string | null {
 
 export function nisError(value: string): string | null {
   const nis = value.trim();
-  if (!/^[A-Za-z0-9.-]{3,30}$/.test(nis)) return 'NIS 3-30 karakter (huruf, angka, titik, atau tanda hubung).';
+  if (nis && !/^[A-Za-z0-9.-]{3,30}$/.test(nis)) return 'NIS 3-30 karakter (huruf, angka, titik, atau tanda hubung), atau kosongkan.';
   return null;
 }
 
 export function nisnError(value: string): string | null {
   const nisn = value.trim();
-  if (nisn && !/^[0-9]{10}$/.test(nisn)) return 'NISN harus 10 digit angka atau dikosongkan.';
+  if (!/^[0-9]{10}$/.test(nisn)) return 'NISN wajib diisi (10 digit angka).';
   return null;
 }
 

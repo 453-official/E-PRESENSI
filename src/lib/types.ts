@@ -33,7 +33,7 @@ export interface ClassRow {
 
 export interface Student {
   id: string;
-  nis: string;
+  nis: string | null;
   nisn: string | null;
   full_name: string;
   class_id: string | null;

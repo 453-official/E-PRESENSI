@@ -65,19 +65,31 @@ describe('impor data siswa', () => {
   });
 
   it('menolak berkas tanpa kolom wajib', () => {
-    expect(parseStudentRows([['NIS', 'Kelas'], ['1006', '7A']], options()).message).toContain('Nama');
-    expect(parseStudentRows([['Nama'], ['Siswa']], options()).message).toContain('NIS');
+    expect(parseStudentRows([['NIS', 'Kelas'], ['1006', '7A']], options()).message).toContain('NISN');
+    expect(parseStudentRows([['Nama'], ['Siswa']], options()).message).toContain('NISN');
+    expect(parseStudentRows([['NISN'], ['1234567890']], options()).message).toContain('Nama');
+  });
+
+  it('menolak baris tanpa NISN dan membiarkan NIS kosong', () => {
+    const rows = parseDelimited('NIS;NISN;Nama\n;1111111111;Siswa Tuju\n1008;;Siswa Tanpa NISN');
+    const preview = parseStudentRows(rows, options());
+    const writes = studentWriteRows(preview);
+    expect(preview.rows[0].action).toBe('insert');
+    expect(writes[0].payload.nis).toBeNull();
+    expect(preview.rows[1].errors.join(' ')).toContain('NISN');
+    expect(preview.rows[1].action).toBe('skip');
   });
 
   it('mengenali alias judul kolom bahasa Indonesia dan Inggris', () => {
     const rows = parseDelimited(
-      'Nomor Induk Siswa;Nama Lengkap;Kelas;Jenis Kelamin;Tanggal Lahir;Status\n' +
-        '2001;Siswa Satu;Kelas 7 A;Perempuan;15/01/2009;Aktif'
+      'Nomor Induk Siswa;Nomor Induk Siswa Nasional;Nama Lengkap;Kelas;Jenis Kelamin;Tanggal Lahir;Status\n' +
+        '2001;1234567899;Siswa Satu;Kelas 7 A;Perempuan;15/01/2009;Aktif'
     );
     const preview = parseStudentRows(rows, options());
     expect(preview.insertCount).toBe(1);
     expect(preview.rows[0]).toMatchObject({
       nis: '2001',
+      nisn: '1234567899',
       full_name: 'Siswa Satu',
       class_id: 'class-7a',
       gender: 'female',
@@ -87,7 +99,7 @@ describe('impor data siswa', () => {
   });
 
   it('menandai siswa yang sudah ada untuk dilewati atau diperbarui', () => {
-    const rows = parseDelimited('NIS;Nama\n1001;Siswa Lama');
+    const rows = parseDelimited('NIS;NISN;Nama\n1001;1234567890;Siswa Lama');
     expect(parseStudentRows(rows, options()).rows[0]).toMatchObject({
       action: 'skip',
       matchId: 'student-1'
@@ -110,7 +122,7 @@ describe('impor data siswa', () => {
   });
 
   it('mendeteksi duplikat di dalam berkas', () => {
-    const rows = parseDelimited('NIS;Nama\n2002;Satu\n2002;Dua');
+    const rows = parseDelimited('NIS;NISN;Nama\n2002;1111111111;Satu\n2002;2222222222;Dua');
     const preview = parseStudentRows(rows, options());
     expect(preview.insertCount).toBe(1);
     expect(preview.skipCount).toBe(1);
@@ -119,7 +131,7 @@ describe('impor data siswa', () => {
 
   it('memberi peringatan kelas yang tidak ditemukan tanpa membatalkan baris', () => {
     const preview = parseStudentRows(
-      parseDelimited('NIS;Nama;Kelas\n2003;Siswa Tiga;9C'),
+      parseDelimited('NIS;NISN;Nama;Kelas\n2003;1111111111;Siswa Tiga;9C'),
       options()
     );
     expect(preview.insertCount).toBe(1);
@@ -129,7 +141,7 @@ describe('impor data siswa', () => {
 
   it('menolak tanggal, jenis kelamin, dan status yang tidak valid', () => {
     const preview = parseStudentRows(
-      parseDelimited('NIS;Nama;Jenis Kelamin;Tanggal Lahir;Status\n2004;Siswa Empat;X;31/02/2009;Mungkin'),
+      parseDelimited('NIS;NISN;Nama;Jenis Kelamin;Tanggal Lahir;Status\n2004;1111111111;Siswa Empat;X;31/02/2009;Mungkin'),
       options()
     );
     expect(preview.skipCount).toBe(1);
@@ -143,8 +155,8 @@ describe('impor data siswa', () => {
     const preview = parseStudentRows(
       parseDelimited('NIS;NISN;Nama;Kelas;Jenis Kelamin;Tanggal Lahir;Status\n' +
         '1001;1234567890;Siswa Lama;7A;L;2009-01-01;Aktif\n' +
-        '2005;;Siswa Baru;8B;;;Aktif\n' +
-        '2006;;Siswa Dua;8B;P;;Nonaktif'),
+        '2005;1234567891;Siswa Baru;8B;;;Aktif\n' +
+        '2006;1234567892;Siswa Dua;8B;P;;Nonaktif'),
       options({ updateExisting: true })
     );
     const writes = studentWriteRows(preview);

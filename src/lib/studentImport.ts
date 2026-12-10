@@ -205,8 +205,8 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
 
   const headers = rows[0].map((cell) => cell.trim());
   const columns = mapHeaders(headers);
-  if (columns.nis === undefined && columns.nisn === undefined) {
-    return emptyPreview(headers, 'Kolom "NIS" atau "NISN" wajib ada pada baris pertama (NISN dipakai sebagai ID utama).');
+  if (columns.nisn === undefined) {
+    return emptyPreview(headers, 'Kolom "NISN" wajib ada pada baris pertama (NISN adalah identitas utama siswa).');
   }
   if (columns.fullName === undefined) {
     return emptyPreview(headers, 'Kolom "Nama" wajib ada pada baris pertama.');
@@ -220,7 +220,9 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
 
   const classById = new Map(options.classes.map((item) => [normalizeClass(item.name), item.id]));
   const existingByNis = new Map(
-    options.existing.map((item) => [item.nis.trim().toUpperCase(), item.id] as const).filter(([key]) => key)
+    options.existing
+      .map((item) => [(item.nis ?? '').trim().toUpperCase(), item.id] as const)
+      .filter(([key]) => key)
   );
   const existingByNisn = new Map(
     options.existing
@@ -310,7 +312,7 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
     let outDob = date.value;
     let outActive = isActive;
     if (existingStudent) {
-      if (!nis) outNis = existingStudent.nis;
+      if (!nis) outNis = existingStudent.nis ?? '';
       if (!nisn) outNisn = existingStudent.nisn ?? null;
       if (!fullName) outName = existingStudent.full_name;
       if (!className) outClassId = existingStudent.class_id ?? null;
@@ -321,9 +323,9 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
       if (className && !classId) outClassId = existingStudent.class_id ?? null;
     }
 
-    // baris baru tetap wajib punya NIS & Nama
+    // Baris baru: NISN wajib (identitas utama), NIS opsional.
     if (!matchId) {
-      if (!outNis) errors.push('NIS wajib untuk siswa baru.');
+      if (!outNisn) errors.push('NISN wajib untuk siswa baru.');
       if (!outName) errors.push('Nama wajib untuk siswa baru.');
     }
 
@@ -361,7 +363,7 @@ export interface StudentWriteRow {
   rowNumber: number;
   matchId: string | null;
   payload: {
-    nis: string;
+    nis: string | null;
     nisn: string | null;
     full_name: string;
     class_id: string | null;
@@ -371,7 +373,7 @@ export interface StudentWriteRow {
   };
 }
 
-/** Baris yang lolos validasi, siap dikirim ke Supabase. */
+/** Baris yang lolos validasi, siap dikirim ke Supabase. NIS boleh kosong (null) bila tidak ada. */
 export function studentWriteRows(preview: StudentImportPreview): StudentWriteRow[] {
   return preview.rows
     .filter((row) => row.action !== 'skip')
@@ -379,7 +381,7 @@ export function studentWriteRows(preview: StudentImportPreview): StudentWriteRow
       rowNumber: row.rowNumber,
       matchId: row.matchId,
       payload: {
-        nis: row.nis.trim(),
+        nis: row.nis.trim() || null,
         nisn: row.nisn?.trim() || null,
         full_name: row.full_name.trim(),
         class_id: row.class_id,
@@ -391,7 +393,7 @@ export function studentWriteRows(preview: StudentImportPreview): StudentWriteRow
 }
 
 export const STUDENT_IMPORT_SAMPLE_CSV = [
-  'NIS;NISN;Nama;Kelas;Jenis Kelamin;Tanggal Lahir;Status',
-  '12345;1234567890;Nama Siswa Contoh;7A;L;2009-01-15;Aktif',
-  '12346;1234567891;Siswa Kedua;8B;P;02/03/2008;Nonaktif'
+  'NISN;NIS;Nama;Kelas;Jenis Kelamin;Tanggal Lahir;Status',
+  '1234567890;12345;Nama Siswa Contoh;7A;L;2009-01-15;Aktif',
+  '1234567891;12346;Siswa Kedua;8B;P;02/03/2008;Nonaktif'
 ].join('\r\n');

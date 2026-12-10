@@ -106,6 +106,18 @@ export async function getRecords(filter: RecordFilter = {}): Promise<AttendanceR
   return unwrap<AttendanceRecord[]>(query);
 }
 
+/** Riwayat presensi (catatan attendance_records) milik satu siswa. */
+export async function getStudentAttendanceRecords(studentId: string): Promise<AttendanceRecord[]> {
+  return unwrap<AttendanceRecord[]>(
+    requireSupabase()
+      .from('attendance_records')
+      .select('*')
+      .eq('student_id', studentId)
+      .order('recorded_at', { ascending: false })
+      .limit(500)
+  );
+}
+
 export async function getDevices(): Promise<Device[]> {
   return unwrap<Device[]>(requireSupabase().from('devices').select('*').order('created_at'));
 }
@@ -144,14 +156,14 @@ export async function getStudentById(id: string): Promise<Student | null> {
   );
 }
 
-/** Barcode 1D biasanya berisi NIS/NISN, bukan payload QR. */
+/** Barcode 1D biasanya berisi NIS/NISN, bukan payload QR. Utamakan NISN (identitas utama). */
 export async function getStudentByNisOrNisn(value: string): Promise<Student | null> {
-  const byNis = await maybeOne<Student>(
-    requireSupabase().from('students').select('*').eq('nis', value).maybeSingle()
-  );
-  if (byNis) return byNis;
-  return maybeOne<Student>(
+  const byNisn = await maybeOne<Student>(
     requireSupabase().from('students').select('*').eq('nisn', value).maybeSingle()
+  );
+  if (byNisn) return byNisn;
+  return maybeOne<Student>(
+    requireSupabase().from('students').select('*').eq('nis', value).maybeSingle()
   );
 }
 

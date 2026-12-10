@@ -839,7 +839,7 @@ export function cardTextVariables(input: {
     school: input.schoolName,
     schoolName: input.schoolName,
     name: input.student.full_name,
-    nis: input.student.nis,
+    nis: input.student.nis ?? '-',
     nisn: input.student.nisn ?? '-',
     class: input.classNameLabel ?? '-',
     date: input.date ?? todayInJakarta(),

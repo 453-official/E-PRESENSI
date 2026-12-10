@@ -56,6 +56,10 @@ try {
     }
   }
 
+  console.log('2b. NIS opsional (nisn adalah identitas utama siswa)');
+  await client.query(read('supabase/migrations/20261210000001_students_nis_nullable.sql'));
+  console.log('  ok  nis nullable');
+
   console.log('3. Administrator pertama');
   const admins = await client.query("select count(*)::int as n from public.profiles where role = 'administrator'");
   const password = `Adm${randomBytes(12).toString('base64url')}!`;

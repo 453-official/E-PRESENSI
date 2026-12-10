@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Download, FileSpreadsheet, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { Download, FileSpreadsheet, History, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -15,7 +15,7 @@ import {
   TextareaInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { getClasses, getStudents } from '../../lib/api';
+import { getClasses, getStudentAttendanceRecords, getStudents } from '../../lib/api';
 import {
   parseDelimited,
   parseStudentRows,
@@ -27,7 +27,8 @@ import {
 } from '../../lib/studentImport';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import type { ClassRow, Student } from '../../lib/types';
-import { nameError, nisError, nisnError } from '../../lib/validation';
+import { nameError, nisError, nisnError, sessionLabel, statusLabel } from '../../lib/validation';
+import { formatDateTimeJakarta } from '../../lib/time';
 
 interface FormState {
   id: string | null;
@@ -95,6 +96,7 @@ export function StudentsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [historyStudentId, setHistoryStudentId] = useState<string | null>(null);
 
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
@@ -112,10 +114,19 @@ export function StudentsPage() {
     return data.students.filter(
       (student) =>
         student.full_name.toLowerCase().includes(term) ||
-        student.nis.toLowerCase().includes(term) ||
+        (student.nis ?? '').toLowerCase().includes(term) ||
         (student.nisn ?? '').includes(term)
     );
   }, [data, search]);
+
+  const historyStudent = useMemo(
+    () => (data?.students.find((student) => student.id === historyStudentId) ?? null),
+    [data, historyStudentId]
+  );
+  const historyRecords = useAsyncData(async () => {
+    if (!historyStudentId) return [];
+    return getStudentAttendanceRecords(historyStudentId);
+  }, [historyStudentId]);
 
   const allFilteredSelected = filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id));
   const someSelected = selectedIds.size > 0;
@@ -185,7 +196,7 @@ export function StudentsPage() {
       student
         ? {
             id: student.id,
-            nis: student.nis,
+            nis: student.nis ?? '',
             nisn: student.nisn ?? '',
             full_name: student.full_name,
             class_id: student.class_id ?? '',
@@ -268,7 +279,7 @@ export function StudentsPage() {
     setBusy(true);
     setFormError(null);
     const payload = {
-      nis: form.nis.trim(),
+      nis: form.nis.trim() || null,
       nisn: form.nisn.trim() || null,
       full_name: form.full_name.trim(),
       class_id: form.class_id || null,
@@ -419,7 +430,7 @@ export function StudentsPage() {
                       <td className="py-2">
                         <input type="checkbox" aria-label={`Pilih ${student.full_name}`} checked={selectedIds.has(student.id)} onChange={() => toggleOne(student.id)} className="h-4 w-4 accent-teal-700" />
                       </td>
-                      <td className="py-2 font-mono text-xs">{student.nis}</td>
+                      <td className="py-2 font-mono text-xs">{student.nis ?? '-'}</td>
                       <td className="py-2 font-medium">
                         {student.full_name}
                         <span className="block text-xs text-slate-500">{student.nisn ?? 'NISN kosong'}</span>
@@ -434,6 +445,9 @@ export function StudentsPage() {
                       </td>
                       <td className="py-2 text-right">
                         <div className="inline-flex items-center gap-1">
+                          <Button variant="ghost" onClick={() => setHistoryStudentId(student.id)} aria-label={`Riwayat ${student.full_name}`}>
+                            <History className="h-4 w-4" /> Riwayat
+                          </Button>
                           <Button variant="ghost" onClick={() => openForm(student)} aria-label={`Ubah ${student.full_name}`}>
                             <Pencil className="h-4 w-4" /> Ubah
                           </Button>
@@ -455,11 +469,11 @@ export function StudentsPage() {
         {form && (
           <form onSubmit={save} className="space-y-4" noValidate>
             <ErrorBanner message={formError} />
-            <Field label="NIS">
-              <TextInput value={form.nis} onChange={(event) => setForm({ ...form, nis: event.target.value })} required />
+            <Field label="NISN (wajib, 10 digit) — identitas utama">
+              <TextInput value={form.nisn} onChange={(event) => setForm({ ...form, nisn: event.target.value })} required />
             </Field>
-            <Field label="NISN (opsional, 10 digit)">
-              <TextInput value={form.nisn} onChange={(event) => setForm({ ...form, nisn: event.target.value })} />
+            <Field label="NIS (opsional)">
+              <TextInput value={form.nis} onChange={(event) => setForm({ ...form, nis: event.target.value })} />
             </Field>
             <Field label="Nama lengkap">
               <TextInput value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} required />
@@ -515,7 +529,7 @@ export function StudentsPage() {
               <FileSpreadsheet className="h-4 w-4" /> Berkas .csv / .tsv
             </p>
             <p className="mt-1">
-              Dari Excel atau Google Sheets, pilih <strong>Simpan sebagai CSV</strong>. Kolom wajib: <strong>NIS</strong> dan <strong>Nama</strong>. Kolom opsional: NISN, Kelas, Jenis Kelamin, Tanggal Lahir, Status.
+              Dari Excel atau Google Sheets, pilih <strong>Simpan sebagai CSV</strong>. Kolom wajib: <strong>NISN</strong> dan <strong>Nama</strong> (NISN = identitas utama). Kolom opsional: NIS, Kelas, Jenis Kelamin, Tanggal Lahir, Status.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button type="button" onClick={() => fileInputRef.current?.click()} disabled={importBusy}>
@@ -548,7 +562,7 @@ export function StudentsPage() {
                 setImportResult(null);
               }}
               rows={4}
-              placeholder="NIS;NISN;Nama;Kelas;Jenis Kelamin;Tanggal Lahir;Status"
+              placeholder="NISN;NIS;Nama;Kelas;Jenis Kelamin;Tanggal Lahir;Status"
               className="font-mono text-xs"
             />
           </Field>
@@ -645,6 +659,56 @@ export function StudentsPage() {
             </Button>
           </div>
         </div>
+      </Modal>
+
+      <Modal open={historyStudent !== null} title={`Riwayat siswa — ${historyStudent?.full_name ?? ''}`} onClose={() => setHistoryStudentId(null)}>
+        {historyStudent && (
+          <div className="space-y-4">
+            <div className="grid gap-2 text-sm sm:grid-cols-2">
+              <p><span className="text-slate-500">NIS:</span> {historyStudent.nis ?? '-'}</p>
+              <p><span className="text-slate-500">NISN:</span> {historyStudent.nisn ?? '-'}</p>
+              <p><span className="text-slate-500">Nama:</span> {historyStudent.full_name}</p>
+              <p><span className="text-slate-500">Kelas:</span> {data?.classes.find((item) => item.id === historyStudent.class_id)?.name ?? '-'}</p>
+            </div>
+            {historyRecords.loading ? (
+              <LoadingState />
+            ) : historyRecords.error ? (
+              <ErrorBanner message={historyRecords.error} />
+            ) : (historyRecords.data ?? []).length === 0 ? (
+              <EmptyState
+                title="Belum ada catatan presensi"
+                description="Riwayat akan muncul setelah ada pemeriksaan/check-in untuk siswa ini."
+              />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-left text-sm">
+                  <thead className="text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="py-2">Waktu</th>
+                      <th className="py-2">Sesi</th>
+                      <th className="py-2">Status</th>
+                      <th className="py-2">Sumber</th>
+                      <th className="py-2">Catatan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(historyRecords.data ?? []).map((record) => (
+                      <tr key={record.id}>
+                        <td className="py-2 whitespace-nowrap text-slate-600">{formatDateTimeJakarta(record.recorded_at)}</td>
+                        <td className="py-2">{sessionLabel(record.session_type)}</td>
+                        <td className="py-2">
+                          <Badge tone={record.status === 'late' ? 'warning' : 'success'}>{statusLabel(record.status)}</Badge>
+                        </td>
+                        <td className="py-2">{record.source}</td>
+                        <td className="py-2 text-slate-600">{record.notes ?? '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
       </Modal>
     </>
   );
