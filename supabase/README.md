@@ -7,7 +7,8 @@ Project `przyzadovuauxyzotrpn` (`https://przyzadovuauxyzotrpn.supabase.co`) suda
 - Ketiga migrasi berhasil dijalankan; 10 tabel ber-RLS, 36 kebijakan publik, dan bucket logo `school-assets` publik.
 - `.env` berisi Project URL dan publishable key project baru.
 - Administrator dibuat lewat Authentication → Users (dashboard) dan profilnya diaktifkan lewat SQL. **Catatan penting:** pengguna yang hanya disisipkan langsung ke `auth.users` lewat SQL tidak dikenal oleh layanan Auth pada project ini dan tidak bisa login.
-- **Belum dikerjakan:** *Allow new users to sign up* masih aktif di project baru (matikan di dashboard), dan Edge Function `create-teacher` belum dideploy ke project baru. Pembuatan akun guru dari UI baru berfungsi setelah function itu dideploy.
+- Edge Function `create-teacher` sudah dideploy (versi 1); endpoint menolak panggilan tanpa JWT (401), jadi pembuatan akun guru dari UI sudah siap.
+- **Belum dikerjakan:** *Allow new users to sign up* masih aktif di project baru — matikan di Dashboard → Authentication.
 
 ## Langkah 1 — Migrasi
 

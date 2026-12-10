@@ -197,7 +197,8 @@ Halaman **Data Siswa** mendukung impor berkas dari perangkat:
 - Ketiga migrasi **sudah dijalankan** di project `przyzadovuauxyzotrpn`. Verifikasi langsung: 10/10 tabel ber-RLS, 36 kebijakan publik, dan bucket `school-assets` publik. Tabel `school_settings` masih kosong sampai administrator mengisi data resmi sekolah.
 - `.env` sudah berisi Project URL dan publishable key project baru.
 - Administrator dibuat lewat Authentication → Users (dashboard), lalu profil `role=administrator` diaktifkan dari database.
-- **Perlu dilakukan di dashboard:** matikan *Allow new users to sign up*, lalu deploy Edge Function `create-teacher` (lihat `supabase/README.md`).
+- Edge Function `create-teacher` sudah dideploy (versi 1) dan endpoint-nya menolak panggilan tanpa JWT (401).
+- **Perlu dilakukan di dashboard:** matikan *Allow new users to sign up* (saat ini masih aktif).
 - Login end-to-end ke API Supabase sungguhan sudah diuji: HTTP 200, token diterima, dan RLS mengembalikan profil `administrator`.
 - Tahap 2, kode Tahap 3, template kartu, dan impor data siswa sudah lolos `npm run typecheck`, `npm test` (43 tes), `npm run build`, `npm run check:rls`, dan `npm run test:sql`.
 - Function `create-teacher` sudah aktif di project sungguhan dengan kode dari `supabase/functions/create-teacher/index.ts`. Verifikasi endpoint: panggilan tanpa JWT ditolak 401 `Autentikasi diperlukan`, dan JWT tidak valid ditolak 401 `Invalid JWT`. Selanjutnya administrator bisa memakai halaman Data Guru untuk membuat akun guru sungguhan. PAT tidak pernah disimpan; deploy otomatis tidak dipakai karena token tidak memiliki izin `edge_functions:write`.
