@@ -1,6 +1,24 @@
 export type CertBackgroundStyle = 'solid' | 'gradient';
 export type CertBorderStyle = 'double' | 'single' | 'none';
 export type CertFontKey = 'serifElegan' | 'sansModern' | 'klasik' | 'tulisTangan';
+export type CertOrientation = 'landscape' | 'portrait';
+export type CertSignerMode = 'image' | 'qr' | 'script';
+
+/** Satu penandatangan: kepala sekolah, panitia, atau orang lain yang ditambahkan. */
+export interface CertificateSigner {
+  id: string;
+  name: string;
+  title: string;
+  mode: CertSignerMode;
+  imageDataUrl: string | null;
+}
+
+/** Logo tambahan selain logo sekolah (mis. logo panitia/lembaga penyelenggara). */
+export interface CertificateLogo {
+  id: string;
+  dataUrl: string;
+  sizeMm: number;
+}
 
 export const CERT_FONTS: Record<CertFontKey, { label: string; stack: string }> = {
   serifElegan: { label: 'Serif elegan (Playfair)', stack: "'Playfair Display', Georgia, serif" },
@@ -27,6 +45,12 @@ export interface CertificateTemplate {
   showLogo: boolean;
   logoSizeMm: number;
   fontKey: CertFontKey;
+  orientation: CertOrientation;
+  textColor: string;
+  mutedTextColor: string;
+  headingColor: string;
+  extraLogos: CertificateLogo[];
+  signers: CertificateSigner[];
 }
 
 export const CERTIFICATE_STORAGE_KEY = 'presensi-certificate-template-v1';
@@ -49,7 +73,21 @@ export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplate = {
   signatureImageDataUrl: null,
   showLogo: true,
   logoSizeMm: 18,
-  fontKey: 'serifElegan'
+  fontKey: 'serifElegan',
+  orientation: 'landscape',
+  textColor: '#0f172a',
+  mutedTextColor: '#52607a',
+  headingColor: '#101e46',
+  extraLogos: [],
+  signers: [
+    {
+      id: 'signer-utama',
+      name: 'Kepala Sekolah',
+      title: 'Kepala SMP Empat Lima 3 Kedungpring',
+      mode: 'script',
+      imageDataUrl: null
+    }
+  ]
 };
 
 const HEX_COLOR = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
@@ -81,6 +119,42 @@ export function normalizeCertificateTemplate(
 ): CertificateTemplate {
   const value = input ?? {};
   const signature = value.signatureImageDataUrl;
+  const validImage = (candidate: unknown): string | null =>
+    typeof candidate === 'string' &&
+    candidate.startsWith('data:image/') &&
+    candidate.length <= MAX_SIGNATURE_DATA_URL
+      ? candidate
+      : null;
+  const legacySignature = validImage(signature);
+  const signers: CertificateSigner[] = (Array.isArray(value.signers) ? value.signers : [])
+    .slice(0, 6)
+    .map((signer, index) => ({
+      id: typeof signer?.id === 'string' && signer.id ? signer.id.slice(0, 60) : `signer-${index}`,
+      name: textOr(signer?.name, 'Penandatangan', 80),
+      title: textOr(signer?.title, '', 120),
+      mode: oneOf(signer?.mode, ['image', 'qr', 'script'] as const, 'script'),
+      imageDataUrl: validImage(signer?.imageDataUrl)
+    }));
+  const finalSigners: CertificateSigner[] =
+    signers.length > 0
+      ? signers
+      : [
+          {
+            id: 'signer-utama',
+            name: textOr(value.signerName, DEFAULT_CERTIFICATE_TEMPLATE.signerName, 80),
+            title: textOr(value.signerTitle, DEFAULT_CERTIFICATE_TEMPLATE.signerTitle, 120),
+            mode: legacySignature ? ('image' as const) : ('script' as const),
+            imageDataUrl: legacySignature
+          }
+        ];
+  const extraLogos: CertificateLogo[] = (Array.isArray(value.extraLogos) ? value.extraLogos : [])
+    .slice(0, 3)
+    .map((logo, index) => ({
+      id: typeof logo?.id === 'string' && logo.id ? logo.id.slice(0, 60) : `logo-${index}`,
+      dataUrl: validImage(logo?.dataUrl) ?? '',
+      sizeMm: numberIn(logo?.sizeMm, 8, 40, 14)
+    }))
+    .filter((logo) => logo.dataUrl.length > 0);
   return {
     backgroundStyle: oneOf(value.backgroundStyle, ['solid', 'gradient'] as const, 'solid'),
     backgroundColor: colorOr(value.backgroundColor, DEFAULT_CERTIFICATE_TEMPLATE.backgroundColor),
@@ -92,15 +166,18 @@ export function normalizeCertificateTemplate(
     subtitleText: textOr(value.subtitleText, DEFAULT_CERTIFICATE_TEMPLATE.subtitleText),
     bodyText: textOr(value.bodyText, DEFAULT_CERTIFICATE_TEMPLATE.bodyText, 600),
     closingText: textOr(value.closingText, DEFAULT_CERTIFICATE_TEMPLATE.closingText),
-    signerName: textOr(value.signerName, DEFAULT_CERTIFICATE_TEMPLATE.signerName),
-    signerTitle: textOr(value.signerTitle, DEFAULT_CERTIFICATE_TEMPLATE.signerTitle),
-    signatureImageDataUrl:
-      typeof signature === 'string' && signature.startsWith('data:image/') && signature.length <= MAX_SIGNATURE_DATA_URL
-        ? signature
-        : null,
+    signerName: finalSigners[0].name,
+    signerTitle: finalSigners[0].title,
+    signatureImageDataUrl: finalSigners[0].imageDataUrl,
     showLogo: boolOr(value.showLogo, DEFAULT_CERTIFICATE_TEMPLATE.showLogo),
     logoSizeMm: numberIn(value.logoSizeMm, 8, 40, DEFAULT_CERTIFICATE_TEMPLATE.logoSizeMm),
-    fontKey: oneOf(value.fontKey, Object.keys(CERT_FONTS) as CertFontKey[], 'serifElegan')
+    fontKey: oneOf(value.fontKey, Object.keys(CERT_FONTS) as CertFontKey[], 'serifElegan'),
+    orientation: oneOf(value.orientation, ['landscape', 'portrait'] as const, DEFAULT_CERTIFICATE_TEMPLATE.orientation),
+    textColor: colorOr(value.textColor, DEFAULT_CERTIFICATE_TEMPLATE.textColor),
+    mutedTextColor: colorOr(value.mutedTextColor, DEFAULT_CERTIFICATE_TEMPLATE.mutedTextColor),
+    headingColor: colorOr(value.headingColor, DEFAULT_CERTIFICATE_TEMPLATE.headingColor),
+    extraLogos,
+    signers: finalSigners
   };
 }
 
@@ -126,3 +203,175 @@ export function saveCertificateTemplate(
   }
   return normalized;
 }
+
+export interface CertificatePreset {
+  id: string;
+  label: string;
+  description: string;
+  swatch: [string, string];
+  patch: Partial<CertificateTemplate>;
+}
+
+/** Model piagam bawaan berbasis data: lanskap dan potret, beragam warna dan gaya bingkai. */
+export const CERTIFICATE_PRESETS: CertificatePreset[] = [
+  {
+    id: 'royal-lanskap',
+    label: 'Royal Lanskap',
+    description: 'Lanskap klasik biru royal dengan bingkai ganda.',
+    swatch: ['#ffffff', '#1e4fd6'],
+    patch: {
+      orientation: 'landscape',
+      backgroundStyle: 'solid',
+      backgroundColor: '#ffffff',
+      backgroundGradientTo: '#eef3fe',
+      borderColor: '#1e4fd6',
+      borderWidth: 2,
+      borderStyle: 'double',
+      headingColor: '#101e46',
+      textColor: '#0f172a',
+      mutedTextColor: '#52607a',
+      fontKey: 'serifElegan',
+      logoSizeMm: 18
+    }
+  },
+  {
+    id: 'potret-emas',
+    label: 'Potret Emas',
+    description: 'Potret krem elegan dengan bingkai emas ganda.',
+    swatch: ['#fffdf5', '#d9a521'],
+    patch: {
+      orientation: 'portrait',
+      backgroundStyle: 'solid',
+      backgroundColor: '#fffdf5',
+      backgroundGradientTo: '#fffdf5',
+      borderColor: '#d9a521',
+      borderWidth: 2,
+      borderStyle: 'double',
+      headingColor: '#92400e',
+      textColor: '#292524',
+      mutedTextColor: '#78716c',
+      fontKey: 'klasik',
+      logoSizeMm: 20
+    }
+  },
+  {
+    id: 'modern-biru',
+    label: 'Modern Biru',
+    description: 'Lanskap gradasi biru muda dengan bingkai tunggal tipis.',
+    swatch: ['#eef3fe', '#1e4fd6'],
+    patch: {
+      orientation: 'landscape',
+      backgroundStyle: 'gradient',
+      backgroundColor: '#eef3fe',
+      backgroundGradientTo: '#dbeafe',
+      borderColor: '#1e4fd6',
+      borderWidth: 1,
+      borderStyle: 'single',
+      headingColor: '#1e4fd6',
+      textColor: '#0f172a',
+      mutedTextColor: '#52607a',
+      fontKey: 'sansModern',
+      logoSizeMm: 16
+    }
+  },
+  {
+    id: 'minimal-putih',
+    label: 'Minimal Putih',
+    description: 'Potret putih bersih minimalis, hemat tinta.',
+    swatch: ['#ffffff', '#cbd5e1'],
+    patch: {
+      orientation: 'portrait',
+      backgroundStyle: 'solid',
+      backgroundColor: '#ffffff',
+      backgroundGradientTo: '#ffffff',
+      borderColor: '#cbd5e1',
+      borderWidth: 1,
+      borderStyle: 'single',
+      headingColor: '#111827',
+      textColor: '#111827',
+      mutedTextColor: '#6b7280',
+      fontKey: 'sansModern',
+      logoSizeMm: 16
+    }
+  },
+  {
+    id: 'neon-malam',
+    label: 'Neon Malam',
+    description: 'Lanskap gelap futuristik dengan aksen cyan bercahaya.',
+    swatch: ['#050816', '#5cc8f2'],
+    patch: {
+      orientation: 'landscape',
+      backgroundStyle: 'gradient',
+      backgroundColor: '#050816',
+      backgroundGradientTo: '#101e46',
+      borderColor: '#5cc8f2',
+      borderWidth: 2,
+      borderStyle: 'double',
+      headingColor: '#ffffff',
+      textColor: '#e2e8f0',
+      mutedTextColor: '#94a3b8',
+      fontKey: 'sansModern',
+      logoSizeMm: 18
+    }
+  },
+  {
+    id: 'senja-ceria',
+    label: 'Senja Ceria',
+    description: 'Lanskap hangat oranye senja yang ceria.',
+    swatch: ['#fff7ed', '#ea580c'],
+    patch: {
+      orientation: 'landscape',
+      backgroundStyle: 'gradient',
+      backgroundColor: '#fff7ed',
+      backgroundGradientTo: '#ffedd5',
+      borderColor: '#ea580c',
+      borderWidth: 1,
+      borderStyle: 'single',
+      headingColor: '#9a3412',
+      textColor: '#431407',
+      mutedTextColor: '#9a3412',
+      fontKey: 'serifElegan',
+      logoSizeMm: 18
+    }
+  },
+  {
+    id: 'pergamen-klasik',
+    label: 'Pergamen Klasik',
+    description: 'Potret kertas perkamen dengan serif klasik.',
+    swatch: ['#f7f1e3', '#92400e'],
+    patch: {
+      orientation: 'portrait',
+      backgroundStyle: 'solid',
+      backgroundColor: '#f7f1e3',
+      backgroundGradientTo: '#f7f1e3',
+      borderColor: '#92400e',
+      borderWidth: 2,
+      borderStyle: 'double',
+      headingColor: '#78350f',
+      textColor: '#292524',
+      mutedTextColor: '#78716c',
+      fontKey: 'klasik',
+      logoSizeMm: 20
+    }
+  },
+  {
+    id: 'samudra-hijau',
+    label: 'Samudra Hijau',
+    description: 'Lanskap gradasi hijau segar dengan bingkai ganda.',
+    swatch: ['#ecfdf5', '#059669'],
+    patch: {
+      orientation: 'landscape',
+      backgroundStyle: 'gradient',
+      backgroundColor: '#ecfdf5',
+      backgroundGradientTo: '#d1fae5',
+      borderColor: '#059669',
+      borderWidth: 2,
+      borderStyle: 'double',
+      headingColor: '#065f46',
+      textColor: '#064e3b',
+      mutedTextColor: '#047857',
+      fontKey: 'serifElegan',
+      logoSizeMm: 18
+    }
+  }
+];

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, RotateCcw } from 'lucide-react';
 import { CertificateSheet, type CertificateSheetProps } from '../../components/CertificateSheet';
@@ -18,9 +18,11 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
 import { getClasses, getStudents } from '../../lib/api';
 import {
+  CERTIFICATE_PRESETS,
   CERT_FONTS,
   loadCertificateTemplate,
   saveCertificateTemplate,
+  type CertificateSigner,
   type CertificateTemplate
 } from '../../lib/certificateTemplate';
 import { todayInJakarta } from '../../lib/time';
@@ -121,7 +123,7 @@ function ToggleRow({
 function CertificatePrintSheet(props: CertificateSheetProps) {
   return createPortal(
     <div className="print-sheet-root">
-      <style>{`@page { size: 297mm 210mm; margin: 0; }`}</style>
+      <style>{`@page { size: ${props.template.orientation === 'portrait' ? '210mm 297mm' : '297mm 210mm'}; margin: 0; }`}</style>
       <CertificateSheet {...props} />
     </div>,
     document.body
@@ -148,6 +150,9 @@ export function CertificatesPage() {
   const [certNumber, setCertNumber] = useState('');
   const [certDate, setCertDate] = useState(todayInJakarta());
   const [sigError, setSigError] = useState<string | null>(null);
+  const [certPresetPick, setCertPresetPick] = useState('');
+  const extraLogoRef = useRef<HTMLInputElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
 
   const activeStudents = useMemo(() => (data?.students ?? []).filter((student) => student.is_active), [data]);
 
@@ -160,7 +165,41 @@ export function CertificatesPage() {
     ? (data?.classes.find((item) => item.id === student.class_id)?.name ?? '')
     : '';
 
-  const handleSignature = (event: ChangeEvent<HTMLInputElement>) => {
+  const selectedCertPreset = CERTIFICATE_PRESETS.find((preset) => preset.id === certPresetPick) ?? null;
+
+  const applyCertPreset = (event: ChangeEvent<HTMLSelectElement>) => {
+    const preset = CERTIFICATE_PRESETS.find((item) => item.id === event.target.value);
+    setCertPresetPick(event.target.value);
+    if (!preset) return;
+    update(preset.patch);
+    previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const updateSigner = (id: string, patch: Partial<CertificateSigner>) => {
+    update({ signers: template.signers.map((signer) => (signer.id === id ? { ...signer, ...patch } : signer)) });
+  };
+
+  const addSigner = () => {
+    if (template.signers.length >= 6) {
+      setSigError('Maksimal 6 penandatangan.');
+      return;
+    }
+    setSigError(null);
+    update({
+      signers: [
+        ...template.signers,
+        {
+          id: `signer-${Date.now()}`,
+          name: 'Panitia',
+          title: 'Panitia Penyelenggara',
+          mode: 'qr',
+          imageDataUrl: null
+        }
+      ]
+    });
+  };
+
+  const handleSignerImage = (signerId: string, event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
@@ -180,9 +219,35 @@ export function CertificatesPage() {
         setSigError('Tanda tangan tidak dapat dibaca.');
         return;
       }
-      update({ signatureImageDataUrl: dataUrl });
+      updateSigner(signerId, { imageDataUrl: dataUrl });
     };
     reader.onerror = () => setSigError('Tanda tangan tidak dapat dibaca.');
+    reader.readAsDataURL(file);
+  };
+
+  const handleExtraLogo = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setSigError(null);
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setSigError('Format logo harus PNG, JPG, atau WebP.');
+      return;
+    }
+    if (file.size > 1_500_000) {
+      setSigError('Berkas logo terlalu besar (maksimal 1,5 MB).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result ?? '');
+      if (!dataUrl.startsWith('data:image/')) {
+        setSigError('Logo tidak dapat dibaca.');
+        return;
+      }
+      update({ extraLogos: [...template.extraLogos, { id: `logo-${Date.now()}`, dataUrl, sizeMm: 14 }] });
+    };
+    reader.onerror = () => setSigError('Logo tidak dapat dibaca.');
     reader.readAsDataURL(file);
   };
 
@@ -294,6 +359,31 @@ export function CertificatesPage() {
                   <RotateCcw className="h-4 w-4" aria-hidden /> Kembalikan bawaan
                 </Button>
               </div>
+              <div className="mt-3">
+                <Field
+                  label="Model sertifikat"
+                  hint="Model membawa orientasi, warna, dan bingkai bawaannya. Penandatangan dan logo tambahan tidak berubah."
+                >
+                  <SelectInput value={certPresetPick} onChange={applyCertPreset} aria-label="Pilih model sertifikat">
+                    <option value="">Pilih model…</option>
+                    <optgroup label="Lanskap (horizontal)">
+                      {CERTIFICATE_PRESETS.filter((preset) => preset.patch.orientation !== 'portrait').map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.label} · Lanskap
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Potret (vertikal)">
+                      {CERTIFICATE_PRESETS.filter((preset) => preset.patch.orientation === 'portrait').map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.label} · Potret
+                        </option>
+                      ))}
+                    </optgroup>
+                  </SelectInput>
+                </Field>
+                {selectedCertPreset && <p className="mt-1 text-xs text-slate-500">{selectedCertPreset.description}</p>}
+              </div>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <Field label="Jenis latar">
                   <SelectInput
@@ -353,6 +443,30 @@ export function CertificatesPage() {
                     ))}
                   </SelectInput>
                 </Field>
+                <Field label="Orientasi sertifikat">
+                  <SelectInput
+                    value={template.orientation}
+                    onChange={(event) => update({ orientation: event.target.value as typeof template.orientation })}
+                  >
+                    <option value="landscape">Lanskap (horizontal)</option>
+                    <option value="portrait">Potret (vertikal)</option>
+                  </SelectInput>
+                </Field>
+                <ColorField
+                  label="Warna nama sekolah"
+                  value={template.headingColor}
+                  onChange={(headingColor) => update({ headingColor })}
+                />
+                <ColorField
+                  label="Warna teks utama"
+                  value={template.textColor}
+                  onChange={(textColor) => update({ textColor })}
+                />
+                <ColorField
+                  label="Warna teks pendukung"
+                  value={template.mutedTextColor}
+                  onChange={(mutedTextColor) => update({ mutedTextColor })}
+                />
                 <ToggleRow label="Tampilkan logo sekolah" checked={template.showLogo} onChange={(showLogo) => update({ showLogo })} />
               </div>
               {template.showLogo && (
@@ -368,47 +482,138 @@ export function CertificatesPage() {
                   />
                 </div>
               )}
-              <div className="mt-4 space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Nama penandatangan">
-                    <TextInput
-                      value={template.signerName}
-                      onChange={(event) => update({ signerName: event.target.value })}
-                    />
-                  </Field>
-                  <Field label="Jabatan penandatangan">
-                    <TextInput
-                      value={template.signerTitle}
-                      onChange={(event) => update({ signerTitle: event.target.value })}
-                    />
-                  </Field>
+              <Field
+                label="Logo tambahan (maks 3)"
+                hint="Logo panitia atau penyelenggara lain. Ditampilkan sebaris dengan logo sekolah."
+              >
+                <input
+                  ref={extraLogoRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={handleExtraLogo}
+                  aria-label="Pilih logo tambahan"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={() => extraLogoRef.current?.click()}
+                    disabled={template.extraLogos.length >= 3}
+                  >
+                    + Tambah logo
+                  </Button>
+                  {template.extraLogos.map((logo) => (
+                    <span
+                      key={logo.id}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-white p-1.5 ring-1 ring-slate-200"
+                    >
+                      <img src={logo.dataUrl} alt="" className="h-9 w-9 object-contain" />
+                      <TextInput
+                        type="number"
+                        aria-label="Ukuran logo tambahan (mm)"
+                        className="w-20"
+                        min={8}
+                        max={40}
+                        value={logo.sizeMm}
+                        onChange={(event) => {
+                          const parsed = Number(event.target.value);
+                          if (Number.isFinite(parsed)) {
+                            update({
+                              extraLogos: template.extraLogos.map((item) =>
+                                item.id === logo.id ? { ...item, sizeMm: parsed } : item
+                              )
+                            });
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        aria-label="Hapus logo tambahan"
+                        className="rounded-full px-1.5 text-rose-600 transition hover:bg-rose-50"
+                        onClick={() =>
+                          update({ extraLogos: template.extraLogos.filter((item) => item.id !== logo.id) })
+                        }
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
                 </div>
-                <Field
-                  label="Gambar tanda tangan (opsional)"
-                  hint="PNG transparan paling baik. Tanpa gambar, nama tampil dengan font tulisan tangan."
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      aria-label="Unggah tanda tangan"
-                      onChange={handleSignature}
-                      className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
-                    />
-                    {template.signatureImageDataUrl && (
-                      <>
-                        <img
-                          src={template.signatureImageDataUrl}
-                          alt="Pratinjau tanda tangan"
-                          className="h-14 rounded-lg bg-white p-1 ring-1 ring-slate-200"
+              </Field>
+              <div className="mt-4 space-y-3">
+                <p className="font-heading text-sm font-bold text-slate-800">Penandatangan</p>
+                {template.signers.map((signer, index) => (
+                  <div key={signer.id} className="rounded-2xl border border-slate-200 bg-white/80 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-slate-700">Penandatangan {index + 1}</p>
+                      {template.signers.length > 1 && (
+                        <button
+                          type="button"
+                          className="text-xs font-medium text-rose-600 hover:underline"
+                          onClick={() => update({ signers: template.signers.filter((item) => item.id !== signer.id) })}
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                      <Field label="Nama">
+                        <TextInput
+                          value={signer.name}
+                          onChange={(event) => updateSigner(signer.id, { name: event.target.value })}
                         />
-                        <Button variant="secondary" onClick={() => update({ signatureImageDataUrl: null })}>
-                          Hapus tanda tangan
-                        </Button>
-                      </>
-                    )}
+                      </Field>
+                      <Field label="Jabatan">
+                        <TextInput
+                          value={signer.title}
+                          onChange={(event) => updateSigner(signer.id, { title: event.target.value })}
+                        />
+                      </Field>
+                    </div>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                      <Field label="Jenis tanda tangan">
+                        <SelectInput
+                          value={signer.mode}
+                          onChange={(event) =>
+                            updateSigner(signer.id, { mode: event.target.value as typeof signer.mode })
+                          }
+                        >
+                          <option value="image">Gambar tanda tangan</option>
+                          <option value="qr">QR Code (verifikasi)</option>
+                          <option value="script">Tulisan tangan</option>
+                        </SelectInput>
+                      </Field>
+                      {signer.mode === 'image' && (
+                        <Field label="Berkas tanda tangan" hint="PNG transparan paling baik.">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              aria-label={`Unggah tanda tangan ${signer.name}`}
+                              onChange={(event) => handleSignerImage(signer.id, event)}
+                              className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
+                            />
+                            {signer.imageDataUrl && (
+                              <img
+                                src={signer.imageDataUrl}
+                                alt="Pratinjau tanda tangan"
+                                className="h-12 rounded-lg bg-white p-1 ring-1 ring-slate-200"
+                              />
+                            )}
+                          </div>
+                        </Field>
+                      )}
+                      {signer.mode === 'qr' && (
+                        <p className="self-center text-xs leading-relaxed text-slate-500">
+                          QR berisi nama, jabatan, nomor sertifikat, tanggal, siswa, dan prestasi untuk verifikasi.
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </Field>
+                ))}
+                <Button variant="secondary" onClick={addSigner}>
+                  + Tambah penandatangan
+                </Button>
               </div>
             </Card>
 
@@ -421,9 +626,10 @@ export function CertificatesPage() {
           <Card className="min-w-0 xl:sticky xl:top-24">
             <h2 className="font-semibold text-slate-900">Pratinjau piagam</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Ukuran asli A4 lanskap (297 × 210 mm). Gulir ke samping pada layar kecil untuk melihat keseluruhan.
+              Ukuran asli A4 {template.orientation === 'portrait' ? 'potret (210 × 297 mm)' : 'lanskap (297 × 210 mm)'}
+              . Gulir ke samping pada layar kecil untuk melihat keseluruhan.
             </p>
-            <div className="mt-3 overflow-x-auto rounded-2xl bg-brand-950/5 p-3 ring-1 ring-brand-950/5">
+            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-950/5 p-3 ring-1 ring-brand-950/5">
               <div className="mx-auto w-max shadow-lg">
                 <CertificateSheet {...sheetProps} />
               </div>
@@ -432,7 +638,8 @@ export function CertificatesPage() {
               <Printer className="h-4 w-4" aria-hidden /> Cetak piagam
             </Button>
             <p className="mt-2 text-xs text-slate-500">
-              Pada dialog cetak pilih kertas A4 dengan orientasi lanskap dan nonaktifkan header/footer browser.
+              Pada dialog cetak pilih kertas A4 dengan orientasi{' '}
+              {template.orientation === 'portrait' ? 'potret' : 'lanskap'} dan nonaktifkan header/footer browser.
             </p>
           </Card>
         </div>

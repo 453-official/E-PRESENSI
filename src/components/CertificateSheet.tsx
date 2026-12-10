@@ -1,4 +1,5 @@
-import { CERT_FONTS, type CertificateTemplate } from '../lib/certificateTemplate';
+import { QRCodeSVG } from 'qrcode.react';
+import { CERT_FONTS, type CertificateSigner, type CertificateTemplate } from '../lib/certificateTemplate';
 import { cardTextVariables, formatCardDate, renderCardText } from '../lib/cardTemplate';
 import type { Student } from '../lib/types';
 
@@ -13,7 +14,22 @@ export interface CertificateSheetProps {
   certDate: string;
 }
 
-/** Satu lembar piagam A4 lanskap (297 × 210 mm), dipakai untuk pratinjau dan cetak. */
+function signerQrValue(
+  signer: CertificateSigner,
+  input: { certNumber: string; certDate: string; studentName: string; achievement: string }
+): string {
+  return [
+    'TTD ELEKTRONIK E-PRESENSI',
+    `Nama: ${signer.name}`,
+    `Jabatan: ${signer.title || '-'}`,
+    `Nomor: ${input.certNumber.trim() || '-'}`,
+    `Tanggal: ${formatCardDate(input.certDate, 'long')}`,
+    `Siswa: ${input.studentName}`,
+    `Prestasi: ${input.achievement.trim() || '-'}`
+  ].join('\n');
+}
+
+/** Satu lembar piagam A4 (lanskap 297 × 210 mm atau potret 210 × 297 mm) untuk pratinjau dan cetak. */
 export function CertificateSheet({
   template,
   schoolName,
@@ -24,12 +40,16 @@ export function CertificateSheet({
   certNumber,
   certDate
 }: CertificateSheetProps) {
+  const landscape = template.orientation !== 'portrait';
+  const widthMm = landscape ? 297 : 210;
+  const heightMm = landscape ? 210 : 297;
+  const signers = template.signers.length > 0 ? template.signers : [DEFAULT_SIGNER];
   const variables = {
     ...cardTextVariables({ schoolName, student, classNameLabel }),
     achievement: achievement.trim() || '-',
     number: certNumber.trim() || '-',
     date: formatCardDate(certDate, 'long'),
-    signer: template.signerName
+    signer: signers[0]?.name ?? template.signerName
   };
   const background =
     template.backgroundStyle === 'gradient'
@@ -37,25 +57,27 @@ export function CertificateSheet({
       : template.backgroundColor;
   const frameBorder = `${Math.max(0.5, template.borderWidth)}px solid ${template.borderColor}`;
 
+  const logoItems: Array<{ key: string; src: string; sizeMm: number }> = [
+    ...template.extraLogos.map((logo) => ({ key: logo.id, src: logo.dataUrl, sizeMm: logo.sizeMm })),
+    ...(template.showLogo && logoUrl ? [{ key: 'sekolah', src: logoUrl, sizeMm: template.logoSizeMm }] : [])
+  ];
+
   return (
     <div
       style={{
         boxSizing: 'border-box',
         position: 'relative',
-        width: '297mm',
-        height: '210mm',
+        width: `${widthMm}mm`,
+        height: `${heightMm}mm`,
         overflow: 'hidden',
         background,
         fontFamily: CERT_FONTS[template.fontKey].stack,
-        color: '#0f172a'
+        color: template.textColor
       }}
     >
       {template.borderStyle !== 'none' && (
         <>
-          <div
-            aria-hidden
-            style={{ position: 'absolute', inset: '5mm', border: frameBorder, pointerEvents: 'none' }}
-          />
+          <div aria-hidden style={{ position: 'absolute', inset: '5mm', border: frameBorder, pointerEvents: 'none' }} />
           {template.borderStyle === 'double' && (
             <div
               aria-hidden
@@ -78,7 +100,7 @@ export function CertificateSheet({
           zIndex: 1,
           width: '100%',
           height: '100%',
-          padding: '13mm 18mm',
+          padding: landscape ? '13mm 18mm' : '15mm 16mm',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -92,28 +114,37 @@ export function CertificateSheet({
             justifyContent: 'flex-end',
             fontSize: '11px',
             letterSpacing: '0.08em',
-            color: '#64748b'
+            color: template.mutedTextColor
           }}
         >
           <span>Nomor: {certNumber.trim() || '-'}</span>
         </div>
 
-        {template.showLogo && logoUrl && (
-          <img
-            src={logoUrl}
-            alt=""
-            style={{ height: `${template.logoSizeMm}mm`, objectFit: 'contain', marginTop: '4mm' }}
-          />
+        {logoItems.length > 0 && (
+          <div
+            style={{
+              marginTop: '4mm',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '10mm',
+              flexWrap: 'wrap'
+            }}
+          >
+            {logoItems.map((logo) => (
+              <img key={logo.key} src={logo.src} alt="" style={{ height: `${logo.sizeMm}mm`, objectFit: 'contain' }} />
+            ))}
+          </div>
         )}
 
         <div
           style={{
             marginTop: '3mm',
-            fontSize: '29px',
+            fontSize: landscape ? '29px' : '25px',
             fontWeight: 700,
             letterSpacing: '0.06em',
             textTransform: 'uppercase',
-            color: '#101e46',
+            color: template.headingColor,
             lineHeight: 1.2
           }}
         >
@@ -127,13 +158,13 @@ export function CertificateSheet({
             height: '1.2mm',
             borderRadius: '999px',
             background: `linear-gradient(90deg, ${template.borderColor}, #d9a521)`,
-            margin: '5mm 0 7mm'
+            margin: landscape ? '5mm 0 7mm' : '6mm 0 10mm'
           }}
         />
 
         <div
           style={{
-            fontSize: '38px',
+            fontSize: landscape ? '38px' : '34px',
             fontWeight: 800,
             letterSpacing: '0.2em',
             lineHeight: 1.15,
@@ -145,7 +176,7 @@ export function CertificateSheet({
         </div>
 
         {template.subtitleText.trim() && (
-          <div style={{ marginTop: '7mm', fontSize: '16px', fontStyle: 'italic', color: '#52607a' }}>
+          <div style={{ marginTop: '7mm', fontSize: '16px', fontStyle: 'italic', color: template.mutedTextColor }}>
             {renderCardText(template.subtitleText, variables)}
           </div>
         )}
@@ -153,9 +184,9 @@ export function CertificateSheet({
         <div
           style={{
             marginTop: '3mm',
-            fontSize: '33px',
+            fontSize: landscape ? '33px' : '30px',
             fontWeight: 700,
-            color: '#0f172a',
+            color: template.textColor,
             borderBottom: '0.8mm solid #d9a521',
             paddingBottom: '1.5mm',
             lineHeight: 1.2
@@ -164,7 +195,15 @@ export function CertificateSheet({
           {student.full_name}
         </div>
 
-        <div style={{ marginTop: '7mm', maxWidth: '195mm', fontSize: '15.5px', lineHeight: 1.75, color: '#334155' }}>
+        <div
+          style={{
+            marginTop: '7mm',
+            maxWidth: landscape ? '195mm' : '150mm',
+            fontSize: '15.5px',
+            lineHeight: 1.75,
+            color: template.textColor
+          }}
+        >
           {renderCardText(template.bodyText, variables)}
         </div>
 
@@ -176,56 +215,98 @@ export function CertificateSheet({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'flex-end',
-            gap: '20mm'
+            gap: '14mm'
           }}
         >
-          <div style={{ textAlign: 'left', fontSize: '13px', color: '#475569', lineHeight: 1.6 }}>
+          <div style={{ textAlign: 'left', fontSize: '13px', color: template.mutedTextColor, lineHeight: 1.6 }}>
             {renderCardText(template.closingText, variables)}
           </div>
 
-          <div style={{ width: '68mm', textAlign: 'center' }}>
-            <div style={{ fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase', color: '#52607a' }}>
-              {renderCardText(template.signerTitle, variables)}
-            </div>
-            <div
-              style={{
-                height: '24mm',
-                margin: '2mm 0',
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'center'
-              }}
-            >
-              {template.signatureImageDataUrl ? (
-                <img src={template.signatureImageDataUrl} alt="" style={{ height: '100%', objectFit: 'contain' }} />
-              ) : (
-                <span
+          <div style={{ display: 'flex', gap: '12mm', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            {signers.map((signer) => (
+              <div key={signer.id} style={{ width: '62mm', textAlign: 'center' }}>
+                <div
                   style={{
-                    fontFamily: "'Caveat', cursive",
-                    fontSize: '30px',
-                    color: '#1e3a8a',
-                    transform: 'rotate(-4deg)',
-                    lineHeight: 1
+                    fontSize: '11px',
+                    letterSpacing: '0.1em',
+                    textTransform: 'uppercase',
+                    color: template.mutedTextColor
                   }}
                 >
-                  {template.signerName}
-                </span>
-              )}
-            </div>
-            <div
-              style={{
-                borderTop: '0.4mm solid #0f172a',
-                paddingTop: '1.5mm',
-                fontWeight: 700,
-                fontSize: '14px',
-                color: '#0f172a'
-              }}
-            >
-              {renderCardText(template.signerName, variables)}
-            </div>
+                  {renderCardText(signer.title, variables)}
+                </div>
+                <div
+                  style={{
+                    height: '24mm',
+                    margin: '2mm 0',
+                    display: 'flex',
+                    alignItems: 'flex-end',
+                    justifyContent: 'center'
+                  }}
+                >
+                  {signer.mode === 'qr' ? (
+                    <span
+                      style={{
+                        background: '#ffffff',
+                        padding: '1.2mm',
+                        borderRadius: '1.5mm',
+                        lineHeight: 0,
+                        display: 'inline-block'
+                      }}
+                    >
+                      <QRCodeSVG
+                        value={signerQrValue(signer, {
+                          certNumber,
+                          certDate,
+                          studentName: student.full_name,
+                          achievement
+                        })}
+                        size={Math.round(20 * 3.7795)}
+                        level="M"
+                        bgColor="#ffffff"
+                        fgColor="#0a1533"
+                      />
+                    </span>
+                  ) : signer.mode === 'image' && signer.imageDataUrl ? (
+                    <img src={signer.imageDataUrl} alt="" style={{ height: '100%', objectFit: 'contain' }} />
+                  ) : (
+                    <span
+                      style={{
+                        fontFamily: "'Caveat', cursive",
+                        fontSize: '30px',
+                        color: template.borderColor,
+                        transform: 'rotate(-4deg)',
+                        lineHeight: 1
+                      }}
+                    >
+                      {signer.name}
+                    </span>
+                  )}
+                </div>
+                <div
+                  style={{
+                    borderTop: `0.4mm solid ${template.textColor}`,
+                    paddingTop: '1.5mm',
+                    fontWeight: 700,
+                    fontSize: '14px',
+                    color: template.textColor
+                  }}
+                >
+                  {renderCardText(signer.name, variables)}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
     </div>
   );
 }
+
+const DEFAULT_SIGNER: CertificateSigner = {
+  id: 'signer-utama',
+  name: 'Kepala Sekolah',
+  title: 'Kepala SMP Empat Lima 3 Kedungpring',
+  mode: 'script',
+  imageDataUrl: null
+};
