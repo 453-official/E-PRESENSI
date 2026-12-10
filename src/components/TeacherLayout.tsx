@@ -1,10 +1,15 @@
-import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Bell,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   History,
   Home,
   LogOut,
   Menu,
+  PanelLeft,
   QrCode,
   RefreshCw,
   UserRound,
@@ -28,8 +33,35 @@ export function TeacherLayout() {
   const { schoolName, logoUrl } = useSchoolSettings();
   const { error: syncError } = useAutoSync();
   const navigate = useNavigate();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('presensi-sidebar-collapsed-guru') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const touchRef = useRef<{ x: number; y: number } | null>(null);
+
+  const current =
+    nav.find((item) => item.end === true && location.pathname === item.to) ??
+    nav.find((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)) ??
+    nav[0];
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('presensi-sidebar-collapsed-guru', next ? '1' : '0');
+      } catch {
+        // abaikan
+      }
+      return next;
+    });
+  };
 
   const handleLogout = async () => {
     try {
@@ -40,8 +72,20 @@ export function TeacherLayout() {
     }
   };
 
-  const links = (
-    <nav className="grid grid-cols-3 gap-1.5 lg:flex lg:flex-col lg:items-center" aria-label="Navigasi guru">
+  const initials = (profile?.full_name ?? 'G')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('');
+
+  const sidebarLabelClass = collapsed ? 'hidden' : 'hidden md:hidden lg:block';
+
+  const renderLinks = (variant: 'drawer' | 'sidebar') => (
+    <nav
+      className={variant === 'drawer' ? 'grid grid-cols-3 gap-2' : 'flex flex-col gap-1'}
+      aria-label={variant === 'drawer' ? 'Menu lengkap' : 'Navigasi guru'}
+    >
       {nav.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
@@ -51,17 +95,29 @@ export function TeacherLayout() {
           aria-label={label}
           title={label}
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2.5 text-[9px] font-semibold transition-all duration-200 lg:w-full lg:py-3 ${
-              isActive
-                ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
-                : 'bg-white/5 text-brand-100/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
-            }`
+            variant === 'drawer'
+              ? `flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-[10px] font-semibold transition-all duration-200 ${
+                  isActive
+                    ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
+                    : 'bg-white/5 text-brand-100/80 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
+                }`
+              : `flex w-full flex-col items-center justify-center gap-1 rounded-2xl px-1 py-3 text-[11px] font-semibold transition-all duration-200 ${
+                  collapsed ? '' : 'lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3 lg:py-0 lg:min-h-11 lg:text-sm'
+                } ${
+                  isActive
+                    ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
+                    : 'text-brand-100/70 hover:bg-white/10 hover:text-white'
+                }`
           }
         >
           {({ isActive }) => (
             <>
               <Icon className="h-5 w-5 shrink-0" aria-hidden />
-              <span className={isActive ? 'block leading-tight' : 'hidden'}>{label}</span>
+              {variant === 'drawer' ? (
+                <span className="text-center leading-tight">{label}</span>
+              ) : (
+                <span className={isActive ? `${sidebarLabelClass} leading-tight` : sidebarLabelClass}>{label}</span>
+              )}
             </>
           )}
         </NavLink>
@@ -69,45 +125,132 @@ export function TeacherLayout() {
     </nav>
   );
 
+  const onTouchStart = (event: React.TouchEvent) => {
+    touchRef.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+  };
+  const onTouchEnd = (event: React.TouchEvent) => {
+    const start = touchRef.current;
+    touchRef.current = null;
+    if (!start) return;
+    const dx = event.changedTouches[0].clientX - start.x;
+    if (!open && start.x <= 28 && dx > 60) setOpen(true);
+    else if (open && dx < -60) setOpen(false);
+  };
+
   return (
-    <div className="min-h-screen text-slate-900">
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-950/10 bg-white/80 px-4 py-3 shadow-sm backdrop-blur-xl">
+    <div className="min-h-screen text-slate-900" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-brand-950/10 bg-white/80 px-4 py-3 shadow-sm backdrop-blur-xl">
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Buka menu"
-          className="rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 lg:hidden"
+          className="rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 md:hidden"
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-brand-950/10" />}
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 md:hidden">
+          {logoUrl && (
+            <img
+              src={logoUrl}
+              alt="Logo sekolah"
+              className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-brand-950/10"
+            />
+          )}
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-brand-800">{schoolName}</p>
             <p className="text-xs text-slate-500">Panel Guru</p>
           </div>
         </div>
+        <div className="hidden min-w-0 flex-1 md:block">
+          <p className="truncate text-sm font-bold text-brand-800">{current.label}</p>
+          <p className="hidden items-center gap-1 text-xs text-slate-500 lg:flex">
+            <NavLink to="/teacher" className="hover:text-brand-700">
+              Beranda
+            </NavLink>
+            <ChevronRight className="h-3 w-3" aria-hidden />
+            <span>{current.label}</span>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
+          title={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
+          className="hidden rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 lg:block"
+        >
+          <PanelLeft className="h-5 w-5" />
+        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setBellOpen((v) => !v)}
+            aria-label="Notifikasi sinkronisasi"
+            title="Notifikasi"
+            aria-expanded={bellOpen}
+            className="relative rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
+          >
+            <Bell className="h-5 w-5" />
+            {syncError && <span aria-hidden className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500" />}
+          </button>
+          {bellOpen && (
+            <div className="absolute top-full right-0 z-40 mt-2 w-72 rounded-2xl bg-white p-3 shadow-xl ring-1 ring-brand-950/10">
+              <p className="text-sm font-bold text-slate-800">Notifikasi</p>
+              {syncError ? (
+                <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">
+                  Sinkronisasi antrean: {syncError}
+                </p>
+              ) : (
+                <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                  Semua data presensi tersinkron dengan baik.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+        <NavLink
+          to="/teacher/profile"
+          className="hidden items-center gap-2 rounded-full bg-white/70 py-1 pr-3 pl-1 ring-1 ring-brand-950/10 transition hover:ring-brand-300 md:flex"
+          title={profile?.full_name ?? 'Profil'}
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-400 font-heading text-xs font-bold text-white">
+            {initials}
+          </span>
+          <span className="hidden max-w-[140px] truncate text-sm font-semibold text-slate-700 lg:block">
+            {profile?.full_name}
+          </span>
+        </NavLink>
         <button
           type="button"
           onClick={handleLogout}
           aria-label="Keluar"
-          className="rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
+          title="Keluar"
+          className="rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 md:hidden"
         >
           <LogOut className="h-5 w-5" />
         </button>
       </header>
 
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <button type="button" aria-label="Tutup menu" className="absolute inset-0 bg-brand-950/60 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col overflow-y-auto bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-4 shadow-2xl shadow-brand-950/40">
+        <div className="fixed inset-0 z-40 md:hidden">
+          <button
+            type="button"
+            aria-label="Tutup menu"
+            className="absolute inset-0 bg-brand-950/60 backdrop-blur-sm"
+            onClick={() => setOpen(false)}
+          />
+          <aside className="absolute inset-y-0 left-0 flex w-[82vw] max-w-xs flex-col overflow-y-auto bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-4 shadow-2xl shadow-brand-950/40">
             <div className="mb-4 flex items-center justify-between">
-              <p className="text-sm font-bold text-white">{profile?.full_name}</p>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Tutup menu" className="rounded-lg p-1.5 text-brand-200 transition hover:bg-white/10 hover:text-white">
+              <p className="truncate text-sm font-bold text-white">{profile?.full_name}</p>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Tutup menu"
+                className="rounded-lg p-1.5 text-brand-200 transition hover:bg-white/10 hover:text-white"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            {links}
+            {renderLinks('drawer')}
             <div className="mt-auto border-t border-white/10 pt-4">
               <button
                 type="button"
@@ -122,22 +265,58 @@ export function TeacherLayout() {
       )}
 
       <div className="mx-auto flex w-full max-w-[1400px]">
-        <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-20 shrink-0 flex-col border-r border-brand-800 bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-3 lg:flex">
-          <div className="flex-1">{links}</div>
-          <div
-            className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border-t-0 bg-white/10 font-heading text-sm font-bold text-white ring-1 ring-white/20"
-            title={profile?.full_name ?? 'Guru'}
-            aria-hidden
-          >
-            {(profile?.full_name ?? 'G')
-              .trim()
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((word) => word.charAt(0).toUpperCase())
-              .join('')}
+        <aside
+          className={`sticky top-[57px] hidden h-[calc(100vh-57px)] shrink-0 flex-col border-r border-brand-800 bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-3 transition-all duration-300 md:flex ${
+            collapsed ? 'w-20' : 'lg:w-60 w-20'
+          }`}
+        >
+          <div className={`mb-6 flex items-center ${collapsed ? 'justify-center' : 'justify-center lg:justify-start lg:gap-2'}`} title={schoolName}>
+            {logoUrl && (
+              <img
+                src={logoUrl}
+                alt="Logo sekolah"
+                className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-white/25"
+              />
+            )}
+            <div className={`min-w-0 ${collapsed ? 'hidden' : 'hidden md:hidden lg:block'}`}>
+              <p className="truncate text-sm font-bold leading-tight text-white">{schoolName}</p>
+              <p className="mt-1 text-xs text-brand-200/70">Panel Guru</p>
+            </div>
+          </div>
+          <div className="flex-1">{renderLinks('sidebar')}</div>
+          <div className="mt-4 flex flex-col items-center gap-2 border-t border-white/10 pt-4">
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
+              title={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
+              className="hidden w-full items-center justify-center rounded-xl p-2 text-brand-200 transition hover:bg-white/10 hover:text-white lg:flex"
+            >
+              {collapsed ? <ChevronsRight className="h-5 w-5" /> : <ChevronsLeft className="h-5 w-5" />}
+            </button>
+            <div
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 font-heading text-sm font-bold text-white ring-1 ring-white/20"
+              title={profile?.full_name ?? 'Guru'}
+              aria-hidden
+            >
+              {initials}
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Keluar"
+              title="Keluar"
+              className={`flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-brand-100/90 transition hover:bg-white/10 hover:text-white ${
+                collapsed ? 'justify-center' : 'justify-center lg:w-full lg:justify-start'
+              }`}
+            >
+              <LogOut className="h-5 w-5 shrink-0" />
+              <span className={collapsed ? 'hidden' : 'hidden md:hidden lg:inline'}>Keluar</span>
+            </button>
           </div>
         </aside>
-        <main className="min-w-0 flex-1 px-4 py-6 pb-24 sm:px-6 lg:pb-6">
+
+        <main className="min-w-0 flex-1 px-4 py-6 pb-24 sm:px-6 md:pb-6">
           {(error ?? syncError) && (
             <div role="alert" className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">
               {error ?? syncError}
@@ -147,7 +326,10 @@ export function TeacherLayout() {
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-brand-950/10 bg-white/85 shadow-[0_-8px_30px_-12px_rgb(16_24_70/0.25)] backdrop-blur-xl pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-brand-950/10 bg-white/85 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_-12px_rgb(16_24_70/0.25)] backdrop-blur-xl md:hidden"
+        aria-label="Navigasi bawah"
+      >
         {nav.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
@@ -172,9 +354,7 @@ export function TeacherLayout() {
                 >
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
-                {isActive && (
-                  <span className="text-[10px] leading-none">{label === 'Sinkronisasi' ? 'Sinkron' : label}</span>
-                )}
+                <span className="text-[10px] leading-none">{label === 'Sinkronisasi' ? 'Sinkron' : label}</span>
               </>
             )}
           </NavLink>
