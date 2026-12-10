@@ -150,12 +150,8 @@ export function StudentsPage() {
     });
   };
 
-  const deleteStudents = async (ids: string[]) => {
-    if (ids.length === 0 || deleteBusy) return;
-    const label = ids.length === 1 ? 'siswa ini' : `${ids.length} siswa terpilih`;
-    if (!window.confirm(`Hapus ${label}? Data siswa akan dihapus. Siswa yang sudah punya riwayat presensi/jejak digital tidak bisa dihapus (akan dilewati dengan pesan).`)) return;
-    setDeleteBusy(true);
-    setFormError(null);
+  /** Hapus berdasarkan id; mengembalikan jumlah terhapus dan daftar kegagalan. */
+  const performDelete = async (ids: string[]): Promise<{ deleted: number; failures: string[] }> => {
     const client = requireSupabase();
     const failures: string[] = [];
     let deleted = 0;
@@ -173,15 +169,40 @@ export function StudentsPage() {
         deleted += 1;
       }
     }
+    return { deleted, failures };
+  };
+
+  const reportDeleteResult = (deleted: number, failures: string[]) => {
+    if (failures.length > 0) {
+      window.alert(`Terhapus ${deleted} siswa.\n\nGagal (${failures.length}):\n${failures.slice(0, 8).join('\n')}${failures.length > 8 ? `\n…dan ${failures.length - 8} lainnya.` : ''}`);
+    }
+  };
+
+  const deleteStudents = async (ids: string[]) => {
+    if (ids.length === 0 || deleteBusy) return;
+    if (!window.confirm(`Hapus data secara permanen? Pilih ${ids.length === 1 ? 'siswa ini' : `${ids.length} siswa terpilih`}. Data siswa akan dihapus. Siswa yang sudah punya riwayat presensi/jejak digital tidak bisa dihapus (akan dilewati dengan pesan).`)) return;
+    setDeleteBusy(true);
+    setFormError(null);
+    const { deleted, failures } = await performDelete(ids);
     setSelectedIds((prev) => {
       const next = new Set(prev);
       ids.forEach((id) => next.delete(id));
       return next;
     });
     setDeleteBusy(false);
-    if (failures.length > 0) {
-      window.alert(`Terhapus ${deleted} siswa.\n\nGagal (${failures.length}):\n${failures.slice(0, 8).join('\n')}${failures.length > 8 ? `\n…dan ${failures.length - 8} lainnya.` : ''}`);
-    }
+    reportDeleteResult(deleted, failures);
+    if (deleted > 0) reload();
+  };
+
+  /** Reset data: hapus semua data siswa (siswa ber-records tetap tidak bisa dihapus paksa). */
+  const resetData = async () => {
+    if (deleteBusy || !data) return;
+    if (!window.confirm('Reset data? Semua data siswa akan dihapus dan dapat di-import ulang dari CSV. Siswa yang sudah punya riwayat presensi/jejak digital tidak bisa dihapus (akan dilewati dengan pesan).')) return;
+    setDeleteBusy(true);
+    setFormError(null);
+    const { deleted, failures } = await performDelete(data.students.map((student) => student.id));
+    setDeleteBusy(false);
+    reportDeleteResult(deleted, failures);
     if (deleted > 0) reload();
   };
 
@@ -376,6 +397,7 @@ export function StudentsPage() {
               <Upload className="h-4 w-4" /> Impor dari perangkat
             </Button>
             <Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Tambah siswa</Button>
+            <Button variant="danger" onClick={resetData}>Reset data</Button>
           </div>
         }
       />
@@ -399,7 +421,7 @@ export function StudentsPage() {
               <span className="font-medium text-rose-800">{selectedIds.size} siswa dipilih</span>
               <Button variant="secondary" onClick={() => setSelectedIds(new Set())} disabled={deleteBusy}>Batal pilih</Button>
               <Button variant="danger" onClick={() => deleteStudents(Array.from(selectedIds))} loading={deleteBusy}>
-                <Trash2 className="h-4 w-4" /> Hapus terpilih
+                <Trash2 className="h-4 w-4" /> Hapus data secara permanen
               </Button>
               <span className="text-xs text-rose-700">Siswa dengan riwayat presensi/jejak digital tidak akan dihapus.</span>
             </div>
@@ -451,7 +473,7 @@ export function StudentsPage() {
                           <Button variant="ghost" onClick={() => openForm(student)} aria-label={`Ubah ${student.full_name}`}>
                             <Pencil className="h-4 w-4" /> Ubah
                           </Button>
-                          <Button variant="ghost" onClick={() => deleteStudents([student.id])} aria-label={`Hapus ${student.full_name}`} disabled={deleteBusy} className="text-rose-700 hover:bg-rose-50">
+                          <Button variant="ghost" onClick={() => deleteStudents([student.id])} aria-label={`Hapus data secara permanen untuk ${student.full_name}`} disabled={deleteBusy} className="text-rose-700 hover:bg-rose-50">
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
