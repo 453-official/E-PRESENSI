@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Download, FileSpreadsheet, Pencil, Plus, Search, Upload } from 'lucide-react';
+import { Download, FileSpreadsheet, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -93,11 +93,13 @@ export function StudentsPage() {
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const [importFileName, setImportFileName] = useState<string | null>(null);
-  const [updateExisting, setUpdateExisting] = useState(false);
+  const [updateExisting, setUpdateExisting] = useState(true);
   const [importError, setImportError] = useState<string | null>(null);
   const [importResult, setImportResult] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
@@ -114,6 +116,63 @@ export function StudentsPage() {
         (student.nisn ?? '').includes(term)
     );
   }, [data, search]);
+
+  const allFilteredSelected = filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id));
+  const someSelected = selectedIds.size > 0;
+
+  const toggleOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+  const toggleAllFiltered = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        filtered.forEach((s) => next.delete(s.id));
+      } else {
+        filtered.forEach((s) => next.add(s.id));
+      }
+      return next;
+    });
+  };
+
+  const deleteStudents = async (ids: string[]) => {
+    if (ids.length === 0 || deleteBusy) return;
+    const label = ids.length === 1 ? 'siswa ini' : `${ids.length} siswa terpilih`;
+    if (!window.confirm(`Hapus ${label}? Data siswa akan dihapus. Siswa yang sudah punya riwayat presensi/jejak digital tidak bisa dihapus (akan dilewati dengan pesan).`)) return;
+    setDeleteBusy(true);
+    setFormError(null);
+    const client = requireSupabase();
+    const failures: string[] = [];
+    let deleted = 0;
+    for (const id of ids) {
+      const { error: delErr } = await client.from('students').delete().eq('id', id);
+      if (delErr) {
+        const msg = errorMessage(delErr);
+        const name = data?.students.find((s) => s.id === id)?.full_name ?? id;
+        if (/foreign key|violat|still referenced|attendance/i.test(msg)) {
+          failures.push(`${name}: tidak bisa dihapus karena sudah punya riwayat presensi/jejak digital.`);
+        } else {
+          failures.push(`${name}: ${msg}`);
+        }
+      } else {
+        deleted += 1;
+      }
+    }
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => next.delete(id));
+      return next;
+    });
+    setDeleteBusy(false);
+    if (failures.length > 0) {
+      window.alert(`Terhapus ${deleted} siswa.\n\nGagal (${failures.length}):\n${failures.slice(0, 8).join('\n')}${failures.length > 8 ? `\n…dan ${failures.length - 8} lainnya.` : ''}`);
+    }
+    if (deleted > 0) reload();
+  };
 
   const importPreview = useMemo(
     () => importPreviewFromText(importText, data?.classes ?? [], data?.students ?? [], updateExisting),
@@ -141,7 +200,7 @@ export function StudentsPage() {
   const openImport = () => {
     setImportText('');
     setImportFileName(null);
-    setUpdateExisting(false);
+    setUpdateExisting(true); // default: sinkronkan/update data lama berdasarkan NIS/NISN
     setImportError(null);
     setImportResult(null);
     setImportOpen(true);
@@ -324,6 +383,16 @@ export function StudentsPage() {
             />
           </div>
 
+          {someSelected && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm">
+              <span className="font-medium text-rose-800">{selectedIds.size} siswa dipilih</span>
+              <Button variant="secondary" onClick={() => setSelectedIds(new Set())} disabled={deleteBusy}>Batal pilih</Button>
+              <Button variant="danger" onClick={() => deleteStudents(Array.from(selectedIds))} loading={deleteBusy}>
+                <Trash2 className="h-4 w-4" /> Hapus terpilih
+              </Button>
+              <span className="text-xs text-rose-700">Siswa dengan riwayat presensi/jejak digital tidak akan dihapus.</span>
+            </div>
+          )}
           {filtered.length === 0 ? (
             <EmptyState
               title={data.students.length === 0 ? 'Belum ada data siswa' : 'Tidak ada hasil pencarian'}
@@ -331,9 +400,12 @@ export function StudentsPage() {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm">
+              <table className="w-full min-w-[760px] text-left text-sm">
                 <thead className="text-xs uppercase text-slate-500">
                   <tr>
+                    <th className="py-2 w-10">
+                      <input type="checkbox" aria-label="Pilih semua" checked={allFilteredSelected} onChange={toggleAllFiltered} className="h-4 w-4 accent-teal-700" />
+                    </th>
                     <th className="py-2">NIS</th>
                     <th className="py-2">Nama</th>
                     <th className="py-2">Kelas</th>
@@ -343,7 +415,10 @@ export function StudentsPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filtered.map((student) => (
-                    <tr key={student.id}>
+                    <tr key={student.id} className={selectedIds.has(student.id) ? 'bg-rose-50/40' : undefined}>
+                      <td className="py-2">
+                        <input type="checkbox" aria-label={`Pilih ${student.full_name}`} checked={selectedIds.has(student.id)} onChange={() => toggleOne(student.id)} className="h-4 w-4 accent-teal-700" />
+                      </td>
                       <td className="py-2 font-mono text-xs">{student.nis}</td>
                       <td className="py-2 font-medium">
                         {student.full_name}
@@ -358,9 +433,14 @@ export function StudentsPage() {
                         </Badge>
                       </td>
                       <td className="py-2 text-right">
-                        <Button variant="ghost" onClick={() => openForm(student)} aria-label={`Ubah ${student.full_name}`}>
-                          <Pencil className="h-4 w-4" /> Ubah
-                        </Button>
+                        <div className="inline-flex items-center gap-1">
+                          <Button variant="ghost" onClick={() => openForm(student)} aria-label={`Ubah ${student.full_name}`}>
+                            <Pencil className="h-4 w-4" /> Ubah
+                          </Button>
+                          <Button variant="ghost" onClick={() => deleteStudents([student.id])} aria-label={`Hapus ${student.full_name}`} disabled={deleteBusy} className="text-rose-700 hover:bg-rose-50">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -483,7 +563,7 @@ export function StudentsPage() {
               }}
               className="mt-0.5 h-4 w-4 accent-teal-700"
             />
-            <span>Perbarui siswa yang sudah ada (NIS/NISN cocok). Jika tidak dicentang, baris tersebut dilewati.</span>
+            <span><strong>Sinkronkan/update data siswa yang sudah ada</strong> (cocok berdasarkan <strong>NISN</strong> / NIS). Data lama diperbarui mengikuti file baru, tanpa menghapus jejak digital/riwayat presensi. Kolom yang dikosongkan tidak menimpa data lama. Jika tidak dicentang, baris yang sudah ada dilewati.</span>
           </label>
 
           {importPreview.message ? (

@@ -205,8 +205,8 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
 
   const headers = rows[0].map((cell) => cell.trim());
   const columns = mapHeaders(headers);
-  if (columns.nis === undefined) {
-    return emptyPreview(headers, 'Kolom "NIS" wajib ada pada baris pertama.');
+  if (columns.nis === undefined && columns.nisn === undefined) {
+    return emptyPreview(headers, 'Kolom "NIS" atau "NISN" wajib ada pada baris pertama (NISN dipakai sebagai ID utama).');
   }
   if (columns.fullName === undefined) {
     return emptyPreview(headers, 'Kolom "Nama" wajib ada pada baris pertama.');
@@ -294,9 +294,37 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
 
     const nisMatch = nisKey ? existingByNis.get(nisKey) : undefined;
     const nisnMatch = nisnKey ? existingByNisn.get(nisnKey) : undefined;
-    const matchId = nisMatch ?? nisnMatch ?? null;
+    // Utamakan NISN (identitas utama/jejak digital) bila tersedia, lalu NIS.
+    const matchId = (nisnKey ? nisnMatch : undefined) ?? nisMatch ?? (nisnKey ? undefined : nisnMatch) ?? null;
     if (nisMatch && nisnMatch && nisMatch !== nisnMatch) {
       errors.push('NIS dan NISN cocok dengan dua siswa berbeda di database.');
+    }
+
+    // Untuk baris yang cocok (update), kolom kosong tidak menimpa data lama.
+    const existingStudent = matchId ? options.existing.find((s) => s.id === matchId) : undefined;
+    let outNis = nis;
+    let outNisn = nisn || null;
+    let outName = fullName;
+    let outClassId = classId;
+    let outGender = gender;
+    let outDob = date.value;
+    let outActive = isActive;
+    if (existingStudent) {
+      if (!nis) outNis = existingStudent.nis;
+      if (!nisn) outNisn = existingStudent.nisn ?? null;
+      if (!fullName) outName = existingStudent.full_name;
+      if (!className) outClassId = existingStudent.class_id ?? null;
+      if (!genderRaw) outGender = existingStudent.gender ?? null;
+      if (!dobRaw) outDob = existingStudent.date_of_birth ?? null;
+      if (!statusRaw) outActive = existingStudent.is_active;
+      // jika kelas ditulis tapi tidak ditemukan, jangan hapus kelas lama
+      if (className && !classId) outClassId = existingStudent.class_id ?? null;
+    }
+
+    // baris baru tetap wajib punya NIS & Nama
+    if (!matchId) {
+      if (!outNis) errors.push('NIS wajib untuk siswa baru.');
+      if (!outName) errors.push('Nama wajib untuk siswa baru.');
     }
 
     let action: StudentImportAction = errors.length > 0 ? 'skip' : matchId ? 'update' : 'insert';
@@ -306,14 +334,14 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
     }
     preview.rows.push({
       rowNumber: index + 2,
-      nis,
-      nisn: nisn || null,
-      full_name: fullName,
+      nis: outNis,
+      nisn: outNisn,
+      full_name: outName,
       className,
-      class_id: classId,
-      gender,
-      date_of_birth: date.value,
-      is_active: isActive,
+      class_id: outClassId,
+      gender: outGender,
+      date_of_birth: outDob,
+      is_active: outActive,
       action,
       matchId,
       errors,
