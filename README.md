@@ -32,7 +32,7 @@ Perintah penting:
 
 Project yang sudah disiapkan: `https://przyzadovuauxyzotrpn.supabase.co` (perhatikan `.supabase.co`, bukan `.supabase.com`).
 
-Alamat web publik: https://lordboymobile-design.github.io/ — repository `lordboymobile-design.github.io` melayani hasil build dari cabang `gh-pages`. Untuk memperbarui: jalankan `npm run build` (base `/`), lalu `npm run deploy:pages` dengan `GITHUB_TOKEN` (classic PAT, scope `repo`) lewat kartu rahasia.
+Alamat web publik: https://453-official.github.io/E-PRESENSI/ — repository `453-official/E-PRESENSI`. Situs dibangun otomatis oleh GitHub Actions (`.github/workflows/deploy-pages.yml`) setiap push ke `main` dengan base `/E-PRESENSI/`; tidak perlu deploy manual.
 
 ### 1.1 Mengakses dari HP dan desktop
 
@@ -43,7 +43,7 @@ Alamat web publik: https://lordboymobile-design.github.io/ — repository `lordb
 | Desktop di komputer ini | `http://localhost:5173/` | Kamera diizinkan (localhost dianggap aman). |
 | HP satu Wi-Fi | `http://192.168.1.28:5173/` | Ganti IP sesuai alamat LAN komputer. Jika tidak bisa, izinkan port 5173 di Windows Firewall. **Kamera tidak aktif** karena HTTP bukan localhost. |
 | HP lewat HTTPS sementara | alamat `*.trycloudflare.com` dari cloudflared | Kamera aktif karena HTTPS. URL berubah setiap kali tunnel dijalankan. |
-| HP/desktop mana saja (produksi) | `https://lordboymobile-design.github.io/` | HTTPS permanen. Perlu `GITHUB_TOKEN` saat deploy. |
+| HP/desktop mana saja (produksi) | `https://453-official.github.io/E-PRESENSI/` | HTTPS permanen. Deploy otomatis lewat GitHub Actions setiap push ke `main`. |
 
 Menjalankan tunnel HTTPS sementara (cloudflared sudah terpasang):
 
