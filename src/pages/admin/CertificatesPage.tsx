@@ -970,7 +970,7 @@ export function CertificatesPage() {
               Ukuran cetak A4 {template.orientation === 'portrait' ? 'potret (210 × 297 mm)' : 'lanskap (297 × 210 mm)'}{' '}
               mengikuti bentuk ini. Gulir ke samping pada layar kecil untuk melihat keseluruhan.
             </p>
-            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-slate-900 bg-blueprint p-4 ring-1 ring-white/10">
+            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-900 bg-blueprint p-4 ring-1 ring-white/10">
               <div
                 className="relative"
                 style={{ height: `${(template.orientation === 'portrait' ? 297 : 210) * 3.7795 * certZoom}px` }}

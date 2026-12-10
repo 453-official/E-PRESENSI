@@ -624,7 +624,7 @@ export function QrCodesPage() {
                 </div>
               )}
             </div>
-            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-slate-900 bg-blueprint p-4 ring-1 ring-white/10">
+            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-900 bg-blueprint p-4 ring-1 ring-white/10">
               {printItems.length === 0 ? (
                 <p className="py-6 text-center text-sm text-slate-300">Pilih minimal satu kartu untuk pratinjau.</p>
               ) : (

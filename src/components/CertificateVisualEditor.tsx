@@ -578,13 +578,13 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
   );
 
   return (
-    <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white">
-      <header className="flex items-center gap-1.5 border-b border-white/10 bg-slate-900 px-3 py-2 sm:gap-2 sm:px-4">
+    <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-brand-950 text-white">
+      <header className="flex items-center gap-1.5 border-b border-white/10 bg-brand-900 px-3 py-2 sm:gap-2 sm:px-4">
         <button type="button" onClick={onClose} aria-label="Kembali ke pengaturan" title="Kembali" className={toolBtn}>
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold">Editor Sertifikat</p>
+          <p className="truncate font-heading text-sm font-bold">Editor Sertifikat</p>
           <p className="truncate text-xs text-slate-400">
             {sample.student.full_name} · A4 {landscape ? 'lanskap 297×210' : 'potret 210×297'} mm
           </p>
@@ -613,7 +613,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           aria-label="Tampilkan grid"
           title="Grid pembantu"
           aria-pressed={showGrid}
-          className={`${toolBtn} ${showGrid ? 'bg-white/15 text-sky-300' : ''}`}
+          className={`${toolBtn} ${showGrid ? 'bg-white/15 text-cyan-soft' : ''}`}
         >
           <LayoutGrid className="h-5 w-5" />
         </button>
@@ -623,7 +623,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           aria-label="Magnet snap"
           title="Snap 0,5 mm"
           aria-pressed={snapOn}
-          className={`${toolBtn} ${snapOn ? 'bg-white/15 text-sky-300' : ''}`}
+          className={`${toolBtn} ${snapOn ? 'bg-white/15 text-cyan-soft' : ''}`}
         >
           <Magnet className="h-5 w-5" />
         </button>
@@ -646,7 +646,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           ref={viewportRef}
           data-canvas-bg="1"
           className={`relative order-1 min-h-[240px] flex-1 touch-none overflow-hidden select-none lg:order-2 lg:min-h-0 ${showGrid ? 'bg-blueprint' : ''}`}
-          style={{ backgroundColor: '#0b1220' }}
+          style={{ backgroundColor: '#0a1533' }}
           onPointerDownCapture={onViewportPointerDownCapture}
           onPointerDown={onViewportPointerDown}
           onPointerMove={onViewportPointerMove}
@@ -692,11 +692,11 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
                       top: rect.y,
                       width: Math.max(16, rect.w),
                       height: Math.max(12, rect.h),
-                      outline: isSelected ? '2px solid #38bdf8' : '1px dashed rgba(56,189,248,0.35)',
+                      outline: isSelected ? '2px solid #5cc8f2' : '1px dashed rgba(92,200,242,0.35)',
                       outlineOffset: 1,
                       cursor: isLocked ? 'not-allowed' : 'move',
                       zIndex: isSelected ? 30 : 10,
-                      background: isSelected ? 'rgba(56,189,248,0.08)' : 'transparent'
+                      background: isSelected ? 'rgba(92,200,242,0.08)' : 'transparent'
                     }}
                   >
                     {isSelected && (
@@ -706,17 +706,17 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
                           aria-label={`Putar ${block.label}`}
                           title="Putar (seret)"
                           onPointerDown={(event) => startDrag(event, block.id, 'rotate')}
-                          className="absolute -top-8 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-white text-sky-600 shadow-md ring-1 ring-sky-300"
+                          className="absolute -top-8 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-white text-brand-700 shadow-md ring-1 ring-cyan-soft"
                         >
                           <RotateCw className="h-3.5 w-3.5" />
                         </button>
-                        <span aria-hidden className="absolute -top-2 left-1/2 h-2 w-px -translate-x-1/2 bg-sky-400" />
+                        <span aria-hidden className="absolute -top-2 left-1/2 h-2 w-px -translate-x-1/2 bg-cyan-soft" />
                         <button
                           type="button"
                           aria-label={`Ubah skala ${block.label}`}
                           title="Ubah skala (seret ke bawah/atas)"
                           onPointerDown={(event) => startDrag(event, block.id, 'resize')}
-                          className="absolute -right-2 -bottom-2 h-4 w-4 cursor-nwse-resize rounded-sm border-2 border-sky-400 bg-white shadow"
+                          className="absolute -right-2 -bottom-2 h-4 w-4 cursor-nwse-resize rounded-sm border-2 border-cyan-soft bg-white shadow"
                         />
                       </>
                     )}
@@ -747,7 +747,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
                           event.currentTarget.blur();
                         }
                       }}
-                      className="absolute z-40 resize-none overflow-hidden rounded bg-white/90 p-1 text-center outline outline-2 outline-sky-400"
+                      className="absolute z-40 resize-none overflow-hidden rounded bg-white/90 p-1 text-center outline outline-2 outline-cyan-soft"
                       style={{
                         left: r.x,
                         top: r.y,
@@ -788,7 +788,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           aria-label="Properti blok"
         >
           <div className="p-3">
-            {selected && <p className="mb-3 text-sm font-bold text-slate-900">{CERT_BLOCKS.find((b) => b.id === selected)?.label}</p>}
+            {selected && <p className="mb-3 font-heading text-sm font-bold text-slate-900">{CERT_BLOCKS.find((b) => b.id === selected)?.label}</p>}
             {renderBlockProps()}
           </div>
         </aside>

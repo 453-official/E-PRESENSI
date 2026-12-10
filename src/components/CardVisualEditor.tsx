@@ -2280,13 +2280,13 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
   );
 
   return (
-    <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white">
-      <header className="flex items-center gap-1.5 border-b border-white/10 bg-slate-900 px-3 py-2 sm:gap-2 sm:px-4">
+    <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-brand-950 text-white">
+      <header className="flex items-center gap-1.5 border-b border-white/10 bg-brand-900 px-3 py-2 sm:gap-2 sm:px-4">
         <button type="button" onClick={onClose} aria-label="Kembali ke pengaturan" title="Kembali" className={toolBtn}>
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold">Editor Kartu</p>
+          <p className="truncate font-heading text-sm font-bold">Editor Kartu</p>
           <p className="truncate text-xs text-slate-400">
             {sample.student.full_name} · {dims.widthMm} × {dims.heightMm} mm
           </p>
@@ -2309,19 +2309,19 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
         <button type="button" onClick={fitView} aria-label="Pas ke layar" title="Pas ke layar" className={toolBtn}>
           <Maximize className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setToolMode('select')} aria-label="Alat pilih" title="Pilih & geser objek" aria-pressed={toolMode === 'select'} className={`${toolBtn} ${toolMode === 'select' ? 'bg-white/15 text-sky-300' : ''}`}>
+        <button type="button" onClick={() => setToolMode('select')} aria-label="Alat pilih" title="Pilih & geser objek" aria-pressed={toolMode === 'select'} className={`${toolBtn} ${toolMode === 'select' ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <MousePointer2 className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setToolMode('brush')} aria-label="Kuas" title="Kuas — gambar bebas di kanvas" aria-pressed={toolMode === 'brush'} className={`${toolBtn} ${toolMode === 'brush' ? 'bg-white/15 text-sky-300' : ''}`}>
+        <button type="button" onClick={() => setToolMode('brush')} aria-label="Kuas" title="Kuas — gambar bebas di kanvas" aria-pressed={toolMode === 'brush'} className={`${toolBtn} ${toolMode === 'brush' ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <Brush className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setToolMode('eraser')} aria-label="Penghapus" title="Penghapus goresan" aria-pressed={toolMode === 'eraser'} className={`${toolBtn} ${toolMode === 'eraser' ? 'bg-white/15 text-sky-300' : ''}`}>
+        <button type="button" onClick={() => setToolMode('eraser')} aria-label="Penghapus" title="Penghapus goresan" aria-pressed={toolMode === 'eraser'} className={`${toolBtn} ${toolMode === 'eraser' ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <Eraser className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setShowGrid((v) => !v)} aria-label="Tampilkan grid" title="Grid pembantu" aria-pressed={showGrid} className={`${toolBtn} ${showGrid ? 'bg-white/15 text-sky-300' : ''}`}>
+        <button type="button" onClick={() => setShowGrid((v) => !v)} aria-label="Tampilkan grid" title="Grid pembantu" aria-pressed={showGrid} className={`${toolBtn} ${showGrid ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <LayoutGrid className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setSnapOn((v) => !v)} aria-label="Magnet snap" title="Snap 0,5 mm" aria-pressed={snapOn} className={`${toolBtn} ${snapOn ? 'bg-white/15 text-sky-300' : ''}`}>
+        <button type="button" onClick={() => setSnapOn((v) => !v)} aria-label="Magnet snap" title="Snap 0,5 mm" aria-pressed={snapOn} className={`${toolBtn} ${snapOn ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <Magnet className="h-5 w-5" />
         </button>
         <span className="hidden items-center gap-1 text-xs font-medium text-emerald-300 md:inline-flex" title="Template tersimpan otomatis di perangkat">
@@ -2343,7 +2343,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
           ref={viewportRef}
           data-canvas-bg="1"
           className={`relative order-1 min-h-[240px] flex-1 touch-none overflow-hidden select-none lg:order-2 lg:min-h-0 ${showGrid ? 'bg-blueprint' : ''}`}
-          style={{ backgroundColor: '#0b1220' }}
+          style={{ backgroundColor: '#0a1533' }}
           onPointerDownCapture={onViewportPointerDownCapture}
           onPointerDown={onViewportPointerDown}
           onPointerMove={onViewportPointerMove}
@@ -2414,10 +2414,10 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
             <div ref={measureRef} className="relative" style={{ width: cardW, height: cardH }}>
               <StudentCard {...sample} template={template} schoolName={schoolName} logoUrl={logoUrl} />
               {guides.v && (
-                <div aria-hidden className="pointer-events-none absolute top-0 bottom-0 w-px bg-rose-400/80" style={{ left: cardW / 2, zIndex: 40 }} />
+                <div aria-hidden className="pointer-events-none absolute top-0 bottom-0 w-px bg-gold/80" style={{ left: cardW / 2, zIndex: 40 }} />
               )}
               {guides.h && (
-                <div aria-hidden className="pointer-events-none absolute left-0 right-0 h-px bg-rose-400/80" style={{ top: cardH / 2, zIndex: 40 }} />
+                <div aria-hidden className="pointer-events-none absolute left-0 right-0 h-px bg-gold/80" style={{ top: cardH / 2, zIndex: 40 }} />
               )}
               {livePoints.length > 1 && (
                 <svg
@@ -2468,7 +2468,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
                       top: rect.y,
                       width: Math.max(10, rect.w),
                       height: Math.max(8, rect.h),
-                      outline: isSelected ? '2px solid #38bdf8' : '1px dashed rgba(56,189,248,0.35)',
+                      outline: isSelected ? '2px solid #5cc8f2' : '1px dashed rgba(92,200,242,0.35)',
                       outlineOffset: 1,
                       cursor: isLocked ? 'not-allowed' : 'move',
                       transform:
@@ -2476,7 +2476,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
                           ? `translate(${codeDelta.x}px, ${codeDelta.y}px)`
                           : undefined,
                       zIndex: isSelected ? 30 : 10,
-                      background: isSelected ? 'rgba(56,189,248,0.08)' : 'transparent'
+                      background: isSelected ? 'rgba(92,200,242,0.08)' : 'transparent'
                     }}
                   >
                     {isSelected && (
@@ -2488,11 +2488,11 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
                               aria-label={`Putar ${def.label}`}
                               title="Putar (seret)"
                               onPointerDown={(event) => startDrag(event, def.id, 'rotate')}
-                              className="absolute -top-8 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-white text-sky-600 shadow-md ring-1 ring-sky-300"
+                              className="absolute -top-8 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-white text-brand-700 shadow-md ring-1 ring-cyan-soft"
                             >
                               <RotateCw className="h-3.5 w-3.5" />
                             </button>
-                            <span aria-hidden className="absolute -top-2 left-1/2 h-2 w-px -translate-x-1/2 bg-sky-400" />
+                            <span aria-hidden className="absolute -top-2 left-1/2 h-2 w-px -translate-x-1/2 bg-cyan-soft" />
                           </>
                         )}
                         <button
@@ -2500,7 +2500,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
                           aria-label={`Ubah ukuran ${def.label}`}
                           title="Ubah ukuran (seret)"
                           onPointerDown={(event) => startDrag(event, def.id, 'resize')}
-                          className="absolute -right-2 -bottom-2 h-4 w-4 cursor-nwse-resize rounded-sm border-2 border-sky-400 bg-white shadow"
+                          className="absolute -right-2 -bottom-2 h-4 w-4 cursor-nwse-resize rounded-sm border-2 border-cyan-soft bg-white shadow"
                         />
                       </>
                     )}
@@ -2548,7 +2548,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
                           event.currentTarget.blur();
                         }
                       }}
-                      className="absolute z-40 resize-none overflow-hidden rounded bg-white/90 p-1 text-center outline outline-2 outline-sky-400"
+                      className="absolute z-40 resize-none overflow-hidden rounded bg-white/90 p-1 text-center outline outline-2 outline-cyan-soft"
                       style={{
                         left: r.x,
                         top: r.y,
@@ -2601,7 +2601,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
           <div className="p-3">
             {selectedDef && (
               <div className="mb-3 flex items-center justify-between gap-2">
-                <p className="text-sm font-bold text-slate-900">{selectedDef.label}</p>
+                <p className="font-heading text-sm font-bold text-slate-900">{selectedDef.label}</p>
                 <Badge>{selectedDef.kind === 'code' ? 'Kode' : selectedDef.kind === 'photo' ? 'Foto' : selectedDef.kind === 'custom' ? 'Teks bebas' : 'Teks'}</Badge>
               </div>
             )}
