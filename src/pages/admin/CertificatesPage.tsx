@@ -372,13 +372,9 @@ export function CertificatesPage() {
         <EmptyState title="Belum ada siswa aktif" description="Tambahkan siswa di menu Data Siswa terlebih dulu." />
       )}
       {!loading && data && activeStudents.length > 0 && sheetProps && (
-        <div className="grid items-start gap-5 pb-24 xl:grid-cols-[380px_minmax(0,1fr)] xl:pb-0">
-          <div id="cert-panel" className="order-2 min-w-0 space-y-5 scroll-mt-[300px] xl:order-1 xl:scroll-mt-6">
-            <div
-              className="fixed inset-x-0 bottom-0 z-30 flex gap-1 overflow-x-auto border-t border-white/10 bg-slate-900/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl xl:static xl:flex-wrap xl:gap-1.5 xl:overflow-visible xl:border-0 xl:bg-transparent xl:p-0 xl:backdrop-blur-0"
-              role="tablist"
-              aria-label="Panel editor sertifikat"
-            >
+        <div className="grid items-start gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
+          <div id="cert-panel" className="order-2 min-w-0 space-y-5 scroll-mt-20 xl:order-1 xl:scroll-mt-6">
+            <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Menu editor sertifikat">
               {CERT_PANELS.map((item) => {
                 const Icon = item.icon;
                 const active = panel === item.id;
@@ -389,13 +385,13 @@ export function CertificatesPage() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => pickPanel(item.id)}
-                    className={`inline-flex shrink-0 flex-col items-center gap-0.5 rounded-xl px-3.5 py-1.5 text-[10px] font-semibold transition-all duration-200 xl:flex-row xl:gap-2 xl:rounded-full xl:px-3.5 xl:py-2 xl:text-xs ${
+                    className={`flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-[11px] font-semibold transition-all duration-200 ${
                       active
                         ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30'
-                        : 'bg-white/10 text-slate-200 hover:bg-white/20 xl:bg-white/80 xl:text-slate-600 xl:ring-1 xl:ring-slate-200 xl:hover:bg-brand-50 xl:hover:text-brand-800'
+                        : 'bg-white/85 text-slate-600 ring-1 ring-slate-200 hover:-translate-y-0.5 hover:text-brand-800 hover:shadow-card hover:ring-brand-300'
                     }`}
                   >
-                    <Icon className="h-5 w-5 xl:h-4 xl:w-4" aria-hidden /> {item.label}
+                    <Icon className="h-6 w-6" aria-hidden /> {item.label}
                   </button>
                 );
               })}
