@@ -58,6 +58,16 @@ export type CardFont =
   | 'bebas'
   | 'pacifico'
   | 'caveat'
+  | 'lato'
+  | 'raleway'
+  | 'libreBaskerville'
+  | 'cormorant'
+  | 'ebGaramond'
+  | 'cinzel'
+  | 'abril'
+  | 'robotoMono'
+  | 'ibmPlexMono'
+  | 'merriweather'
   | 'custom';
 export type PageFormat = 'A4' | 'F4' | 'Letter';
 export type PageOrientation = 'portrait' | 'landscape';
@@ -275,6 +285,16 @@ export const CARD_FONTS: Record<CardFont, { label: string; stack: string; group:
   bebas: { label: 'Bebas Neue (Google)', stack: "'Bebas Neue', Impact, sans-serif", group: 'Display' },
   pacifico: { label: 'Pacifico (naskah)', stack: "'Pacifico', cursive", group: 'Display' },
   caveat: { label: 'Caveat (tulis tangan)', stack: "'Caveat', cursive", group: 'Display' },
+  lato: { label: 'Lato (Google)', stack: "'Lato', Arial, sans-serif", group: 'Sans-serif' },
+  raleway: { label: 'Raleway (Google)', stack: "'Raleway', Arial, sans-serif", group: 'Display' },
+  libreBaskerville: { label: 'Libre Baskerville (Google)', stack: "'Libre Baskerville', Georgia, serif", group: 'Serif' },
+  cormorant: { label: 'Cormorant Garamond (Google)', stack: "'Cormorant Garamond', Georgia, serif", group: 'Serif' },
+  ebGaramond: { label: 'EB Garamond (Google)', stack: "'EB Garamond', Georgia, serif", group: 'Serif' },
+  cinzel: { label: 'Cinzel (Google)', stack: "'Cinzel', Georgia, serif", group: 'Display' },
+  abril: { label: 'Abril Fatface (Google)', stack: "'Abril Fatface', Georgia, serif", group: 'Display' },
+  robotoMono: { label: 'Roboto Mono (Google)', stack: "'Roboto Mono', monospace", group: 'Monospace' },
+  ibmPlexMono: { label: 'IBM Plex Mono (Google)', stack: "'IBM Plex Mono', monospace", group: 'Monospace' },
+  merriweather: { label: 'Merriweather (Google)', stack: "'Merriweather', Georgia, serif", group: 'Serif' },
   custom: { label: 'Font sendiri…', stack: 'Verdana, Geneva, sans-serif', group: 'Khusus' }
 };
 
