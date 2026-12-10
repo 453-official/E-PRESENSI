@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { ChevronDown, Printer, RefreshCw, Search } from 'lucide-react';
 import { CardPrintSheet } from '../../components/CardPrintSheet';
 import { StudentCard, type CardPrintItem } from '../../components/StudentCard';
 import {
@@ -33,6 +33,7 @@ import {
   pageDimensions,
   resolveCodePosition,
   type CardFont,
+  type CardTextElement,
   type CustomTextItem,
   type TextAlign
 } from '../../lib/cardTemplate';
@@ -194,20 +195,31 @@ function FontField({
 
 function TemplateSection({
   title,
-  children,
-  open = false
+  open,
+  onToggle,
+  children
 }: {
   title: string;
+  open: boolean;
+  onToggle: () => void;
   children: ReactNode;
-  open?: boolean;
 }) {
   return (
-    <details open={open} className="overflow-hidden rounded-xl border border-slate-200">
-      <summary className="cursor-pointer bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
-        {title}
-      </summary>
-      <div className="border-t border-slate-200 px-4 py-4">{children}</div>
-    </details>
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white/70">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex min-h-11 w-full items-center justify-between gap-3 bg-gradient-to-r from-brand-50/80 to-white px-4 py-3 text-left text-sm font-semibold text-slate-800 transition hover:from-brand-50"
+      >
+        <span>{title}</span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-brand-700 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
+          aria-hidden
+        />
+      </button>
+      {open && <div className="border-t border-slate-200 px-4 py-4">{children}</div>}
+    </div>
   );
 }
 
@@ -225,6 +237,9 @@ export function QrCodesPage() {
   const [imageBusy, setImageBusy] = useState(false);
   const [excluded, setExcluded] = useState<string[]>([]);
   const [positionTouched, setPositionTouched] = useState(false);
+  const [search, setSearch] = useState('');
+  const [openSection, setOpenSection] = useState('ukuran');
+  const [elementKey, setElementKey] = useState<CardTextElement>(CARD_TEXT_ELEMENTS[0].key);
   const previewRef = useRef<HTMLDivElement>(null);
 
   const activeCodes = data?.codes.filter((code) => code.is_active) ?? [];
@@ -235,6 +250,22 @@ export function QrCodesPage() {
     const classNameLabel = data?.classes.find((item) => item.id === student.class_id)?.name ?? '';
     return [{ student, qr: code, classNameLabel }];
   });
+
+  const keyword = search.trim().toLowerCase();
+  const studentMatches = (studentId: string) => {
+    if (!keyword) return true;
+    const student = data?.students.find((item) => item.id === studentId);
+    if (!student) return false;
+    return (
+      student.full_name.toLowerCase().includes(keyword) ||
+      (student.nis ?? '').toLowerCase().includes(keyword) ||
+      (student.nisn ?? '').toLowerCase().includes(keyword)
+    );
+  };
+  const filteredCodes = activeCodes.filter((code) => studentMatches(code.student_id));
+  const filteredStudents = (data?.students ?? []).filter(
+    (student) => student.is_active && studentMatches(student.id)
+  );
 
   const card = cardDimensions(template);
   const page = pageDimensions(template);
@@ -303,12 +334,20 @@ export function QrCodesPage() {
       <ErrorBanner message={error ?? actionError ?? imageError} />
       {loading && <LoadingState />}
       {!loading && data && (
-        <div className="space-y-5">
-          <Card>
-            <h2 className="font-semibold text-slate-900">Pilih kartu & pratinjau</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Semua kartu aktif dipilih. Centang untuk menyertakan/mengecualikan kartu saat dicetak.
-            </p>
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <Card className="xl:col-start-1">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-semibold text-slate-900">Pilih kartu siswa</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Centang kartu yang ikut dicetak. Pratinjau selalu terlihat di samping — di HP, tepat di bawah daftar
+                  ini.
+                </p>
+              </div>
+              <Badge tone="info">
+                {printItems.length}/{activeCodes.length} dipilih
+              </Badge>
+            </div>
             {activeCodes.length === 0 ? (
               <EmptyState
                 title="Belum ada kartu QR aktif"
@@ -316,22 +355,39 @@ export function QrCodesPage() {
               />
             ) : (
               <>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="relative mt-3">
+                  <Search
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    aria-hidden
+                  />
+                  <TextInput
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Cari nama siswa atau NIS/NISN…"
+                    className="pl-10"
+                    aria-label="Cari siswa"
+                  />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Button variant="secondary" onClick={() => setExcluded([])}>
                     Pilih semua
                   </Button>
                   <Button variant="ghost" onClick={() => setExcluded(activeCodes.map((code) => code.id))}>
-                    Kosongkan pilihan
+                    Kosongkan
                   </Button>
-                  <span className="self-center text-sm text-slate-500">{printItems.length} kartu dipilih</span>
+                  {search.trim() && (
+                    <span className="text-xs text-slate-500">
+                      {filteredCodes.length} hasil untuk “{search.trim()}”
+                    </span>
+                  )}
                 </div>
                 <div className="mt-3 max-h-52 overflow-y-auto rounded-xl border border-slate-200">
                   <div className="grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {activeCodes.map((code) => {
+                    {filteredCodes.map((code) => {
                       const student = data.students.find((item) => item.id === code.student_id);
                       const checked = !excluded.includes(code.id);
                       return (
-                        <label key={code.id} className="flex items-center gap-2 text-sm text-slate-700">
+                        <label key={code.id} className="flex items-center gap-2.5 text-sm text-slate-700">
                           <input
                             type="checkbox"
                             checked={checked}
@@ -342,19 +398,39 @@ export function QrCodesPage() {
                             }
                             className="h-4 w-4 shrink-0 accent-brand-700"
                           />
-                          <span className="truncate">{student?.full_name ?? code.student_id}</span>
-                          <span className="ml-auto shrink-0 text-xs text-slate-400">{student?.nis ?? '-'}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">
+                              {student?.full_name ?? code.student_id}
+                            </span>
+                            <span className="block text-[11px] text-slate-400">
+                              NIS {student?.nis ?? '-'} · Terbit {formatDateTimeJakarta(code.issued_at)}
+                            </span>
+                          </span>
                         </label>
                       );
                     })}
                   </div>
+                  {filteredCodes.length === 0 && (
+                    <p className="border-t border-slate-200 px-3 py-3 text-center text-sm text-slate-500">
+                      Tidak ada kartu yang cocok dengan pencarian.
+                    </p>
+                  )}
                 </div>
-                <div ref={previewRef} className="mt-4 overflow-x-auto rounded-xl bg-slate-100 p-4">
+              </>
+            )}
+          </Card>
+
+          <Card className="xl:col-start-2 xl:row-span-2 xl:sticky xl:top-24">
+            <h2 className="font-semibold text-slate-900">Pratinjau cetak</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Perubahan template langsung terlihat di sini dan dipakai saat mencetak.
+            </p>
+            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-950/5 p-3 ring-1 ring-brand-950/5">
                   {printItems.length === 0 ? (
                     <p className="py-6 text-center text-sm text-slate-500">Pilih minimal satu kartu untuk pratinjau.</p>
                   ) : (
-                    <div className="flex w-max flex-wrap gap-4">
-                      {printItems.slice(0, 6).map((item) => (
+                    <div className="flex w-max gap-4">
+                      {printItems.slice(0, 3).map((item) => (
                         <div key={item.qr.id} className="shrink-0 shadow-md">
                           <StudentCard
                             student={item.student}
@@ -368,22 +444,23 @@ export function QrCodesPage() {
                       ))}
                     </div>
                   )}
-                  {printItems.length > 6 && (
-                    <p className="mt-3 text-xs text-slate-500">
-                      Menampilkan 6 kartu pertama. {printItems.length - 6} kartu lain tetap ikut dicetak.
-                    </p>
-                  )}
-                </div>
-                <p className="mt-2 text-xs text-slate-500">
-                  Lembar cetak otomatis memakai {template.pageFormat} {template.pageOrientation} · {template.cardsPerPage}{' '}
-                  kartu/halaman ({grid.columns} kolom × {grid.rows} baris). Ukuran kartu {card.widthMm.toFixed(1)} ×{' '}
-                  {card.heightMm.toFixed(1)} mm; kertas {page.widthMm} × {page.heightMm} mm.
-                </p>
-              </>
+            </div>
+            {printItems.length > 3 && (
+              <p className="mt-2 text-xs text-slate-500">
+                Menampilkan 3 kartu pertama. {printItems.length - 3} kartu lain tetap ikut dicetak.
+              </p>
             )}
+            <p className="mt-2 text-xs text-slate-500">
+              Lembar cetak otomatis memakai {template.pageFormat} {template.pageOrientation} · {template.cardsPerPage}{' '}
+              kartu/halaman ({grid.columns} kolom × {grid.rows} baris). Ukuran kartu {card.widthMm.toFixed(1)} ×{' '}
+              {card.heightMm.toFixed(1)} mm; kertas {page.widthMm} × {page.heightMm} mm.
+            </p>
+            <Button className="mt-3 w-full" onClick={() => window.print()} disabled={!printItems.length}>
+              <Printer className="h-4 w-4" aria-hidden /> Cetak {printItems.length} kartu
+            </Button>
           </Card>
 
-          <Card>
+          <Card className="xl:col-start-1">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-semibold text-slate-900">Template kartu</h2>
@@ -397,7 +474,11 @@ export function QrCodesPage() {
             </div>
 
             <div className="mt-4 space-y-3">
-              <TemplateSection title="Ukuran & orientasi kartu" open>
+              <TemplateSection
+                  title="Ukuran & orientasi kartu"
+                  open={openSection === 'ukuran'}
+                  onToggle={() => setOpenSection(openSection === 'ukuran' ? '' : 'ukuran')}
+                >
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <Field
                     label="Ukuran kartu"
@@ -453,7 +534,11 @@ export function QrCodesPage() {
                 </div>
               </TemplateSection>
 
-              <TemplateSection title="Teks yang tampil di kartu">
+              <TemplateSection
+                  title="Teks yang tampil di kartu"
+                  open={openSection === 'teks'}
+                  onToggle={() => setOpenSection(openSection === 'teks' ? '' : 'teks')}
+                >
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Teks nama sekolah" hint="Variabel: {school}, {date}, {startDate}, {endDate}">
                     <TextInput
@@ -581,7 +666,11 @@ export function QrCodesPage() {
                 </div>
               </TemplateSection>
 
-              <TemplateSection title="Warna & background">
+              <TemplateSection
+                  title="Warna & background"
+                  open={openSection === 'warna'}
+                  onToggle={() => setOpenSection(openSection === 'warna' ? '' : 'warna')}
+                >
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <Field label="Jenis background">
                     <SelectInput
@@ -707,7 +796,11 @@ export function QrCodesPage() {
                 </div>
               </TemplateSection>
 
-              <TemplateSection title="Jenis kode, font & ukuran teks">
+              <TemplateSection
+                  title="Jenis kode, font & ukuran teks"
+                  open={openSection === 'kode'}
+                  onToggle={() => setOpenSection(openSection === 'kode' ? '' : 'kode')}
+                >
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <Field
                     label="Jenis kode pada kartu"
@@ -819,12 +912,33 @@ export function QrCodesPage() {
                 </InfoBanner>
               </TemplateSection>
 
-              <TemplateSection title="Font, ukuran, rotasi & posisi per elemen teks">
+              <TemplateSection
+                  title="Font, ukuran, rotasi & posisi per elemen teks"
+                  open={openSection === 'elemen'}
+                  onToggle={() => setOpenSection(openSection === 'elemen' ? '' : 'elemen')}
+                >
                 <InfoBanner>
                   Setiap elemen bisa diatur: font, warna, <strong>ukuran font (px)</strong>, <strong>rotasi</strong>, perataan, tebal/miring, dan <strong>geser posisi</strong> (X/Y, mm). Ukuran 0 = otomatis mengikuti ukuran bawaan. Teks tetap dibungkus agar tidak terpotong.
                 </InfoBanner>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {CARD_TEXT_ELEMENTS.map(({ key, label }) => {
+                <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Pilih elemen teks">
+                  {CARD_TEXT_ELEMENTS.map(({ key, label }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setElementKey(key)}
+                      aria-pressed={elementKey === key}
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                        elementKey === key
+                          ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30'
+                          : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-brand-700 hover:ring-brand-300'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-3">
+                  {CARD_TEXT_ELEMENTS.filter((element) => element.key === elementKey).map(({ key, label }) => {
                     const st = (template.textStyles as any)[key] || { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false };
                     const setSt = (patch: Record<string, unknown>) =>
                       update({ textStyles: { ...template.textStyles, [key]: { ...st, ...patch } } as any });
@@ -869,7 +983,11 @@ export function QrCodesPage() {
                 </div>
               </TemplateSection>
 
-              <TemplateSection title="Teks bebas (tambah teks manual di mana saja)">
+              <TemplateSection
+                  title="Teks bebas (tambah teks manual di mana saja)"
+                  open={openSection === 'bebas'}
+                  onToggle={() => setOpenSection(openSection === 'bebas' ? '' : 'bebas')}
+                >
                 <InfoBanner>
                   Tambahkan teks bebas di atas kartu (posisi X/Y dalam mm dari sudut kiri-atas kartu). Bisa diputar, diganti font/ukuran/warna, dan dipakai untuk label apa saja. Mendukung variabel seperti {'{school}'}, {'{name}'}, {'{nis}'}.
                 </InfoBanner>
@@ -932,7 +1050,11 @@ export function QrCodesPage() {
                 </div>
               </TemplateSection>
 
-              <TemplateSection title="Format cetak">
+              <TemplateSection
+                  title="Format cetak"
+                  open={openSection === 'cetak'}
+                  onToggle={() => setOpenSection(openSection === 'cetak' ? '' : 'cetak')}
+                >
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <Field label="Ukuran kertas">
                     <SelectInput
@@ -1002,50 +1124,38 @@ export function QrCodesPage() {
             </div>
           </Card>
 
-          <Card>
-            <h2 className="mb-3 font-semibold text-slate-900">Kartu aktif</h2>
-            {activeCodes.length === 0 ? (
-              <EmptyState title="Belum ada kartu QR aktif" description="Terbitkan kartu melalui daftar siswa di bawah." />
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {activeCodes.map((code) => {
-                  const student = data.students.find((item) => item.id === code.student_id);
-                  return (
-                    <div key={code.id} className="rounded-xl border border-slate-200 p-4 text-center">
-                      <p className="font-semibold text-slate-900">{student?.full_name ?? 'Siswa tidak ditemukan'}</p>
-                      <p className="mb-3 text-xs text-slate-500">{student?.nis ?? '-'}</p>
-                      <p className="mt-2 text-xs text-slate-500">Diterbitkan {formatDateTimeJakarta(code.issued_at)}</p>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
-
-          <Card>
+          <Card className="xl:col-start-1">
             <h2 className="mb-3 font-semibold text-slate-900">Daftar siswa</h2>
-            {data.students.filter((student) => student.is_active).length === 0 ? (
-              <EmptyState title="Belum ada siswa aktif" description="Tambahkan siswa di menu Data Siswa." />
+            <p className="mb-3 text-sm text-slate-500">
+              Terbitkan atau terbitkan ulang kartu per siswa. Kotak pencarian di atas juga menyaring daftar ini.
+            </p>
+            {filteredStudents.length === 0 ? (
+              <EmptyState
+                title={keyword ? 'Tidak ada siswa yang cocok' : 'Belum ada siswa aktif'}
+                description={keyword ? 'Coba kata kunci lain.' : 'Tambahkan siswa di menu Data Siswa.'}
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-left text-sm">
                   <thead className="text-xs uppercase text-slate-500">
                     <tr>
                       <th className="py-2">Siswa</th>
+                      <th className="py-2">Kelas</th>
                       <th className="py-2">Kartu</th>
                       <th className="py-2 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {data.students
-                      .filter((student) => student.is_active)
-                      .map((student) => {
+                    {filteredStudents.map((student) => {
                         const active = data.codes.find((code) => code.student_id === student.id && code.is_active);
                         return (
                           <tr key={student.id}>
                             <td className="py-2 font-medium">
                               {student.full_name}
                               <span className="block text-xs text-slate-500">{student.nis}</span>
+                            </td>
+                            <td className="py-2 text-slate-600">
+                              {data.classes.find((item) => item.id === student.class_id)?.name ?? '-'}
                             </td>
                             <td className="py-2">
                               {active ? <Badge tone="success">Aktif</Badge> : <Badge>Belum ada</Badge>}
