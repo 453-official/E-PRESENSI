@@ -65,6 +65,24 @@ export type QrErrorCorrection = 'L' | 'M' | 'Q' | 'H';
 export type PhotoShape = 'rounded' | 'circle' | 'square';
 export type PrintMode = 'front' | 'front-back';
 
+export type CardShapeType = 'rect' | 'circle' | 'ellipse' | 'line' | 'arrow';
+
+/** Objek bentuk bebas yang bisa digeser, diubah ukuran, dan diputar di editor visual. */
+export interface CardShapeItem {
+  id: string;
+  type: CardShapeType;
+  x: number;
+  y: number;
+  widthMm: number;
+  heightMm: number;
+  rotation: number;
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  opacity: number;
+  visible: boolean;
+}
+
 /** Font khusus yang diunggah admin (disimpan sebagai data URL di template). */
 export interface CustomFontFace {
   family: 'KartuCustom';
@@ -160,6 +178,13 @@ export interface CardTemplate {
   showBackCode: boolean;
   backCodeSizeMm: number;
   customFontFace: CustomFontFace | null;
+  shapes: CardShapeItem[];
+  photoBrightness: number;
+  photoContrast: number;
+  photoSaturation: number;
+  photoBlur: number;
+  photoGrayscale: number;
+  photoOpacity: number;
 }
 
 export const CARD_TEMPLATE_STORAGE_KEY = 'presensi-card-template-v1';
@@ -441,7 +466,14 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   showBackIdentity: true,
   showBackCode: true,
   backCodeSizeMm: 16,
-  customFontFace: null
+  customFontFace: null,
+  shapes: [],
+  photoBrightness: 100,
+  photoContrast: 100,
+  photoSaturation: 100,
+  photoBlur: 0,
+  photoGrayscale: 0,
+  photoOpacity: 1
 };
 
 const HEX_COLOR = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
@@ -1143,6 +1175,29 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     showBackIdentity: boolOr(value.showBackIdentity, DEFAULT_CARD_TEMPLATE.showBackIdentity),
     showBackCode: boolOr(value.showBackCode, DEFAULT_CARD_TEMPLATE.showBackCode),
     backCodeSizeMm: numberIn(value.backCodeSizeMm, 8, 60, DEFAULT_CARD_TEMPLATE.backCodeSizeMm),
+    shapes: (() => {
+      const rawShapes = Array.isArray((value as any).shapes) ? ((value as any).shapes as any[]) : [];
+      return rawShapes.slice(0, 30).map((shape, i) => ({
+        id: typeof shape?.id === 'string' && shape.id ? shape.id.slice(0, 60) : `shape-${i}`,
+        type: oneOf(shape?.type, ['rect', 'circle', 'ellipse', 'line', 'arrow'] as const, 'rect'),
+        x: numberIn(shape?.x, 0, 300, 10),
+        y: numberIn(shape?.y, 0, 300, 10),
+        widthMm: numberIn(shape?.widthMm, 2, 200, 30),
+        heightMm: numberIn(shape?.heightMm, 2, 200, 20),
+        rotation: numberIn(shape?.rotation, -180, 180, 0),
+        fill: colorOr(shape?.fill, '#1e4fd6'),
+        stroke: colorOr(shape?.stroke, '#101e46'),
+        strokeWidth: numberIn(shape?.strokeWidth, 0, 12, 1),
+        opacity: numberIn(shape?.opacity, 0.05, 1, 1),
+        visible: boolOr(shape?.visible, true)
+      }));
+    })(),
+    photoBrightness: numberIn(value.photoBrightness, 50, 200, DEFAULT_CARD_TEMPLATE.photoBrightness),
+    photoContrast: numberIn(value.photoContrast, 50, 200, DEFAULT_CARD_TEMPLATE.photoContrast),
+    photoSaturation: numberIn(value.photoSaturation, 0, 200, DEFAULT_CARD_TEMPLATE.photoSaturation),
+    photoBlur: numberIn(value.photoBlur, 0, 20, DEFAULT_CARD_TEMPLATE.photoBlur),
+    photoGrayscale: numberIn(value.photoGrayscale, 0, 100, DEFAULT_CARD_TEMPLATE.photoGrayscale),
+    photoOpacity: numberIn(value.photoOpacity, 0.05, 1, DEFAULT_CARD_TEMPLATE.photoOpacity),
     customFontFace: (() => {
       const face = value.customFontFace;
       if (
@@ -1157,6 +1212,19 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
       return null;
     })()
   };
+}
+
+/** Filter CSS pas foto dari pengaturan editor (brightness/contrast/dll). */
+export function cardPhotoFilter(template: CardTemplate): string {
+  return [
+    `brightness(${template.photoBrightness / 100})`,
+    `contrast(${template.photoContrast / 100})`,
+    `saturate(${template.photoSaturation / 100})`,
+    template.photoBlur > 0 ? `blur(${template.photoBlur}px)` : '',
+    template.photoGrayscale > 0 ? `grayscale(${template.photoGrayscale / 100})` : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** Stack font global (bawaan) kartu, termasuk stack buatan pengguna. */

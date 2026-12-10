@@ -4,6 +4,7 @@ import {
   calculateTextSpace,
   cardDimensions,
   cardFontStack,
+  cardPhotoFilter,
   cardTextColor,
   cardTextFontStack,
   cardTextStyle,
@@ -445,7 +446,17 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
           }}
         >
           {photoUrl ? (
-            <img src={photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img
+              src={photoUrl}
+              alt=""
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                filter: cardPhotoFilter(template),
+                opacity: template.photoOpacity
+              }}
+            />
           ) : (
             <span
               style={{
@@ -460,6 +471,53 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
           )}
         </div>
       )}
+
+      {/* Bentuk bebas (persegi, lingkaran, garis, panah) — diposisikan manual */}
+      {(template.shapes ?? [])
+        .filter((shape) => shape.visible)
+        .map((shape) => (
+          <div
+            key={shape.id}
+            data-obj={`shape:${shape.id}`}
+            style={{
+              position: 'absolute',
+              left: `${shape.x}mm`,
+              top: `${shape.y}mm`,
+              width: `${shape.widthMm}mm`,
+              height: `${shape.heightMm}mm`,
+              transform: `rotate(${shape.rotation}deg)`,
+              opacity: shape.opacity,
+              zIndex: 3,
+              pointerEvents: 'none'
+            }}
+          >
+            {shape.type === 'line' || shape.type === 'arrow' ? (
+              <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+                <line
+                  x1="0"
+                  y1="50"
+                  x2="92"
+                  y2="50"
+                  stroke={shape.stroke}
+                  strokeWidth={Math.max(1, shape.strokeWidth)}
+                  vectorEffect="non-scaling-stroke"
+                />
+                {shape.type === 'arrow' && <polygon points="92,28 100,50 92,72" fill={shape.stroke} />}
+              </svg>
+            ) : (
+              <div
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  background: shape.fill,
+                  border: `${shape.strokeWidth}px solid ${shape.stroke}`,
+                  borderRadius: shape.type === 'circle' || shape.type === 'ellipse' ? '50%' : '2mm',
+                  boxSizing: 'border-box'
+                }}
+              />
+            )}
+          </div>
+        ))}
 
       {/* Teks bebas (kustom) — diposisikan manual */}
       {(template.customTexts ?? []).filter((ct) => ct.visible && ct.text.trim()).map((ct) => (
