@@ -113,6 +113,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
 
   const codeBlock = showCode && layout ? (
     <div
+      data-obj="code"
       style={{
         flexShrink: 0,
         display: 'flex',
@@ -155,6 +156,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
       {template.showQrLabel && (() => { const s = styleOf('codeLabel'); return (
         <FittingText
           text={renderCardText(template.qrLabelText, variables)}
+          dataObj="codeLabel"
           baseSize={Math.max(7, template.detailFontSize - 1)}
           fontFamily={font('codeLabel')}
           color={textColor('codeLabel')}
@@ -232,6 +234,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             {template.showSchoolName && (() => { const s = styleOf('schoolName'); return (
               <FittingText
                 text={renderCardText(template.schoolNameText, variables)}
+                dataObj="schoolName"
                 baseSize={template.detailFontSize}
                 fontFamily={font('schoolName')}
                 color={textColor('schoolName')}
@@ -251,6 +254,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
         {template.showTitle && (() => { const s = styleOf('title'); return (
           <FittingText
             text={renderCardText(template.titleText, variables)}
+            dataObj="title"
             baseSize={template.titleFontSize}
             fontFamily={font('title')}
             color={textColor('title')}
@@ -289,6 +293,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             {template.showName && (() => { const s = styleOf('name'); return (
               <FittingText
                 text={student.full_name}
+                dataObj="name"
                 baseSize={template.nameFontSize}
                 fontFamily={font('name')}
                 color={textColor('name')}
@@ -305,6 +310,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             {template.showNis && (() => { const s = styleOf('nis'); return (
               <FittingText
                 text={`NIS: ${student.nis}`}
+                dataObj="nis"
                 baseSize={template.detailFontSize}
                 fontFamily={font('nis')}
                 color={textColor('nis')}
@@ -321,6 +327,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             {template.showNisn && student.nisn && (() => { const s = styleOf('nisn'); return (
               <FittingText
                 text={`NISN: ${student.nisn}`}
+                dataObj="nisn"
                 baseSize={template.detailFontSize}
                 fontFamily={font('nisn')}
                 color={textColor('nisn')}
@@ -337,6 +344,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             {template.showClass && (() => { const s = styleOf('className'); return (
               <FittingText
                 text={classNameLabel}
+                dataObj="className"
                 baseSize={template.detailFontSize}
                 fontFamily={font('className')}
                 color={textColor('className')}
@@ -358,6 +366,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
         {template.showPayload && (() => { const s = styleOf('payload'); return (
           <FittingText
             text={qr.payload}
+            dataObj="payload"
             baseSize={Math.max(6, template.detailFontSize - 3)}
             fontFamily={font('payload')}
             color={textColor('payload')}
@@ -376,6 +385,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
         {template.footerText.trim() && (() => { const s = styleOf('footer'); return (
           <FittingText
             text={renderCardText(template.footerText, variables)}
+            dataObj="footer"
             baseSize={Math.max(7, template.detailFontSize - 1)}
             fontFamily={font('footer')}
             color={textColor('footer')}
@@ -394,6 +404,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
         {extraItems.map((item) => { const s = styleOf(item.font); return (
           <FittingText
             key={item.font}
+            dataObj={item.font}
             text={renderCardText(item.text, variables)}
             baseSize={template.detailFontSize}
             fontFamily={font(item.font)}
@@ -414,8 +425,10 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
       {/* Pas foto — diposisikan manual dari tepi kanan atas, rasio 3:4 */}
       {template.showPhoto && (
         <div
+          data-obj="photo"
           style={{
             position: 'absolute',
+            transform: `rotate(${template.photoRotation}deg)`,
             top: `${template.photoOffsetYmm}mm`,
             right: `${template.photoOffsetXmm}mm`,
             width: `${template.photoWidthMm}mm`,
@@ -452,6 +465,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
       {(template.customTexts ?? []).filter((ct) => ct.visible && ct.text.trim()).map((ct) => (
         <div
           key={ct.id}
+          data-obj={`custom:${ct.id}`}
           style={{
             position: 'absolute',
             left: `${ct.x}mm`,

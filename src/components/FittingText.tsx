@@ -16,6 +16,8 @@ interface FittingTextProps {
   offsetYmm?: number;
   /** Jika > 0, pakai ukuran ini (tetap diperkecil bila kepanjangan) alih-alih baseSize. */
   sizeOverride?: number;
+  /** Penanda objek untuk editor visual. */
+  dataObj?: string;
 }
 
 /**
@@ -36,7 +38,8 @@ export function FittingText({
   rotation = 0,
   offsetXmm = 0,
   offsetYmm = 0,
-  sizeOverride = 0
+  sizeOverride = 0,
+  dataObj
 }: FittingTextProps) {
   const innerRef = useRef<HTMLDivElement>(null);
   const base = sizeOverride > 0 ? sizeOverride : baseSize;
@@ -65,6 +68,7 @@ export function FittingText({
     <div style={{ width: '100%', height: `${limit}px`, overflow: 'visible', position: 'relative' }}>
       <div
         ref={innerRef}
+        data-obj={dataObj}
         style={{
           fontFamily,
           fontSize: `${size}px`,

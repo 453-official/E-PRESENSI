@@ -144,6 +144,7 @@ export interface CardTemplate {
   photoOffsetXmm: number;
   photoOffsetYmm: number;
   photoBorder: boolean;
+  photoRotation: number;
   printMode: PrintMode;
   backBackgroundStyle: CardBackgroundStyle;
   backBackgroundColor: string;
@@ -424,6 +425,7 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   photoOffsetXmm: 4,
   photoOffsetYmm: 4,
   photoBorder: true,
+  photoRotation: 0,
   printMode: 'front',
   backBackgroundStyle: 'gradient',
   backBackgroundColor: '#101e46',
@@ -1107,6 +1109,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     photoOffsetXmm: numberIn(value.photoOffsetXmm, 0, 80, DEFAULT_CARD_TEMPLATE.photoOffsetXmm),
     photoOffsetYmm: numberIn(value.photoOffsetYmm, 0, 80, DEFAULT_CARD_TEMPLATE.photoOffsetYmm),
     photoBorder: boolOr(value.photoBorder, DEFAULT_CARD_TEMPLATE.photoBorder),
+    photoRotation: numberIn(value.photoRotation, -180, 180, DEFAULT_CARD_TEMPLATE.photoRotation),
     printMode: oneOf(value.printMode, ['front', 'front-back'] as const, DEFAULT_CARD_TEMPLATE.printMode),
     backBackgroundStyle: oneOf(
       value.backBackgroundStyle,

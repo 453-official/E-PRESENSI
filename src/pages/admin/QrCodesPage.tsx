@@ -5,6 +5,7 @@ import {
   Minus,
   Palette,
   PenLine,
+  PenTool,
   Plus,
   Printer,
   QrCode,
@@ -18,6 +19,7 @@ import { CardPrintSheet } from '../../components/CardPrintSheet';
 import { DocTabs } from '../../components/DocTabs';
 import { StudentCard, type CardPrintItem } from '../../components/StudentCard';
 import { StudentCardBack } from '../../components/StudentCardBack';
+import { CardVisualEditor } from '../../components/CardVisualEditor';
 import {
   Badge,
   Button,
@@ -60,6 +62,7 @@ import { imageFileToDataUrl } from '../../lib/cardImage';
 import { getClasses, getQrCodes, getStudents } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { formatDateTimeJakarta } from '../../lib/time';
+import type { QrCodeRow } from '../../lib/types';
 
 function presetSizeLabel(preset: CardTemplatePreset): string {
   const dims =
@@ -277,6 +280,7 @@ export function QrCodesPage() {
   const [zoom, setZoom] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 0.6 : 1
   );
+  const [editorOpen, setEditorOpen] = useState(false);
   const [fontError, setFontError] = useState<string | null>(null);
   const [myPresets, setMyPresets] = useState<MyPreset[]>(() => {
     try {
@@ -305,6 +309,24 @@ export function QrCodesPage() {
     const classNameLabel = data?.classes.find((item) => item.id === student.class_id)?.name ?? '';
     return [{ student, qr: code, classNameLabel }];
   });
+
+  const sampleItem: CardPrintItem | null =
+    printItems[0] ??
+    (() => {
+      const student = data?.students.find((item) => item.is_active) ?? data?.students[0];
+      if (!student) return null;
+      return {
+        student,
+        qr: {
+          id: 'preview',
+          student_id: student.id,
+          payload: 'E-PRESENSI',
+          is_active: true,
+          issued_at: new Date().toISOString()
+        } as unknown as QrCodeRow,
+        classNameLabel: data?.classes.find((item) => item.id === student.class_id)?.name ?? ''
+      } satisfies CardPrintItem;
+    })();
 
   const keyword = search.trim().toLowerCase();
   const studentMatches = (studentId: string) => {
@@ -656,6 +678,14 @@ export function QrCodesPage() {
               kartu/halaman ({grid.columns} kolom × {grid.rows} baris). Ukuran kartu {card.widthMm.toFixed(1)} ×{' '}
               {card.heightMm.toFixed(1)} mm; kertas {page.widthMm} × {page.heightMm} mm.
             </p>
+            <Button
+              variant="secondary"
+              className="mt-3 w-full"
+              disabled={!sampleItem}
+              onClick={() => setEditorOpen(true)}
+            >
+              <PenTool className="h-4 w-4" aria-hidden /> Buka editor visual
+            </Button>
             <Button className="mt-3 w-full" onClick={() => window.print()} disabled={!printItems.length}>
               <Printer className="h-4 w-4" aria-hidden /> Cetak {printItems.length} kartu
             </Button>
@@ -1711,6 +1741,16 @@ export function QrCodesPage() {
         </div>
       )}
 
+      {editorOpen && sampleItem && (
+        <CardVisualEditor
+          template={template}
+          update={update}
+          onClose={() => setEditorOpen(false)}
+          sample={sampleItem}
+          schoolName={schoolName}
+          logoUrl={logoUrl}
+        />
+      )}
       {template.customFontFace && (
         <style>{`@font-face{font-family:'KartuCustom';src:url("${template.customFontFace.dataUrl}") format("${template.customFontFace.format}");font-weight:400;font-style:normal;}`}</style>
       )}
