@@ -292,7 +292,9 @@ export function QrCodesPage() {
   const [elementKey, setElementKey] = useState<CardTextElement>(CARD_TEXT_ELEMENTS[0].key);
   const [presetName, setPresetName] = useState('');
   const [presetPick, setPresetPick] = useState('');
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 0.6 : 1
+  );
   const [fontError, setFontError] = useState<string | null>(null);
   const [myPresets, setMyPresets] = useState<MyPreset[]>(() => {
     try {
@@ -460,6 +462,15 @@ export function QrCodesPage() {
     setPresetPick('');
   };
 
+  const pickTool = (id: string) => {
+    setOpenSection(openSection === id ? '' : id);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      requestAnimationFrame(() =>
+        document.getElementById('editor-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      );
+    }
+  };
+
   const issue = async (studentId: string) => {
     setBusyId(studentId);
     setActionError(null);
@@ -491,7 +502,7 @@ export function QrCodesPage() {
       <ErrorBanner message={error ?? actionError ?? imageError ?? fontError} />
       {loading && <LoadingState />}
       {!loading && data && (
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid items-start gap-5 pb-24 lg:pb-0 xl:grid-cols-[minmax(0,1fr)_400px]">
           <Card className="xl:col-start-1">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -577,11 +588,11 @@ export function QrCodesPage() {
             )}
           </Card>
 
-          <Card className="xl:col-start-2 xl:row-span-2 xl:sticky xl:top-24">
+          <Card className="sticky top-14 z-20 shadow-xl xl:col-start-2 xl:row-span-2 xl:top-24">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="font-semibold text-slate-900">Kanvas pratinjau</h2>
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 hidden text-sm text-slate-500 sm:block">
                   Perubahan template langsung terlihat di sini dan dipakai saat mencetak.
                 </p>
               </div>
@@ -737,9 +748,9 @@ export function QrCodesPage() {
               </div>
             </div>
 
-            <div className="mt-4 flex flex-col gap-4 lg:flex-row">
+            <div id="editor-panel" className="mt-4 flex flex-col gap-4 scroll-mt-[300px] lg:flex-row lg:scroll-mt-6">
               <div
-                className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:self-start lg:overflow-visible lg:pb-0"
+                className="fixed inset-x-0 bottom-0 z-30 flex gap-1 overflow-x-auto border-t border-white/10 bg-slate-900/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:static lg:flex-col lg:self-start lg:overflow-visible lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-0"
                 role="tablist"
                 aria-label="Alat editor kartu"
               >
@@ -752,14 +763,14 @@ export function QrCodesPage() {
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setOpenSection(active ? '' : tool.id)}
-                      className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-200 lg:w-full ${
+                      onClick={() => pickTool(tool.id)}
+                      className={`flex shrink-0 flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-semibold transition-all duration-200 lg:w-16 lg:py-3 ${
                         active
                           ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30'
-                          : 'bg-white/80 text-slate-600 ring-1 ring-slate-200 hover:text-brand-800 hover:ring-brand-300'
+                          : 'bg-white/10 text-slate-200 hover:bg-white/20 lg:bg-white/80 lg:text-slate-600 lg:ring-1 lg:ring-slate-200 lg:hover:bg-brand-50 lg:hover:text-brand-800'
                       }`}
                     >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                      <Icon className="h-5 w-5 shrink-0" aria-hidden />
                       {tool.label}
                     </button>
                   );

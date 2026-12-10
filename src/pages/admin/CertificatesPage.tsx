@@ -168,7 +168,11 @@ export function CertificatesPage() {
   const [savingVault, setSavingVault] = useState(false);
   const [vaultMsg, setVaultMsg] = useState<string | null>(null);
   const [panel, setPanel] = useState<CertPanelId>('penerima');
-  const [certZoom, setCertZoom] = useState(1);
+  const [certZoom, setCertZoom] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 1280
+      ? Math.min(1, Math.max(0.28, (window.innerWidth - 48) / 1150))
+      : 1
+  );
   const extraLogoRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -191,6 +195,15 @@ export function CertificatesPage() {
     if (!preset) return;
     update(preset.patch);
     previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const pickPanel = (id: CertPanelId) => {
+    setPanel(id);
+    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+      requestAnimationFrame(() =>
+        document.getElementById('cert-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      );
+    }
   };
 
   const updateSigner = (id: string, patch: Partial<CertificateSigner>) => {
@@ -359,9 +372,13 @@ export function CertificatesPage() {
         <EmptyState title="Belum ada siswa aktif" description="Tambahkan siswa di menu Data Siswa terlebih dulu." />
       )}
       {!loading && data && activeStudents.length > 0 && sheetProps && (
-        <div className="grid items-start gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-5">
-            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Panel editor sertifikat">
+        <div className="grid items-start gap-5 pb-24 xl:grid-cols-[380px_minmax(0,1fr)] xl:pb-0">
+          <div id="cert-panel" className="order-2 min-w-0 space-y-5 scroll-mt-[300px] xl:order-1 xl:scroll-mt-6">
+            <div
+              className="fixed inset-x-0 bottom-0 z-30 flex gap-1 overflow-x-auto border-t border-white/10 bg-slate-900/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl xl:static xl:flex-wrap xl:gap-1.5 xl:overflow-visible xl:border-0 xl:bg-transparent xl:p-0 xl:backdrop-blur-0"
+              role="tablist"
+              aria-label="Panel editor sertifikat"
+            >
               {CERT_PANELS.map((item) => {
                 const Icon = item.icon;
                 const active = panel === item.id;
@@ -371,14 +388,14 @@ export function CertificatesPage() {
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setPanel(item.id)}
-                    className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold transition-all duration-200 ${
+                    onClick={() => pickPanel(item.id)}
+                    className={`inline-flex shrink-0 flex-col items-center gap-0.5 rounded-xl px-3.5 py-1.5 text-[10px] font-semibold transition-all duration-200 xl:flex-row xl:gap-2 xl:rounded-full xl:px-3.5 xl:py-2 xl:text-xs ${
                       active
                         ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30'
-                        : 'bg-white/80 text-slate-600 ring-1 ring-slate-200 hover:text-brand-800 hover:ring-brand-300'
+                        : 'bg-white/10 text-slate-200 hover:bg-white/20 xl:bg-white/80 xl:text-slate-600 xl:ring-1 xl:ring-slate-200 xl:hover:bg-brand-50 xl:hover:text-brand-800'
                     }`}
                   >
-                    <Icon className="h-4 w-4" aria-hidden /> {item.label}
+                    <Icon className="h-5 w-5 xl:h-4 xl:w-4" aria-hidden /> {item.label}
                   </button>
                 );
               })}
@@ -757,7 +774,7 @@ export function CertificatesPage() {
             </InfoBanner>
           </div>
 
-          <Card className="min-w-0 xl:sticky xl:top-24">
+          <Card className="order-1 min-w-0 shadow-xl xl:order-2 xl:sticky xl:top-24">
             <h2 className="font-semibold text-slate-900">Pratinjau piagam</h2>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <div
