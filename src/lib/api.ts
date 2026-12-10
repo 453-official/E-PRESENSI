@@ -14,7 +14,8 @@ import type {
   SchoolSettings,
   SchoolSettingsInput,
   SessionType,
-  Student
+  Student,
+  StudentAchievementRow
 } from './types';
 
 async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
@@ -77,6 +78,30 @@ export async function createCertificate(input: {
 
 export async function deleteCertificate(id: string): Promise<void> {
   const { error } = await requireSupabase().from('certificates').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getStudentAchievements(): Promise<StudentAchievementRow[]> {
+  return unwrap<StudentAchievementRow[]>(
+    requireSupabase().from('student_achievements').select('*').order('achieved_on', { ascending: false })
+  );
+}
+
+export async function createStudentAchievement(input: {
+  student_id: string;
+  title: string;
+  description: string;
+  level: string;
+  issuer: string;
+  achieved_on: string;
+}): Promise<StudentAchievementRow> {
+  return unwrap<StudentAchievementRow>(
+    requireSupabase().from('student_achievements').insert(input).select('*').single()
+  );
+}
+
+export async function deleteStudentAchievement(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('student_achievements').delete().eq('id', id);
   if (error) throw new Error(errorMessage(error));
 }
 

@@ -19,8 +19,17 @@ import {
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
-import { createCertificate, deleteCertificate, getCertificates, getClasses, getStudents } from '../../lib/api';
-import type { CertificateRow } from '../../lib/types';
+import {
+  createCertificate,
+  createStudentAchievement,
+  deleteCertificate,
+  deleteStudentAchievement,
+  getCertificates,
+  getClasses,
+  getStudentAchievements,
+  getStudents
+} from '../../lib/api';
+import type { CertificateRow, StudentAchievementRow } from '../../lib/types';
 import {
   CERTIFICATE_PRESETS,
   CERT_FONTS,
@@ -147,7 +156,8 @@ export function CertificatesPage() {
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [students, classes] = await Promise.all([getStudents(), getClasses()]);
     const certificates = await getCertificates().catch(() => [] as CertificateRow[]);
-    return { students, classes, certificates };
+    const achievements = await getStudentAchievements().catch(() => [] as StudentAchievementRow[]);
+    return { students, classes, certificates, achievements };
   }, []);
   const { schoolName, logoUrl } = useSchoolSettings();
 
@@ -163,6 +173,12 @@ export function CertificatesPage() {
   const [achievementText, setAchievementText] = useState('Juara Umum');
   const [certNumber, setCertNumber] = useState('');
   const [certDate, setCertDate] = useState(todayInJakarta());
+  const [achTitle, setAchTitle] = useState('');
+  const [achIssuer, setAchIssuer] = useState('');
+  const [achLevel, setAchLevel] = useState('sekolah');
+  const [achDate, setAchDate] = useState(todayInJakarta());
+  const [achDesc, setAchDesc] = useState('');
+  const [savingAch, setSavingAch] = useState(false);
   const [sigError, setSigError] = useState<string | null>(null);
   const [certPresetPick, setCertPresetPick] = useState('');
   const [vaultOpen, setVaultOpen] = useState(false);
@@ -230,6 +246,50 @@ export function CertificatesPage() {
         }
       ]
     });
+  };
+
+  const studentAchievements = (data?.achievements ?? []).filter((item) => item.student_id === student?.id);
+
+  const applyAchievement = (achievement: StudentAchievementRow) => {
+    setAchievementText(
+      achievement.description ? `${achievement.title} — ${achievement.description}` : achievement.title
+    );
+    setCertDate(achievement.achieved_on);
+  };
+
+  const saveAchievement = async () => {
+    if (!student || !achTitle.trim()) return;
+    setSigError(null);
+    setSavingAch(true);
+    try {
+      await createStudentAchievement({
+        student_id: student.id,
+        title: achTitle.trim(),
+        description: achDesc.trim(),
+        level: achLevel,
+        issuer: achIssuer.trim(),
+        achieved_on: achDate
+      });
+      setVaultMsg(`Prestasi "${achTitle.trim()}" tersimpan untuk ${student.full_name}.`);
+      setAchTitle('');
+      setAchDesc('');
+      setAchIssuer('');
+      reload();
+    } catch (caught) {
+      setSigError(errorMessage(caught));
+    } finally {
+      setSavingAch(false);
+    }
+  };
+
+  const removeAchievement = async (achievement: StudentAchievementRow) => {
+    setSigError(null);
+    try {
+      await deleteStudentAchievement(achievement.id);
+      reload();
+    } catch (caught) {
+      setSigError(errorMessage(caught));
+    }
   };
 
   const handleSignerImage = (signerId: string, event: ChangeEvent<HTMLInputElement>) => {
@@ -458,6 +518,90 @@ export function CertificatesPage() {
                     maxLength={120}
                   />
                 </Field>
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-slate-700">Prestasi tersimpan siswa ini</p>
+                  {studentAchievements.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      Belum ada prestasi tersimpan. Tambahkan di bawah — sekali klik untuk mengisi piagam.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {studentAchievements.map((achievement) => (
+                        <div
+                          key={achievement.id}
+                          className="flex items-center gap-2 rounded-xl bg-brand-50/70 px-3 py-2 ring-1 ring-brand-100"
+                        >
+                          <button
+                            type="button"
+                            className="min-w-0 flex-1 text-left"
+                            onClick={() => applyAchievement(achievement)}
+                            title="Pakai prestasi ini untuk piagam"
+                          >
+                            <span className="block truncate text-xs font-semibold text-slate-800">
+                              {achievement.title}
+                            </span>
+                            <span className="block truncate text-[11px] text-slate-500">
+                              {achievement.issuer || 'Lembaga'} · {achievement.level} · {achievement.achieved_on}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Hapus prestasi"
+                            title="Hapus prestasi"
+                            onClick={() => void removeAchievement(achievement)}
+                            className="text-xs font-medium text-rose-600 hover:underline"
+                          >
+                            Hapus
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-3 space-y-2 rounded-xl border border-dashed border-brand-200 bg-brand-50/50 p-3">
+                    <p className="text-xs font-semibold text-slate-700">Tambah prestasi</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <Field label="Judul prestasi">
+                        <TextInput
+                          value={achTitle}
+                          onChange={(event) => setAchTitle(event.target.value)}
+                          placeholder="Cth. Juara 1 Olimpiade Matematika"
+                          maxLength={120}
+                        />
+                      </Field>
+                      <Field label="Lembaga penyelenggara">
+                        <TextInput
+                          value={achIssuer}
+                          onChange={(event) => setAchIssuer(event.target.value)}
+                          placeholder="Cth. Dinas Pendidikan"
+                          maxLength={120}
+                        />
+                      </Field>
+                      <Field label="Tingkat">
+                        <SelectInput value={achLevel} onChange={(event) => setAchLevel(event.target.value)}>
+                          <option value="sekolah">Sekolah</option>
+                          <option value="kabupaten">Kabupaten/Kota</option>
+                          <option value="provinsi">Provinsi</option>
+                          <option value="nasional">Nasional</option>
+                          <option value="internasional">Internasional</option>
+                        </SelectInput>
+                      </Field>
+                      <Field label="Tanggal prestasi">
+                        <TextInput type="date" value={achDate} onChange={(event) => setAchDate(event.target.value)} />
+                      </Field>
+                    </div>
+                    <Field label="Keterangan (opsional)">
+                      <TextInput
+                        value={achDesc}
+                        onChange={(event) => setAchDesc(event.target.value)}
+                        placeholder="Cth. Tingkat Kabupaten Lamongan"
+                        maxLength={200}
+                      />
+                    </Field>
+                    <Button variant="secondary" onClick={() => void saveAchievement()} loading={savingAch} disabled={!achTitle.trim()}>
+                      Simpan prestasi
+                    </Button>
+                  </div>
+                </div>
               </div>
             </Card>
             )}

@@ -15,7 +15,7 @@ import {
   TextareaInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { getClasses, getStudentAttendanceRecords, getStudents } from '../../lib/api';
+import { getClasses, getStudentAchievements, getStudentAttendanceRecords, getStudents } from '../../lib/api';
 import {
   parseDelimited,
   parseStudentRows,
@@ -26,7 +26,7 @@ import {
   type StudentWriteRow
 } from '../../lib/studentImport';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
-import type { ClassRow, Student } from '../../lib/types';
+import type { ClassRow, Student, StudentAchievementRow } from '../../lib/types';
 import { nameError, nisError, nisnError, sessionLabel, statusLabel } from '../../lib/validation';
 import { formatDateTimeJakarta } from '../../lib/time';
 import { SCHOOL_ASSETS_BUCKET, studentPhotoUrl } from '../../lib/school';
@@ -90,7 +90,8 @@ function importPreviewFromText(
 export function StudentsPage() {
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [students, classes] = await Promise.all([getStudents(), getClasses()]);
-    return { students, classes };
+    const achievements = await getStudentAchievements().catch(() => [] as StudentAchievementRow[]);
+    return { students, classes, achievements };
   }, []);
   const [search, setSearch] = useState('');
   const [form, setForm] = useState<FormState | null>(null);
@@ -783,6 +784,28 @@ export function StudentsPage() {
               <p><span className="text-slate-500">NISN:</span> {historyStudent.nisn ?? '-'}</p>
               <p><span className="text-slate-500">Nama:</span> {historyStudent.full_name}</p>
               <p><span className="text-slate-500">Kelas:</span> {data?.classes.find((item) => item.id === historyStudent.class_id)?.name ?? '-'}</p>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-slate-800">Prestasi siswa</p>
+              {(data?.achievements ?? []).filter((item) => item.student_id === historyStudent.id).length === 0 ? (
+                <p className="mt-1 text-sm text-slate-500">
+                  Belum ada prestasi tersimpan. Tambahkan melalui halaman Sertifikat.
+                </p>
+              ) : (
+                <ul className="mt-2 space-y-1.5">
+                  {(data?.achievements ?? [])
+                    .filter((item) => item.student_id === historyStudent.id)
+                    .map((achievement) => (
+                      <li key={achievement.id} className="rounded-xl bg-brand-50/70 px-3 py-2 ring-1 ring-brand-100">
+                        <p className="text-sm font-semibold text-slate-800">{achievement.title}</p>
+                        <p className="text-xs text-slate-500">
+                          {achievement.issuer || 'Lembaga'} · {achievement.level} · {achievement.achieved_on}
+                          {achievement.description ? ` — ${achievement.description}` : ''}
+                        </p>
+                      </li>
+                    ))}
+                </ul>
+              )}
             </div>
             {historyRecords.loading ? (
               <LoadingState />

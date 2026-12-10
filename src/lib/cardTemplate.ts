@@ -95,6 +95,8 @@ export interface CardImageItem {
   opacity: number;
   border: boolean;
   visible: boolean;
+  cropX: number;
+  cropY: number;
 }
 
 /** Satu goresan bebas (brush) pada kartu. */
@@ -1248,6 +1250,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
           y: numberIn(image?.y, 0, 300, 10),
           widthMm: numberIn(image?.widthMm, 2, 200, 40),
           heightMm: numberIn(image?.heightMm, 2, 200, 30),
+          cropX: numberIn(image?.cropX, 0, 100, 50),
+          cropY: numberIn(image?.cropY, 0, 100, 50),
           rotation: numberIn(image?.rotation, -180, 180, 0),
           opacity: numberIn(image?.opacity, 0.05, 1, 1),
           border: boolOr(image?.border, false),

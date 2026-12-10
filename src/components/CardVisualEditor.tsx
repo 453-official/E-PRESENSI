@@ -231,6 +231,14 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
   const [livePoints, setLivePoints] = useState<Array<{ x: number; y: number }>>([]);
   const [editorError, setEditorError] = useState<string | null>(null);
   const drawingRef = useRef<null | { points: Array<{ x: number; y: number }>; anchor: string }>(null);
+  const strokeDragRef = useRef<null | {
+    id: string;
+    startX: number;
+    startY: number;
+    origPoints: Array<{ x: number; y: number }>;
+    anchor: string;
+    committed: boolean;
+  }>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<'properti' | 'layer' | 'tambah'>('properti');
   const [showGrid, setShowGrid] = useState(true);
@@ -690,6 +698,33 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
     return { x, y };
   };
 
+  const findStrokeAt = (pt: { x: number; y: number }) => {
+    const segDist = (
+      p: { x: number; y: number },
+      a: { x: number; y: number },
+      b: { x: number; y: number }
+    ) => {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len2 = dx * dx + dy * dy;
+      const t = len2 > 0 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0, 1) : 0;
+      return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+    };
+    let best: CardStroke | null = null;
+    let bestDist = Infinity;
+    for (const stroke of template.strokes ?? []) {
+      if (!stroke.visible) continue;
+      for (let i = 0; i < stroke.points.length - 1; i += 1) {
+        const d = segDist(pt, stroke.points[i], stroke.points[i + 1]);
+        if (d < bestDist) {
+          bestDist = d;
+          best = stroke;
+        }
+      }
+    }
+    return best && bestDist <= 3 ? best : null;
+  };
+
   const eraseStrokeAt = (pt: { x: number; y: number }) => {
     const strokes = template.strokes ?? [];
     const segDist = (
@@ -742,6 +777,22 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       if (pt) eraseStrokeAt(pt);
       return;
     }
+    if (toolMode === 'select') {
+      const pt = screenToMm(event.clientX, event.clientY);
+      const hit = pt ? findStrokeAt(pt) : null;
+      if (hit) {
+        strokeDragRef.current = {
+          id: hit.id,
+          startX: event.clientX,
+          startY: event.clientY,
+          origPoints: hit.points,
+          anchor: JSON.stringify(template),
+          committed: false
+        };
+        setSelectedIds([`stroke:${hit.id}`]);
+        return;
+      }
+    }
     const target = event.target as HTMLElement;
     const isBackground = target === viewportRef.current || target.dataset.canvasBg !== undefined;
     if (isBackground && !dragRef.current) {
@@ -793,6 +844,23 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       }
       return;
     }
+    if (strokeDragRef.current) {
+      const sd = strokeDragRef.current;
+      if (!sd.committed && (Math.abs(event.clientX - sd.startX) > 2 || Math.abs(event.clientY - sd.startY) > 2)) {
+        sd.committed = true;
+        pushPast(sd.anchor);
+      }
+      if (sd.committed) {
+        const dx = (event.clientX - sd.startX) / zoom / BASE;
+        const dy = (event.clientY - sd.startY) / zoom / BASE;
+        update(
+          patchStroke(sd.id, {
+            points: sd.origPoints.map((p) => ({ x: clamp(p.x + dx, 0, 300), y: clamp(p.y + dy, 0, 300) }))
+          })
+        );
+      }
+      return;
+    }
     if (dragRef.current) {
       applyDragMove(event);
       return;
@@ -824,6 +892,7 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
         setSelectedIds([`stroke:${strokeId}`]);
       }
     }
+    strokeDragRef.current = null;
     endDrag();
     panDragRef.current = null;
   };
@@ -1608,6 +1677,36 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
           className="mt-1 w-full accent-brand-600"
         />
       </label>
+      <div className="space-y-2">
+        <p className="text-xs font-semibold text-slate-700">Geser isi gambar (crop)</p>
+        {(
+          [
+            ['Geser isi X', 'cropX'],
+            ['Geser isi Y', 'cropY']
+          ] as const
+        ).map(([label, key]) => (
+          <label key={key} className="block text-xs font-medium text-slate-600">
+            <span className="flex justify-between">
+              <span>{label}</span>
+              <span className="text-slate-400">{Math.round(image[key])}%</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={image[key]}
+              aria-label={label}
+              onPointerDown={anchorHistory}
+              onPointerUp={commitAnchored}
+              onChange={(event) => update(patchImage(image.id, { [key]: Number(event.target.value) } as Partial<CardImageItem>))}
+              className="mt-1 w-full accent-brand-600"
+            />
+          </label>
+        ))}
+        <Button variant="secondary" onClick={() => commitUpdate(patchImage(image.id, { cropX: 50, cropY: 50 }))}>
+          Tengahkan crop
+        </Button>
+      </div>
       <label className="flex items-center gap-2 text-sm text-slate-700">
         <input type="checkbox" checked={image.border} onChange={(e) => commitUpdate(patchImage(image.id, { border: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Bingkai gambar
       </label>
@@ -1874,7 +1973,9 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
         rotation: 0,
         opacity: 1,
         border: false,
-        visible: true
+        visible: true,
+        cropX: 50,
+        cropY: 50
       };
       commitUpdate({ images: [...(template.images ?? []), item] });
       setSelectedIds([`image:${item.id}`]);

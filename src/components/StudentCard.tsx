@@ -542,7 +542,16 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
               pointerEvents: 'none'
             }}
           >
-            <img src={image.dataUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img
+              src={image.dataUrl}
+              alt=""
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                objectPosition: `${image.cropX}% ${image.cropY}%`
+              }}
+            />
           </div>
         ))}
 

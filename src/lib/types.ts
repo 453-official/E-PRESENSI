@@ -53,6 +53,17 @@ export interface CertificateRow {
   created_at: string;
 }
 
+export interface StudentAchievementRow {
+  id: string;
+  student_id: string;
+  title: string;
+  description: string;
+  level: string;
+  issuer: string;
+  achieved_on: string;
+  created_at: string;
+}
+
 export interface QrCodeRow {
   id: string;
   student_id: string;
