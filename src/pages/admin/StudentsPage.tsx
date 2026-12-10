@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Download, FileSpreadsheet, History, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { Camera, Download, FileSpreadsheet, History, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -29,6 +29,8 @@ import { errorMessage, requireSupabase } from '../../lib/supabase';
 import type { ClassRow, Student } from '../../lib/types';
 import { nameError, nisError, nisnError, sessionLabel, statusLabel } from '../../lib/validation';
 import { formatDateTimeJakarta } from '../../lib/time';
+import { SCHOOL_ASSETS_BUCKET, studentPhotoUrl } from '../../lib/school';
+import { portraitFileToBlob } from '../../lib/cardImage';
 
 interface FormState {
   id: string | null;
@@ -105,6 +107,57 @@ export function StudentsPage() {
   const [importError, setImportError] = useState<string | null>(null);
   const [importResult, setImportResult] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
+  const [photoBusyId, setPhotoBusyId] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoTargetId, setPhotoTargetId] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const pickPhoto = (student: Student) => {
+    setPhotoTargetId(student.id);
+    photoInputRef.current?.click();
+  };
+
+  const handlePhotoFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    const id = photoTargetId;
+    if (!file || !id) return;
+    setPhotoError(null);
+    setPhotoBusyId(id);
+    try {
+      const blob = await portraitFileToBlob(file);
+      const client = requireSupabase();
+      const path = `students/${id}.jpg`;
+      const { error: uploadError } = await client.storage
+        .from(SCHOOL_ASSETS_BUCKET)
+        .upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+      if (uploadError) throw new Error(errorMessage(uploadError));
+      const { error: updateError } = await client.from('students').update({ photo_path: path }).eq('id', id);
+      if (updateError) throw new Error(errorMessage(updateError));
+      reload();
+    } catch (caught) {
+      setPhotoError(errorMessage(caught));
+    } finally {
+      setPhotoBusyId(null);
+      setPhotoTargetId(null);
+    }
+  };
+
+  const removePhoto = async (student: Student) => {
+    setPhotoError(null);
+    setPhotoBusyId(student.id);
+    try {
+      const client = requireSupabase();
+      const { error: updateError } = await client.from('students').update({ photo_path: null }).eq('id', student.id);
+      if (updateError) throw new Error(errorMessage(updateError));
+      await client.storage.from(SCHOOL_ASSETS_BUCKET).remove([`students/${student.id}.jpg`]);
+      reload();
+    } catch (caught) {
+      setPhotoError(errorMessage(caught));
+    } finally {
+      setPhotoBusyId(null);
+    }
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filtered = useMemo(() => {
@@ -405,6 +458,14 @@ export function StudentsPage() {
       {loading && <LoadingState />}
       {!loading && data && (
         <Card>
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            className="hidden"
+            onChange={handlePhotoFile}
+            aria-label="Pilih foto siswa"
+          />
           <div className="mb-4 relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <TextInput
@@ -426,6 +487,7 @@ export function StudentsPage() {
               <span className="text-xs text-rose-700">Siswa dengan riwayat presensi/jejak digital tidak akan dihapus.</span>
             </div>
           )}
+          <ErrorBanner message={photoError} />
           {filtered.length === 0 ? (
             <EmptyState
               title={data.students.length === 0 ? 'Belum ada data siswa' : 'Tidak ada hasil pencarian'}
@@ -441,6 +503,7 @@ export function StudentsPage() {
                     </th>
                     <th className="py-2">NIS</th>
                     <th className="py-2">Nama</th>
+                    <th className="py-2 w-16">Foto</th>
                     <th className="py-2">Kelas</th>
                     <th className="py-2">Status</th>
                     <th className="py-2 text-right">Aksi</th>
@@ -458,6 +521,27 @@ export function StudentsPage() {
                         <span className="block text-xs text-slate-500">{student.nisn ?? 'NISN kosong'}</span>
                       </td>
                       <td className="py-2">
+                        {studentPhotoUrl(student.photo_path) ? (
+                          <img
+                            src={studentPhotoUrl(student.photo_path) ?? undefined}
+                            alt={`Foto ${student.full_name}`}
+                            className="h-12 w-10 rounded-lg object-cover ring-1 ring-slate-200"
+                          />
+                        ) : (
+                          <span
+                            className="flex h-12 w-10 items-center justify-center rounded-lg bg-brand-50 font-heading text-xs font-bold text-brand-700 ring-1 ring-brand-100"
+                            aria-hidden
+                          >
+                            {student.full_name
+                              .trim()
+                              .split(/\s+/)
+                              .slice(0, 2)
+                              .map((word) => word.charAt(0).toUpperCase())
+                              .join('')}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2">
                         {data.classes.find((item) => item.id === student.class_id)?.name ?? '-'}
                       </td>
                       <td className="py-2">
@@ -467,6 +551,14 @@ export function StudentsPage() {
                       </td>
                       <td className="py-2 text-right">
                         <div className="inline-flex items-center gap-1">
+                          <Button variant="ghost" onClick={() => pickPhoto(student)} loading={photoBusyId === student.id} aria-label={`Unggah foto ${student.full_name}`}>
+                            <Camera className="h-4 w-4" /> Foto
+                          </Button>
+                          {student.photo_path && (
+                            <Button variant="ghost" onClick={() => void removePhoto(student)} aria-label={`Hapus foto ${student.full_name}`} disabled={photoBusyId === student.id} className="text-rose-700 hover:bg-rose-50">
+                              <X className="h-4 w-4" />
+                            </Button>
+                          )}
                           <Button variant="ghost" onClick={() => setHistoryStudentId(student.id)} aria-label={`Riwayat ${student.full_name}`}>
                             <History className="h-4 w-4" /> Riwayat
                           </Button>

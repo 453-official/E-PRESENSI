@@ -7,6 +7,7 @@ import {
   type CardTemplate
 } from '../lib/cardTemplate';
 import { StudentCard, type CardPrintItem } from './StudentCard';
+import { StudentCardBack } from './StudentCardBack';
 
 interface CardPrintSheetProps {
   items: CardPrintItem[];
@@ -32,12 +33,24 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
   const scale = Math.min(1, usableWidth / gridWidth, usableHeight / gridHeight);
   const slotWidth = card.widthMm * scale;
   const slotHeight = card.heightMm * scale;
-  const pages = chunkCards(items, template.cardsPerPage);
+  const chunks = chunkCards(items, template.cardsPerPage);
+  const sheetPages =
+    template.printMode === 'front-back'
+      ? chunks.flatMap((chunk) => [
+          { items: chunk, side: 'front' as const },
+          { items: chunk, side: 'back' as const }
+        ])
+      : chunks.map((chunk) => ({ items: chunk, side: 'front' as const }));
+  const fontFaceCss = template.customFontFace
+    ? `@font-face{font-family:'KartuCustom';src:url("${template.customFontFace.dataUrl}") format("${template.customFontFace.format}");font-weight:400;font-style:normal;}`
+    : '';
 
   return createPortal(
     <div className="print-sheet-root">
-      <style>{`@page { size: ${page.widthMm}mm ${page.heightMm}mm; margin: 0; }`}</style>
-      {pages.map((pageItems, pageIndex) => (
+      <style>{`@page { size: ${page.widthMm}mm ${page.heightMm}mm; margin: 0; }${fontFaceCss}`}</style>
+      {sheetPages.map((sheetPage, pageIndex) => {
+        const pageItems = sheetPage.items;
+        return (
         <div
           key={pageIndex}
           className="print-page"
@@ -52,12 +65,12 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
             gap: `${template.gapMm * scale}mm`,
             justifyContent: 'center',
             alignContent: 'start',
-            breakAfter: pageIndex === pages.length - 1 ? 'auto' : 'page'
+            breakAfter: pageIndex === sheetPages.length - 1 ? 'auto' : 'page'
           }}
         >
           {pageItems.map((item) => (
             <div
-              key={`${item.qr.id}-${pageIndex}`}
+              key={`${item.qr.id}-${sheetPage.side}-${pageIndex}`}
               className="print-card-slot"
               style={{
                 boxSizing: 'border-box',
@@ -78,19 +91,31 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
                   transformOrigin: 'top left'
                 }}
               >
-                <StudentCard
-                  student={item.student}
-                  qr={item.qr}
-                  classNameLabel={item.classNameLabel}
-                  template={template}
-                  schoolName={schoolName}
-                  logoUrl={logoUrl}
-                />
+                {sheetPage.side === 'back' ? (
+                  <StudentCardBack
+                    student={item.student}
+                    qr={item.qr}
+                    classNameLabel={item.classNameLabel}
+                    template={template}
+                    schoolName={schoolName}
+                    logoUrl={logoUrl}
+                  />
+                ) : (
+                  <StudentCard
+                    student={item.student}
+                    qr={item.qr}
+                    classNameLabel={item.classNameLabel}
+                    template={template}
+                    schoolName={schoolName}
+                    logoUrl={logoUrl}
+                  />
+                )}
               </div>
             </div>
           ))}
         </div>
-      ))}
+        );
+      })}
     </div>,
     document.body
   );

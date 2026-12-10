@@ -1,7 +1,15 @@
 import { todayInJakarta } from './time';
 import type { Student } from './types';
 
-export type CardSizePreset = 'id-card' | 'card-small' | 'card-large' | 'custom';
+export type CardSizePreset =
+  | 'id-card'
+  | 'card-small'
+  | 'card-large'
+  | 'card-mini'
+  | 'name-tag'
+  | 'square'
+  | 'a6'
+  | 'custom';
 export type CardOrientation = 'landscape' | 'portrait';
 export type CardBackgroundStyle = 'solid' | 'gradient' | 'image';
 export type BackgroundImageFit = 'cover' | 'contain' | 'stretch';
@@ -38,10 +46,31 @@ export type CardFont =
   | 'impact'
   | 'lucidaHand'
   | 'cursive'
+  | 'poppins'
+  | 'montserrat'
+  | 'roboto'
+  | 'nunito'
+  | 'quicksand'
+  | 'dmSans'
+  | 'playfair'
+  | 'lora'
+  | 'oswald'
+  | 'bebas'
+  | 'pacifico'
+  | 'caveat'
   | 'custom';
 export type PageFormat = 'A4' | 'F4' | 'Letter';
 export type PageOrientation = 'portrait' | 'landscape';
 export type QrErrorCorrection = 'L' | 'M' | 'Q' | 'H';
+export type PhotoShape = 'rounded' | 'circle' | 'square';
+export type PrintMode = 'front' | 'front-back';
+
+/** Font khusus yang diunggah admin (disimpan sebagai data URL di template). */
+export interface CustomFontFace {
+  family: 'KartuCustom';
+  format: 'woff2' | 'woff' | 'truetype' | 'opentype';
+  dataUrl: string;
+}
 
 /** Seluruh pengaturan tampilan kartu. Disimpan lokal di perangkat (localStorage). */
 export interface CardTemplate {
@@ -108,6 +137,25 @@ export interface CardTemplate {
   cutMarks: boolean;
   textStyles: Record<CardTextElement, TextStyle>;
   customTexts: CustomTextItem[];
+  showPhoto: boolean;
+  photoShape: PhotoShape;
+  photoWidthMm: number;
+  photoOffsetXmm: number;
+  photoOffsetYmm: number;
+  photoBorder: boolean;
+  printMode: PrintMode;
+  backBackgroundStyle: CardBackgroundStyle;
+  backBackgroundColor: string;
+  backBackgroundGradientTo: string;
+  backBackgroundImageDataUrl: string | null;
+  backBackgroundImageOpacity: number;
+  backBackgroundImageFit: BackgroundImageFit;
+  backTitleText: string;
+  backBodyText: string;
+  showBackLogo: boolean;
+  showBackSchoolName: boolean;
+  showBackIdentity: boolean;
+  customFontFace: CustomFontFace | null;
 }
 
 export const CARD_TEMPLATE_STORAGE_KEY = 'presensi-card-template-v1';
@@ -118,10 +166,17 @@ export const CARD_SIZE_PRESETS: Record<
 > = {
   'id-card': { label: 'Kartu ID · 85,6 × 54 mm (kartu ATM)', widthMm: 85.6, heightMm: 54 },
   'card-small': { label: 'Kartu kecil · 70 × 45 mm', widthMm: 70, heightMm: 45 },
-  'card-large': { label: 'Kartu besar · 100 × 65 mm', widthMm: 100, heightMm: 65 }
+  'card-large': { label: 'Kartu besar · 100 × 65 mm', widthMm: 100, heightMm: 65 },
+  'card-mini': { label: 'Kartu mini · 60 × 40 mm (gantungan)', widthMm: 60, heightMm: 40 },
+  'name-tag': { label: 'Name tag · 100 × 70 mm', widthMm: 100, heightMm: 70 },
+  'square': { label: 'Persegi · 75 × 75 mm', widthMm: 75, heightMm: 75 },
+  'a6': { label: 'Kartu A6 · 148 × 105 mm', widthMm: 148, heightMm: 105 }
 };
 
-/** Font sistem (tanpa unduhan) agar pratinjau dan cetak tetap konsisten saat offline. */
+/**
+ * Font sistem selalu tersedia offline. Font Google (Poppins, Montserrat, dst.) dimuat
+ * dari index.html saat daring dan otomatis turun ke font sistem bila offline.
+ */
 export const CARD_FONTS: Record<CardFont, { label: string; stack: string; group: FontGroup }> = {
   sans: { label: 'Sans-serif modern', stack: 'ui-sans-serif, system-ui, Arial, sans-serif', group: 'Sans-serif' },
   system: { label: 'Sistem perangkat', stack: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', group: 'Sans-serif' },
@@ -149,6 +204,18 @@ export const CARD_FONTS: Record<CardFont, { label: string; stack: string; group:
   impact: { label: 'Impact (tebal)', stack: 'Impact, "Arial Black", "Franklin Gothic Bold", sans-serif', group: 'Display' },
   lucidaHand: { label: 'Lucida Handwriting', stack: '"Lucida Handwriting", "Apple Chancery", cursive', group: 'Display' },
   cursive: { label: 'Cursive / tulisan tangan', stack: '"Brush Script MT", "Segoe Script", cursive', group: 'Display' },
+  poppins: { label: 'Poppins (Google)', stack: "'Poppins', ui-sans-serif, system-ui, sans-serif", group: 'Sans-serif' },
+  montserrat: { label: 'Montserrat (Google)', stack: "'Montserrat', ui-sans-serif, system-ui, sans-serif", group: 'Sans-serif' },
+  roboto: { label: 'Roboto (Google)', stack: "'Roboto', Arial, sans-serif", group: 'Sans-serif' },
+  nunito: { label: 'Nunito (Google)', stack: "'Nunito', ui-sans-serif, sans-serif", group: 'Sans-serif' },
+  quicksand: { label: 'Quicksand (Google)', stack: "'Quicksand', ui-sans-serif, sans-serif", group: 'Sans-serif' },
+  dmSans: { label: 'DM Sans (Google)', stack: "'DM Sans', ui-sans-serif, sans-serif", group: 'Sans-serif' },
+  playfair: { label: 'Playfair Display (Google)', stack: "'Playfair Display', Georgia, serif", group: 'Serif' },
+  lora: { label: 'Lora (Google)', stack: "'Lora', Georgia, serif", group: 'Serif' },
+  oswald: { label: 'Oswald (Google)', stack: "'Oswald', 'Arial Narrow', sans-serif", group: 'Display' },
+  bebas: { label: 'Bebas Neue (Google)', stack: "'Bebas Neue', Impact, sans-serif", group: 'Display' },
+  pacifico: { label: 'Pacifico (naskah)', stack: "'Pacifico', cursive", group: 'Display' },
+  caveat: { label: 'Caveat (tulis tangan)', stack: "'Caveat', cursive", group: 'Display' },
   custom: { label: 'Font sendiri…', stack: 'Verdana, Geneva, sans-serif', group: 'Khusus' }
 };
 
@@ -346,12 +413,232 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   cardsPerPage: 4,
   pageMarginMm: 10,
   gapMm: 5,
-  cutMarks: true
+  cutMarks: true,
+  showPhoto: false,
+  photoShape: 'rounded',
+  photoWidthMm: 18,
+  photoOffsetXmm: 4,
+  photoOffsetYmm: 4,
+  photoBorder: true,
+  printMode: 'front',
+  backBackgroundStyle: 'gradient',
+  backBackgroundColor: '#101e46',
+  backBackgroundGradientTo: '#1e4fd6',
+  backBackgroundImageDataUrl: null,
+  backBackgroundImageOpacity: 0.35,
+  backBackgroundImageFit: 'cover',
+  backTitleText: 'TENTANG KARTU INI',
+  backBodyText:
+    'Kartu ini adalah identitas resmi presensi siswa {school}. Bawa dan tunjukkan kartu ini ke kamera saat presensi masuk dan pulang. Bila kartu hilang, segera laporkan ke wali kelas.',
+  showBackLogo: true,
+  showBackSchoolName: true,
+  showBackIdentity: true,
+  customFontFace: null
 };
 
 const HEX_COLOR = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
 /** Batas aman data URL agar tidak melebihi kuota localStorage browser. */
 export const MAX_BACKGROUND_DATA_URL = 2_500_000;
+export const MAX_FONT_DATA_URL = 1_500_000;
+
+/** Warna teks per elemen untuk preset model (judul, nama, pendukung). */
+function presetTextColors(title: string, name: string, muted: string): Record<CardTextElement, string> {
+  return {
+    schoolName: muted,
+    title,
+    name,
+    nis: muted,
+    nisn: muted,
+    className: title,
+    codeLabel: muted,
+    payload: muted,
+    footer: muted,
+    extra1: muted,
+    extra2: muted,
+    extra3: muted
+  };
+}
+
+export interface CardTemplatePreset {
+  id: string;
+  label: string;
+  description: string;
+  swatch: [string, string];
+  patch: Partial<CardTemplate>;
+}
+
+/** Model kartu bawaan berbasis data (bukan gambar), sehingga ringan dan mudah diubah lagi. */
+export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
+  {
+    id: 'royal-sekolah',
+    label: 'Royal Sekolah',
+    description: 'Gradasi navy ke biru royal khas website sekolah, dengan pas foto.',
+    swatch: ['#101e46', '#1e4fd6'],
+    patch: {
+      backgroundStyle: 'gradient',
+      backgroundColor: '#101e46',
+      backgroundGradientTo: '#1e4fd6',
+      accentColor: '#5cc8f2',
+      textColor: '#ffffff',
+      mutedTextColor: '#c3d9fc',
+      borderColor: '#5cc8f2',
+      qrColor: '#0a1533',
+      fontFamily: 'poppins',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#5cc8f2', '#ffffff', '#c3d9fc')
+    }
+  },
+  {
+    id: 'terang-bersih',
+    label: 'Terang Bersih',
+    description: 'Latar putih bersih dan teks gelap, paling hemat tinta.',
+    swatch: ['#ffffff', '#1e4fd6'],
+    patch: {
+      backgroundStyle: 'solid',
+      backgroundColor: '#ffffff',
+      backgroundGradientTo: '#ffffff',
+      accentColor: '#1e4fd6',
+      textColor: '#0f172a',
+      mutedTextColor: '#52607a',
+      borderColor: '#dbe4f5',
+      qrColor: '#0a1533',
+      fontFamily: 'dmSans',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#1e4fd6', '#0f172a', '#52607a')
+    }
+  },
+  {
+    id: 'emas-premium',
+    label: 'Emas Premium',
+    description: 'Navy dalam dengan aksen emas, kesan resmi dan mewah.',
+    swatch: ['#0a1533', '#d9a521'],
+    patch: {
+      backgroundStyle: 'gradient',
+      backgroundColor: '#0a1533',
+      backgroundGradientTo: '#16224a',
+      accentColor: '#d9a521',
+      textColor: '#f8f3e3',
+      mutedTextColor: '#d6c491',
+      borderColor: '#d9a521',
+      qrColor: '#0a1533',
+      fontFamily: 'playfair',
+      showPhoto: true,
+      photoShape: 'circle',
+      photoBorder: true,
+      textColors: presetTextColors('#d9a521', '#f8f3e3', '#d6c491')
+    }
+  },
+  {
+    id: 'minimal-monokrom',
+    label: 'Minimal Monokrom',
+    description: 'Hitam-putih sederhana, cocok untuk fotokopi.',
+    swatch: ['#ffffff', '#111827'],
+    patch: {
+      backgroundStyle: 'solid',
+      backgroundColor: '#ffffff',
+      backgroundGradientTo: '#ffffff',
+      accentColor: '#111827',
+      textColor: '#111827',
+      mutedTextColor: '#6b7280',
+      borderColor: '#e5e7eb',
+      qrColor: '#000000',
+      fontFamily: 'roboto',
+      showPhoto: false,
+      textColors: presetTextColors('#111827', '#111827', '#6b7280')
+    }
+  },
+  {
+    id: 'ceria-pastel',
+    label: 'Ceria Pastel',
+    description: 'Biru muda lembut dengan aksen oranye ceria.',
+    swatch: ['#e0f2fe', '#f59e42'],
+    patch: {
+      backgroundStyle: 'gradient',
+      backgroundColor: '#e0f2fe',
+      backgroundGradientTo: '#dbeafe',
+      accentColor: '#f59e42',
+      textColor: '#0f172a',
+      mutedTextColor: '#475569',
+      borderColor: '#f59e42',
+      qrColor: '#0a1533',
+      fontFamily: 'nunito',
+      showPhoto: true,
+      photoShape: 'circle',
+      photoBorder: true,
+      textColors: presetTextColors('#c2660a', '#0f172a', '#475569')
+    }
+  },
+  {
+    id: 'klasik-serif',
+    label: 'Klasik Serif',
+    description: 'Kertas krem dengan font serif elegan.',
+    swatch: ['#f7f1e3', '#92400e'],
+    patch: {
+      backgroundStyle: 'solid',
+      backgroundColor: '#f7f1e3',
+      backgroundGradientTo: '#f7f1e3',
+      accentColor: '#92400e',
+      textColor: '#292524',
+      mutedTextColor: '#78716c',
+      borderColor: '#a16207',
+      qrColor: '#1c1917',
+      fontFamily: 'playfair',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#92400e', '#292524', '#78716c')
+    }
+  },
+  {
+    id: 'neon-gelap',
+    label: 'Neon Gelap',
+    description: 'Latar sangat gelap beraksen cyan. Kode tetap hitam di atas putih agar mudah dipindai.',
+    swatch: ['#050816', '#5cc8f2'],
+    patch: {
+      backgroundStyle: 'solid',
+      backgroundColor: '#050816',
+      backgroundGradientTo: '#050816',
+      accentColor: '#5cc8f2',
+      textColor: '#e2e8f0',
+      mutedTextColor: '#94a3b8',
+      borderColor: '#1e4fd6',
+      qrBackgroundColor: '#ffffff',
+      qrColor: '#050816',
+      fontFamily: 'montserrat',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#5cc8f2', '#e2e8f0', '#94a3b8')
+    }
+  },
+  {
+    id: 'potret-elegan',
+    label: 'Potret Elegan',
+    description: 'Ukuran potret besar, judul display, pas foto lingkaran.',
+    swatch: ['#1e4fd6', '#d9a521'],
+    patch: {
+      sizePreset: 'card-large',
+      orientation: 'portrait',
+      backgroundStyle: 'gradient',
+      backgroundColor: '#1e4fd6',
+      backgroundGradientTo: '#5cc8f2',
+      accentColor: '#ffffff',
+      textColor: '#ffffff',
+      mutedTextColor: '#e0eaff',
+      borderColor: '#d9a521',
+      qrColor: '#0a1533',
+      fontFamily: 'bebas',
+      showPhoto: true,
+      photoShape: 'circle',
+      photoBorder: true,
+      textColors: presetTextColors('#ffffff', '#ffffff', '#e0eaff')
+    }
+  }
+];
 
 function numberIn(value: unknown, min: number, max: number, fallback: number): number {
   const parsed = typeof value === 'number' ? value : Number(value);
@@ -443,7 +730,11 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
 /** Menggabungkan pengaturan tersimpan dengan bawaan, sekaligus membatasi nilai berbahaya. */
 export function normalizeCardTemplate(input: Partial<CardTemplate> | null | undefined): CardTemplate {
   const value = input ?? {};
-  const sizes = oneOf(value.sizePreset, ['id-card', 'card-small', 'card-large', 'custom'] as const, 'id-card');
+  const sizes = oneOf(
+    value.sizePreset,
+    ['id-card', 'card-small', 'card-large', 'card-mini', 'name-tag', 'square', 'a6', 'custom'] as const,
+    'id-card'
+  );
   const preset = sizes === 'custom' ? null : CARD_SIZE_PRESETS[sizes];
   const pageSize = oneOf(value.pageFormat, ['A4', 'F4', 'Letter'] as const, 'A4');
   const globalFont = oneOf(value.fontFamily, Object.keys(CARD_FONTS) as CardFont[], 'sans');
@@ -573,7 +864,57 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     gapMm: numberIn(value.gapMm, 0, 20, DEFAULT_CARD_TEMPLATE.gapMm),
     cutMarks: boolOr(value.cutMarks, DEFAULT_CARD_TEMPLATE.cutMarks),
     textStyles,
-    customTexts
+    customTexts,
+    showPhoto: boolOr(value.showPhoto, DEFAULT_CARD_TEMPLATE.showPhoto),
+    photoShape: oneOf(value.photoShape, ['rounded', 'circle', 'square'] as const, DEFAULT_CARD_TEMPLATE.photoShape),
+    photoWidthMm: numberIn(value.photoWidthMm, 8, 60, DEFAULT_CARD_TEMPLATE.photoWidthMm),
+    photoOffsetXmm: numberIn(value.photoOffsetXmm, 0, 80, DEFAULT_CARD_TEMPLATE.photoOffsetXmm),
+    photoOffsetYmm: numberIn(value.photoOffsetYmm, 0, 80, DEFAULT_CARD_TEMPLATE.photoOffsetYmm),
+    photoBorder: boolOr(value.photoBorder, DEFAULT_CARD_TEMPLATE.photoBorder),
+    printMode: oneOf(value.printMode, ['front', 'front-back'] as const, DEFAULT_CARD_TEMPLATE.printMode),
+    backBackgroundStyle: oneOf(
+      value.backBackgroundStyle,
+      ['solid', 'gradient', 'image'] as const,
+      DEFAULT_CARD_TEMPLATE.backBackgroundStyle
+    ),
+    backBackgroundColor: colorOr(value.backBackgroundColor, DEFAULT_CARD_TEMPLATE.backBackgroundColor),
+    backBackgroundGradientTo: colorOr(value.backBackgroundGradientTo, DEFAULT_CARD_TEMPLATE.backBackgroundGradientTo),
+    backBackgroundImageDataUrl:
+      typeof value.backBackgroundImageDataUrl === 'string' &&
+      value.backBackgroundImageDataUrl.startsWith('data:image/') &&
+      value.backBackgroundImageDataUrl.length <= MAX_BACKGROUND_DATA_URL
+        ? value.backBackgroundImageDataUrl
+        : null,
+    backBackgroundImageOpacity: numberIn(
+      value.backBackgroundImageOpacity,
+      0.05,
+      1,
+      DEFAULT_CARD_TEMPLATE.backBackgroundImageOpacity
+    ),
+    backBackgroundImageFit: oneOf(
+      value.backBackgroundImageFit,
+      ['cover', 'contain', 'stretch'] as const,
+      DEFAULT_CARD_TEMPLATE.backBackgroundImageFit
+    ),
+    backTitleText: textOr(value.backTitleText, DEFAULT_CARD_TEMPLATE.backTitleText),
+    backBodyText:
+      typeof value.backBodyText === 'string' ? value.backBodyText.slice(0, 600) : DEFAULT_CARD_TEMPLATE.backBodyText,
+    showBackLogo: boolOr(value.showBackLogo, DEFAULT_CARD_TEMPLATE.showBackLogo),
+    showBackSchoolName: boolOr(value.showBackSchoolName, DEFAULT_CARD_TEMPLATE.showBackSchoolName),
+    showBackIdentity: boolOr(value.showBackIdentity, DEFAULT_CARD_TEMPLATE.showBackIdentity),
+    customFontFace: (() => {
+      const face = value.customFontFace;
+      if (
+        face &&
+        typeof face.dataUrl === 'string' &&
+        face.dataUrl.startsWith('data:') &&
+        face.dataUrl.length <= MAX_FONT_DATA_URL &&
+        (face.format === 'woff2' || face.format === 'woff' || face.format === 'truetype' || face.format === 'opentype')
+      ) {
+        return { family: 'KartuCustom' as const, format: face.format, dataUrl: face.dataUrl };
+      }
+      return null;
+    })()
   };
 }
 

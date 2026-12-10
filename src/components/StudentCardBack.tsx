@@ -1,0 +1,171 @@
+import {
+  cardDimensions,
+  cardFontStack,
+  cardTextVariables,
+  renderCardText,
+  type CardTemplate
+} from '../lib/cardTemplate';
+import type { QrCodeRow, Student } from '../lib/types';
+import { FittingText } from './FittingText';
+
+interface StudentCardBackProps {
+  student: Student;
+  qr: QrCodeRow;
+  classNameLabel: string;
+  template: CardTemplate;
+  schoolName: string;
+  logoUrl: string | null;
+}
+
+/** Sisi belakang kartu: identitas sekolah, teks penjelasan, dan identitas siswa. */
+export function StudentCardBack({ student, qr, classNameLabel, template, schoolName, logoUrl }: StudentCardBackProps) {
+  const { widthMm, heightMm } = cardDimensions(template);
+  const variables = cardTextVariables({
+    schoolName,
+    student,
+    classNameLabel,
+    startDate: template.startDate,
+    endDate: template.endDate,
+    dateFormat: template.dateFormat
+  });
+  const background =
+    template.backBackgroundStyle === 'gradient'
+      ? `linear-gradient(135deg, ${template.backBackgroundColor}, ${template.backBackgroundGradientTo})`
+      : template.backBackgroundColor;
+  const heightPx = heightMm * 3.7795;
+
+  return (
+    <div
+      style={{
+        boxSizing: 'border-box',
+        position: 'relative',
+        width: `${widthMm}mm`,
+        height: `${heightMm}mm`,
+        overflow: 'hidden',
+        background,
+        border: `${template.borderWidth}px solid ${template.borderColor}`,
+        borderRadius: `${template.borderRadius}px`,
+        fontFamily: cardFontStack(template)
+      }}
+    >
+      {template.backBackgroundStyle === 'image' && template.backBackgroundImageDataUrl && (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: `url("${template.backBackgroundImageDataUrl}")`,
+            backgroundSize:
+              template.backBackgroundImageFit === 'stretch'
+                ? '100% 100%'
+                : template.backBackgroundImageFit === 'contain'
+                  ? 'contain'
+                  : 'cover',
+            backgroundPosition: 'center',
+            backgroundRepeat: 'no-repeat',
+            opacity: template.backBackgroundImageOpacity,
+            pointerEvents: 'none'
+          }}
+        />
+      )}
+
+      <div
+        style={{
+          boxSizing: 'border-box',
+          position: 'relative',
+          zIndex: 1,
+          width: '100%',
+          height: '100%',
+          padding: `${Math.min(4, heightMm / 12)}mm ${Math.min(4, widthMm / 16)}mm`,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '2.5mm',
+          textAlign: 'center',
+          color: template.textColor
+        }}
+      >
+        {template.showBackLogo && logoUrl && (
+          <img
+            src={logoUrl}
+            alt=""
+            style={{
+              width: '12mm',
+              height: '12mm',
+              objectFit: 'contain',
+              background: '#fff',
+              borderRadius: '2mm',
+              padding: '1mm',
+              boxSizing: 'border-box',
+              flexShrink: 0
+            }}
+          />
+        )}
+
+        {template.showBackSchoolName && (
+          <div
+            style={{
+              fontSize: `${Math.max(9, template.titleFontSize)}px`,
+              fontWeight: 700,
+              color: template.textColor,
+              lineHeight: 1.25
+            }}
+          >
+            {renderCardText(template.schoolNameText, variables)}
+          </div>
+        )}
+
+        {template.backTitleText.trim() && (
+          <div
+            style={{
+              fontSize: `${Math.max(8, template.detailFontSize)}px`,
+              fontWeight: 700,
+              letterSpacing: '0.12em',
+              color: template.accentColor,
+              textTransform: 'uppercase'
+            }}
+          >
+            {renderCardText(template.backTitleText, variables)}
+          </div>
+        )}
+
+        {template.backBodyText.trim() && (
+          <FittingText
+            text={renderCardText(template.backBodyText, variables)}
+            baseSize={template.detailFontSize}
+            fontFamily={cardFontStack(template)}
+            color={template.mutedTextColor}
+            maxHeight={Math.max(24, heightPx * 0.34)}
+            minSize={6}
+            textAlign="center"
+          />
+        )}
+
+        {template.showBackIdentity && (
+          <div style={{ marginTop: 'auto', width: '100%', borderTop: `0.3mm solid ${template.borderColor}`, paddingTop: '2mm' }}>
+            <div style={{ fontSize: `${Math.max(9, template.detailFontSize + 1)}px`, fontWeight: 700, color: template.textColor }}>
+              {student.full_name}
+            </div>
+            <div style={{ fontSize: `${Math.max(7, template.detailFontSize - 1)}px`, color: template.mutedTextColor }}>
+              {student.nis ? `NIS ${student.nis}` : ''}
+              {student.nis && classNameLabel ? ' · ' : ''}
+              {classNameLabel}
+            </div>
+            <div
+              style={{
+                fontFamily: "'Courier New', monospace",
+                fontSize: '6px',
+                color: template.mutedTextColor,
+                wordBreak: 'break-all',
+                marginTop: '1mm'
+              }}
+            >
+              {qr.payload}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

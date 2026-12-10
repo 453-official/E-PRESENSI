@@ -40,6 +40,7 @@ export interface Student {
   gender: 'male' | 'female' | null;
   date_of_birth: string | null;
   is_active: boolean;
+  photo_path: string | null;
 }
 
 export interface QrCodeRow {

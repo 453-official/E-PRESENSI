@@ -16,6 +16,7 @@ import {
   type CardTemplate
 } from '../lib/cardTemplate';
 import type { QrCodeRow, Student } from '../lib/types';
+import { studentPhotoUrl } from '../lib/school';
 import { CardBarcode } from './CardBarcode';
 import { FittingText } from './FittingText';
 
@@ -42,6 +43,15 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
     endDate: template.endDate,
     dateFormat: template.dateFormat
   });
+  const photoUrl = studentPhotoUrl(student.photo_path);
+  const photoInitials =
+    student.full_name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => word.charAt(0).toUpperCase())
+      .join('') || '?';
+
   const background =
     template.backgroundStyle === 'gradient'
       ? `linear-gradient(135deg, ${template.backgroundColor}, ${template.backgroundGradientTo})`
@@ -400,6 +410,43 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
           />
         ); })}
       </div>
+
+      {/* Pas foto — diposisikan manual dari tepi kanan atas, rasio 3:4 */}
+      {template.showPhoto && (
+        <div
+          style={{
+            position: 'absolute',
+            top: `${template.photoOffsetYmm}mm`,
+            right: `${template.photoOffsetXmm}mm`,
+            width: `${template.photoWidthMm}mm`,
+            height: `${(template.photoWidthMm * 4) / 3}mm`,
+            borderRadius: template.photoShape === 'circle' ? '50%' : template.photoShape === 'rounded' ? '12%' : '0',
+            overflow: 'hidden',
+            border: template.photoBorder ? `0.6mm solid ${template.accentColor}` : 'none',
+            boxSizing: 'border-box',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'linear-gradient(160deg, #dbe7fd, #5cc8f2)',
+            zIndex: 4
+          }}
+        >
+          {photoUrl ? (
+            <img src={photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ) : (
+            <span
+              style={{
+                fontFamily: cardFontStack(template),
+                fontWeight: 700,
+                color: template.accentColor,
+                fontSize: `${Math.max(8, template.photoWidthMm * 0.55)}px`
+              }}
+            >
+              {photoInitials}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Teks bebas (kustom) — diposisikan manual */}
       {(template.customTexts ?? []).filter((ct) => ct.visible && ct.text.trim()).map((ct) => (

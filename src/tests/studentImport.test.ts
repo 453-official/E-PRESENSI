@@ -34,7 +34,8 @@ const existing: Student[] = [
     class_id: 'class-7a',
     gender: 'male',
     date_of_birth: '2009-01-01',
-    is_active: true
+    is_active: true,
+    photo_path: null
   }
 ];
 

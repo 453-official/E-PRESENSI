@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'r
 import { ChevronDown, Printer, RefreshCw, Search } from 'lucide-react';
 import { CardPrintSheet } from '../../components/CardPrintSheet';
 import { StudentCard, type CardPrintItem } from '../../components/StudentCard';
+import { StudentCardBack } from '../../components/StudentCardBack';
 import {
   Badge,
   Button,
@@ -22,6 +23,7 @@ import {
   CARD_DATE_FORMATS,
   CARD_FONTS,
   CARD_PER_PAGE_OPTIONS,
+  CARD_TEMPLATE_PRESETS,
   CARD_SIZE_PRESETS,
   CARD_TEXT_ELEMENTS,
   FONT_GROUPS,
@@ -41,6 +43,14 @@ import { imageFileToDataUrl } from '../../lib/cardImage';
 import { getClasses, getQrCodes, getStudents } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { formatDateTimeJakarta } from '../../lib/time';
+
+const MY_PRESETS_KEY = 'presensi-card-model-saya-v1';
+
+interface MyPreset {
+  id: string;
+  name: string;
+  patch: Partial<import('../../lib/cardTemplate').CardTemplate>;
+}
 
 function ToggleField({
   label,
@@ -240,6 +250,25 @@ export function QrCodesPage() {
   const [search, setSearch] = useState('');
   const [openSection, setOpenSection] = useState('ukuran');
   const [elementKey, setElementKey] = useState<CardTextElement>(CARD_TEXT_ELEMENTS[0].key);
+  const [presetName, setPresetName] = useState('');
+  const [fontError, setFontError] = useState<string | null>(null);
+  const [myPresets, setMyPresets] = useState<MyPreset[]>(() => {
+    try {
+      const parsed = JSON.parse(window.localStorage.getItem(MY_PRESETS_KEY) ?? '[]') as unknown;
+      return Array.isArray(parsed)
+        ? parsed.filter(
+            (item): item is MyPreset =>
+              !!item &&
+              typeof item === 'object' &&
+              typeof (item as MyPreset).name === 'string' &&
+              typeof (item as MyPreset).id === 'string' &&
+              typeof (item as MyPreset).patch === 'object'
+          )
+        : [];
+    } catch {
+      return [];
+    }
+  });
   const previewRef = useRef<HTMLDivElement>(null);
 
   const activeCodes = data?.codes.filter((code) => code.is_active) ?? [];
@@ -304,6 +333,72 @@ export function QrCodesPage() {
     }
   };
 
+  const handleBackBackgroundImage = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setImageError(null);
+    setImageBusy(true);
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      update({ backBackgroundImageDataUrl: dataUrl, backBackgroundStyle: 'image' });
+    } catch (caught) {
+      setImageError(errorMessage(caught));
+    } finally {
+      event.target.value = '';
+      setImageBusy(false);
+    }
+  };
+
+  const handleCustomFont = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setFontError(null);
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    const format =
+      ext === 'woff2' ? 'woff2' : ext === 'woff' ? 'woff' : ext === 'ttf' ? 'truetype' : ext === 'otf' ? 'opentype' : null;
+    if (!format) {
+      setFontError('Format font harus .woff, .woff2, .ttf, atau .otf.');
+      return;
+    }
+    if (file.size > 1_500_000) {
+      setFontError('Berkas font terlalu besar (maksimal 1,5 MB).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result ?? '');
+      if (!dataUrl.startsWith('data:')) {
+        setFontError('Font tidak dapat dibaca.');
+        return;
+      }
+      update({
+        customFontFace: { family: 'KartuCustom', format, dataUrl },
+        fontFamily: 'custom',
+        customFontStack: "'KartuCustom', sans-serif"
+      });
+    };
+    reader.onerror = () => setFontError('Font tidak dapat dibaca.');
+    reader.readAsDataURL(file);
+  };
+
+  const persistMyPresets = (list: MyPreset[]) => {
+    setMyPresets(list);
+    try {
+      window.localStorage.setItem(MY_PRESETS_KEY, JSON.stringify(list));
+    } catch {
+      // Penyimpanan penuh: model tetap berlaku selama halaman terbuka.
+    }
+  };
+
+  const saveMyPreset = () => {
+    const name = presetName.trim();
+    if (!name) return;
+    const { backgroundImageDataUrl: _bg, backBackgroundImageDataUrl: _backBg, customFontFace: _font, ...patch } = template;
+    persistMyPresets([...myPresets, { id: `mine-${Date.now()}`, name, patch }]);
+    setPresetName('');
+  };
+
   const issue = async (studentId: string) => {
     setBusyId(studentId);
     setActionError(null);
@@ -331,7 +426,7 @@ export function QrCodesPage() {
           </Button>
         }
       />
-      <ErrorBanner message={error ?? actionError ?? imageError} />
+      <ErrorBanner message={error ?? actionError ?? imageError ?? fontError} />
       {loading && <LoadingState />}
       {!loading && data && (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
@@ -445,6 +540,25 @@ export function QrCodesPage() {
                     </div>
                   )}
             </div>
+            {template.printMode === 'front-back' && printItems[0] && (
+              <div className="mt-3">
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Sisi belakang (contoh)
+                </p>
+                <div className="overflow-x-auto">
+                  <div className="w-max shadow-md">
+                    <StudentCardBack
+                      student={printItems[0].student}
+                      qr={printItems[0].qr}
+                      classNameLabel={printItems[0].classNameLabel}
+                      template={template}
+                      schoolName={schoolName}
+                      logoUrl={logoUrl}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
             {printItems.length > 3 && (
               <p className="mt-2 text-xs text-slate-500">
                 Menampilkan 3 kartu pertama. {printItems.length - 3} kartu lain tetap ikut dicetak.
@@ -471,6 +585,74 @@ export function QrCodesPage() {
               <Button variant="secondary" onClick={reset}>
                 Kembalikan bawaan
               </Button>
+            </div>
+
+            <div className="mt-4">
+              <h3 className="font-heading text-sm font-bold text-slate-800">Model kartu bawaan</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Sekali klik untuk menerapkan. Semua model berbasis data (tanpa gambar berat) dan tetap bisa diubah lagi
+                di bawah.
+              </p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {CARD_TEMPLATE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => update(preset.patch)}
+                    className="group rounded-2xl border border-slate-200 bg-white/80 p-3 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-glow"
+                  >
+                    <span className="flex items-center gap-1.5" aria-hidden>
+                      <span className="h-4 w-4 rounded-full ring-1 ring-black/10" style={{ background: preset.swatch[0] }} />
+                      <span className="h-4 w-4 rounded-full ring-1 ring-black/10" style={{ background: preset.swatch[1] }} />
+                    </span>
+                    <span className="mt-1.5 block text-sm font-semibold text-slate-800 group-hover:text-brand-800">
+                      {preset.label}
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">{preset.description}</span>
+                  </button>
+                ))}
+              </div>
+
+              <h3 className="mt-5 font-heading text-sm font-bold text-slate-800">Model saya</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Simpan desain saat ini (tanpa gambar latar & font unggahan) untuk dipakai lagi di perangkat ini.
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <div className="min-w-[180px] flex-1">
+                  <TextInput
+                    value={presetName}
+                    onChange={(event) => setPresetName(event.target.value)}
+                    placeholder="Nama model, mis. Kelas 7A"
+                    aria-label="Nama model saya"
+                    maxLength={40}
+                  />
+                </div>
+                <Button variant="secondary" onClick={saveMyPreset} disabled={!presetName.trim()}>
+                  Simpan model
+                </Button>
+              </div>
+              {myPresets.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {myPresets.map((preset) => (
+                    <span
+                      key={preset.id}
+                      className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-1 pl-3 pr-1 text-xs font-semibold text-brand-800 ring-1 ring-brand-200"
+                    >
+                      <button type="button" onClick={() => update(preset.patch)} className="transition hover:text-brand-600">
+                        {preset.name}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => persistMyPresets(myPresets.filter((item) => item.id !== preset.id))}
+                        aria-label={`Hapus model ${preset.name}`}
+                        className="rounded-full px-1.5 text-brand-400 transition hover:bg-white hover:text-rose-600"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="mt-4 space-y-3">
@@ -797,6 +979,66 @@ export function QrCodesPage() {
               </TemplateSection>
 
               <TemplateSection
+                  title="Pas foto siswa"
+                  open={openSection === 'foto'}
+                  onToggle={() => setOpenSection(openSection === 'foto' ? '' : 'foto')}
+                >
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <ToggleField
+                      label="Tampilkan pas foto"
+                      checked={template.showPhoto}
+                      onChange={(showPhoto) => update({ showPhoto })}
+                    />
+                    <NumberField
+                      label="Lebar foto"
+                      unit="mm"
+                      min={8}
+                      max={60}
+                      step={0.5}
+                      value={template.photoWidthMm}
+                      onChange={(photoWidthMm) => update({ photoWidthMm })}
+                    />
+                    <NumberField
+                      label="Jarak dari kanan"
+                      unit="mm"
+                      min={0}
+                      max={80}
+                      step={0.5}
+                      value={template.photoOffsetXmm}
+                      onChange={(photoOffsetXmm) => update({ photoOffsetXmm })}
+                    />
+                    <NumberField
+                      label="Jarak dari atas"
+                      unit="mm"
+                      min={0}
+                      max={80}
+                      step={0.5}
+                      value={template.photoOffsetYmm}
+                      onChange={(photoOffsetYmm) => update({ photoOffsetYmm })}
+                    />
+                    <Field label="Bentuk foto">
+                      <SelectInput
+                        value={template.photoShape}
+                        onChange={(event) => update({ photoShape: event.target.value as typeof template.photoShape })}
+                      >
+                        <option value="rounded">Kotak membulat</option>
+                        <option value="circle">Lingkaran</option>
+                        <option value="square">Kotak</option>
+                      </SelectInput>
+                    </Field>
+                    <ToggleField
+                      label="Tampilkan bingkai foto"
+                      checked={template.photoBorder}
+                      onChange={(photoBorder) => update({ photoBorder })}
+                    />
+                  </div>
+                  <InfoBanner>
+                    Pas foto diambil dari kolom foto di <strong>Data Siswa</strong> (tombol Foto). Siswa tanpa foto
+                    tampil dengan inisial nama. Ukuran tampil mengikuti rasio pas foto 3:4.
+                  </InfoBanner>
+                </TemplateSection>
+
+                <TemplateSection
                   title="Jenis kode, font & ukuran teks"
                   open={openSection === 'kode'}
                   onToggle={() => setOpenSection(openSection === 'kode' ? '' : 'kode')}
@@ -857,6 +1099,28 @@ export function QrCodesPage() {
                     onFamilyChange={(fontFamily) => update({ fontFamily })}
                     onCustomStackChange={(customFontStack) => update({ customFontStack })}
                   />
+                  <Field
+                    label="Font khusus dari berkas (opsional)"
+                    hint="Unggah .woff/.woff2/.ttf/.otf (maks 1,5 MB). Langsung dipakai sebagai font bawaan kartu."
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="file"
+                        accept=".woff,.woff2,.ttf,.otf"
+                        aria-label="Unggah font khusus"
+                        onChange={handleCustomFont}
+                        className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
+                      />
+                      {template.customFontFace && (
+                        <>
+                          <span className="text-xs font-medium text-brand-800">Font khusus aktif di kartu</span>
+                          <Button variant="secondary" onClick={() => update({ customFontFace: null })}>
+                            Hapus font
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </Field>
                   <NumberField
                     label="Ukuran judul"
                     unit="px"
@@ -1051,11 +1315,146 @@ export function QrCodesPage() {
               </TemplateSection>
 
               <TemplateSection
+                  title="Sisi belakang kartu (bolak-balik)"
+                  open={openSection === 'belakang'}
+                  onToggle={() => setOpenSection(openSection === 'belakang' ? '' : 'belakang')}
+                >
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <Field label="Jenis background belakang">
+                      <SelectInput
+                        value={template.backBackgroundStyle}
+                        onChange={(event) =>
+                          update({ backBackgroundStyle: event.target.value as typeof template.backBackgroundStyle })
+                        }
+                      >
+                        <option value="gradient">Gradasi dua warna</option>
+                        <option value="solid">Warna polos</option>
+                        <option value="image">Gambar dari perangkat</option>
+                      </SelectInput>
+                    </Field>
+                    <ColorField
+                      label="Warna background belakang"
+                      value={template.backBackgroundColor}
+                      onChange={(backBackgroundColor) => update({ backBackgroundColor })}
+                    />
+                    {template.backBackgroundStyle === 'gradient' && (
+                      <ColorField
+                        label="Warna akhir belakang"
+                        value={template.backBackgroundGradientTo}
+                        onChange={(backBackgroundGradientTo) => update({ backBackgroundGradientTo })}
+                      />
+                    )}
+                    {template.backBackgroundStyle === 'image' && (
+                      <>
+                        <Field
+                          label="Gambar background belakang"
+                          hint="Dipilih dari HP/laptop. Otomatis dikompresi agar tetap tersimpan di perangkat."
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,image/gif"
+                              aria-label="Pilih gambar background belakang"
+                              onChange={(event) => void handleBackBackgroundImage(event)}
+                              className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
+                            />
+                            {template.backBackgroundImageDataUrl && (
+                              <>
+                                <img
+                                  src={template.backBackgroundImageDataUrl}
+                                  alt="Pratinjau background belakang"
+                                  className="h-12 w-16 rounded border border-slate-200 object-cover"
+                                />
+                                <Button variant="secondary" onClick={() => update({ backBackgroundImageDataUrl: null })}>
+                                  Hapus gambar
+                                </Button>
+                              </>
+                            )}
+                            {imageBusy && <span className="text-xs text-slate-500">Memproses gambar…</span>}
+                          </div>
+                        </Field>
+                        <Field label="Cara gambar mengisi belakang">
+                          <SelectInput
+                            value={template.backBackgroundImageFit}
+                            onChange={(event) =>
+                              update({
+                                backBackgroundImageFit: event.target.value as typeof template.backBackgroundImageFit
+                              })
+                            }
+                          >
+                            <option value="cover">Penuh (crop)</option>
+                            <option value="contain">Sesuai (tanpa crop)</option>
+                            <option value="stretch">Regangkan</option>
+                          </SelectInput>
+                        </Field>
+                        <NumberField
+                          label="Ketajaman gambar belakang"
+                          unit="%"
+                          min={5}
+                          max={100}
+                          step={5}
+                          value={Math.round(template.backBackgroundImageOpacity * 100)}
+                          onChange={(value) => update({ backBackgroundImageOpacity: value / 100 })}
+                        />
+                      </>
+                    )}
+                    <Field label="Judul belakang">
+                      <TextInput
+                        value={template.backTitleText}
+                        onChange={(event) => update({ backTitleText: event.target.value })}
+                      />
+                    </Field>
+                    <Field
+                      label="Paragraf belakang"
+                      hint="Variabel: {school}, {name}, {nis}, {nisn}, {class}, {startDate}, {endDate}."
+                    >
+                      <TextInput
+                        value={template.backBodyText}
+                        onChange={(event) => update({ backBodyText: event.target.value })}
+                      />
+                    </Field>
+                  </div>
+                  <div className="mt-4 grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <ToggleField
+                      label="Tampilkan logo di belakang"
+                      checked={template.showBackLogo}
+                      onChange={(showBackLogo) => update({ showBackLogo })}
+                    />
+                    <ToggleField
+                      label="Tampilkan nama sekolah di belakang"
+                      checked={template.showBackSchoolName}
+                      onChange={(showBackSchoolName) => update({ showBackSchoolName })}
+                    />
+                    <ToggleField
+                      label="Tampilkan identitas siswa di belakang"
+                      checked={template.showBackIdentity}
+                      onChange={(showBackIdentity) => update({ showBackIdentity })}
+                    />
+                  </div>
+                  <InfoBanner>
+                    Aktifkan mode <strong>Bolak-balik</strong> pada bagian Format cetak agar sisi belakang ikut
+                    dicetak. Teks bebas hanya tampil di sisi depan.
+                  </InfoBanner>
+                </TemplateSection>
+
+                <TemplateSection
                   title="Format cetak"
                   open={openSection === 'cetak'}
                   onToggle={() => setOpenSection(openSection === 'cetak' ? '' : 'cetak')}
                 >
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <Field
+                    label="Sisi yang dicetak"
+                    hint="Bolak-balik: halaman belakang menyusul setiap halaman depan."
+                  >
+                    <SelectInput
+                      value={template.printMode}
+                      onChange={(event) => update({ printMode: event.target.value as typeof template.printMode })}
+                    >
+                      <option value="front">Satu sisi (depan saja)</option>
+                      <option value="front-back">Bolak-balik (depan + belakang)</option>
+                    </SelectInput>
+                  </Field>
                   <Field label="Ukuran kertas">
                     <SelectInput
                       value={template.pageFormat}
@@ -1181,6 +1580,9 @@ export function QrCodesPage() {
         </div>
       )}
 
+      {template.customFontFace && (
+        <style>{`@font-face{font-family:'KartuCustom';src:url("${template.customFontFace.dataUrl}") format("${template.customFontFace.format}");font-weight:400;font-style:normal;}`}</style>
+      )}
       <CardPrintSheet
         items={printItems}
         template={template}

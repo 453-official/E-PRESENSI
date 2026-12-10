@@ -13,6 +13,13 @@ export function schoolLogoUrl(path: string | null, version?: string | null): str
   return version ? `${base}?v=${encodeURIComponent(version)}` : base;
 }
 
+/** URL publik pas foto siswa di bucket yang sama dengan logo sekolah. */
+export function studentPhotoUrl(path: string | null): string | null {
+  if (!path || !supabaseConfig.url) return null;
+  const segments = path.split('/').map((segment) => encodeURIComponent(segment));
+  return `${supabaseConfig.url}/storage/v1/object/public/${SCHOOL_ASSETS_BUCKET}/${segments.join('/')}`;
+}
+
 export function logoFileError(file: File): string | null {
   if (!ALLOWED_LOGO_TYPES.includes(file.type as (typeof ALLOWED_LOGO_TYPES)[number])) {
     return 'Logo harus berformat PNG, JPEG, atau WebP.';

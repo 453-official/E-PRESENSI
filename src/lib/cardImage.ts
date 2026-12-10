@@ -49,3 +49,29 @@ export async function imageFileToDataUrl(file: File): Promise<string> {
     URL.revokeObjectURL(url);
   }
 }
+
+/** Mengompresi pas foto menjadi JPEG maks 800px agar ringan diunggah dan dicetak. */
+export async function portraitFileToBlob(file: File): Promise<Blob> {
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    throw new Error('Format foto harus JPG, PNG, WebP, atau GIF.');
+  }
+
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await loadImage(url);
+    const scale = Math.min(1, 800 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Browser tidak mendukung pengolahan gambar.');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    if (!blob) throw new Error('Foto tidak dapat diproses.');
+    return blob;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
