@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
+  Award,
   BarChart3,
   CalendarDays,
   ClipboardCheck,
@@ -27,6 +28,7 @@ const nav = [
   { to: '/admin/classes', label: 'Data Kelas', icon: ClipboardCheck },
   { to: '/admin/academic-years', label: 'Tahun Pelajaran', icon: CalendarDays },
   { to: '/admin/qr-codes', label: 'Kartu QR Code', icon: QrCode },
+  { to: '/admin/certificates', label: 'Sertifikat', icon: Award },
   { to: '/admin/check-in', label: 'Presensi Masuk', icon: Clock3 },
   { to: '/admin/check-out', label: 'Presensi Pulang', icon: Clock3 },
   { to: '/admin/recap', label: 'Rekap Kehadiran', icon: BarChart3 },

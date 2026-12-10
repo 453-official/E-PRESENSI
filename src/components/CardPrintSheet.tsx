@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import {
   cardDimensions,
   chunkCards,
-  gridForCount,
+  effectiveGrid,
   pageDimensions,
   type CardTemplate
 } from '../lib/cardTemplate';
@@ -25,7 +25,7 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
 
   const card = cardDimensions(template);
   const page = pageDimensions(template);
-  const grid = gridForCount(template.cardsPerPage);
+  const grid = effectiveGrid(template);
   const usableWidth = Math.max(10, page.widthMm - 2 * template.pageMarginMm);
   const usableHeight = Math.max(10, page.heightMm - 2 * template.pageMarginMm);
   const gridWidth = grid.columns * card.widthMm + (grid.columns - 1) * template.gapMm;
@@ -33,7 +33,7 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
   const scale = Math.min(1, usableWidth / gridWidth, usableHeight / gridHeight);
   const slotWidth = card.widthMm * scale;
   const slotHeight = card.heightMm * scale;
-  const chunks = chunkCards(items, template.cardsPerPage);
+  const chunks = chunkCards(items, grid.count);
   const sheetPages =
     template.printMode === 'front-back'
       ? chunks.flatMap((chunk) => [

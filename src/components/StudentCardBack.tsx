@@ -1,3 +1,4 @@
+import { QRCodeSVG } from 'qrcode.react';
 import {
   cardDimensions,
   cardFontStack,
@@ -140,6 +141,26 @@ export function StudentCardBack({ student, qr, classNameLabel, template, schoolN
             minSize={6}
             textAlign="center"
           />
+        )}
+
+        {template.showBackCode && (
+          <div
+            style={{
+              background: template.qrBackgroundColor,
+              padding: '1.2mm',
+              borderRadius: '1.5mm',
+              lineHeight: 0,
+              flexShrink: 0
+            }}
+          >
+            <QRCodeSVG
+              value={qr.payload}
+              size={Math.round(template.backCodeSizeMm * 3.7795)}
+              level={template.qrErrorCorrection}
+              bgColor={template.qrBackgroundColor}
+              fgColor={template.qrColor}
+            />
+          </div>
         )}
 
         {template.showBackIdentity && (

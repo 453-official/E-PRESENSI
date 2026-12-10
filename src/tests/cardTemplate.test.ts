@@ -46,7 +46,7 @@ describe('template kartu', () => {
     });
 
     expect(result.backgroundColor).toBe(DEFAULT_CARD_TEMPLATE.backgroundColor);
-    expect(result.cardsPerPage).toBe(12);
+    expect(result.cardsPerPage).toBe(24);
     expect(result.borderWidth).toBe(0);
     expect(result.fontFamily).toBe(DEFAULT_CARD_TEMPLATE.fontFamily);
   });

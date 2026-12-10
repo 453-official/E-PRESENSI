@@ -132,6 +132,7 @@ export interface CardTemplate {
   pageFormat: PageFormat;
   pageOrientation: PageOrientation;
   cardsPerPage: number;
+  cardsPerPageAuto: boolean;
   pageMarginMm: number;
   gapMm: number;
   cutMarks: boolean;
@@ -155,6 +156,8 @@ export interface CardTemplate {
   showBackLogo: boolean;
   showBackSchoolName: boolean;
   showBackIdentity: boolean;
+  showBackCode: boolean;
+  backCodeSizeMm: number;
   customFontFace: CustomFontFace | null;
 }
 
@@ -294,7 +297,7 @@ export const PAGE_FORMATS: Record<PageFormat, { label: string; widthMm: number; 
   Letter: { label: 'Letter (216 × 279 mm)', widthMm: 216, heightMm: 279 }
 };
 
-export const CARD_PER_PAGE_OPTIONS = [1, 2, 4, 6, 8, 9, 12] as const;
+export const CARD_PER_PAGE_OPTIONS = [1, 2, 3, 4, 6, 8, 9, 12, 16, 20, 24] as const;
 
 const DEFAULT_CUSTOM_FONT_STACK = 'Verdana, Geneva, sans-serif';
 
@@ -411,6 +414,7 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   pageFormat: 'A4',
   pageOrientation: 'portrait',
   cardsPerPage: 4,
+  cardsPerPageAuto: false,
   pageMarginMm: 10,
   gapMm: 5,
   cutMarks: true,
@@ -433,6 +437,8 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   showBackLogo: true,
   showBackSchoolName: true,
   showBackIdentity: true,
+  showBackCode: true,
+  backCodeSizeMm: 16,
   customFontFace: null
 };
 
@@ -475,6 +481,10 @@ export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
     description: 'Gradasi navy ke biru royal khas website sekolah, dengan pas foto.',
     swatch: ['#101e46', '#1e4fd6'],
     patch: {
+      sizePreset: 'id-card',
+      orientation: 'landscape',
+      cardsPerPage: 8,
+      cardsPerPageAuto: false,
       backgroundStyle: 'gradient',
       backgroundColor: '#101e46',
       backgroundGradientTo: '#1e4fd6',
@@ -496,6 +506,10 @@ export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
     description: 'Latar putih bersih dan teks gelap, paling hemat tinta.',
     swatch: ['#ffffff', '#1e4fd6'],
     patch: {
+      sizePreset: 'id-card',
+      orientation: 'landscape',
+      cardsPerPage: 8,
+      cardsPerPageAuto: false,
       backgroundStyle: 'solid',
       backgroundColor: '#ffffff',
       backgroundGradientTo: '#ffffff',
@@ -517,6 +531,10 @@ export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
     description: 'Navy dalam dengan aksen emas, kesan resmi dan mewah.',
     swatch: ['#0a1533', '#d9a521'],
     patch: {
+      sizePreset: 'card-large',
+      orientation: 'landscape',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
       backgroundStyle: 'gradient',
       backgroundColor: '#0a1533',
       backgroundGradientTo: '#16224a',
@@ -538,6 +556,10 @@ export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
     description: 'Hitam-putih sederhana, cocok untuk fotokopi.',
     swatch: ['#ffffff', '#111827'],
     patch: {
+      sizePreset: 'card-small',
+      orientation: 'landscape',
+      cardsPerPage: 12,
+      cardsPerPageAuto: false,
       backgroundStyle: 'solid',
       backgroundColor: '#ffffff',
       backgroundGradientTo: '#ffffff',
@@ -557,6 +579,10 @@ export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
     description: 'Biru muda lembut dengan aksen oranye ceria.',
     swatch: ['#e0f2fe', '#f59e42'],
     patch: {
+      sizePreset: 'id-card',
+      orientation: 'landscape',
+      cardsPerPage: 8,
+      cardsPerPageAuto: false,
       backgroundStyle: 'gradient',
       backgroundColor: '#e0f2fe',
       backgroundGradientTo: '#dbeafe',
@@ -578,6 +604,10 @@ export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
     description: 'Kertas krem dengan font serif elegan.',
     swatch: ['#f7f1e3', '#92400e'],
     patch: {
+      sizePreset: 'card-large',
+      orientation: 'landscape',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
       backgroundStyle: 'solid',
       backgroundColor: '#f7f1e3',
       backgroundGradientTo: '#f7f1e3',
@@ -599,6 +629,10 @@ export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
     description: 'Latar sangat gelap beraksen cyan. Kode tetap hitam di atas putih agar mudah dipindai.',
     swatch: ['#050816', '#5cc8f2'],
     patch: {
+      sizePreset: 'id-card',
+      orientation: 'landscape',
+      cardsPerPage: 8,
+      cardsPerPageAuto: false,
       backgroundStyle: 'solid',
       backgroundColor: '#050816',
       backgroundGradientTo: '#050816',
@@ -623,6 +657,8 @@ export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
     patch: {
       sizePreset: 'card-large',
       orientation: 'portrait',
+      cardsPerPage: 4,
+      cardsPerPageAuto: false,
       backgroundStyle: 'gradient',
       backgroundColor: '#1e4fd6',
       backgroundGradientTo: '#5cc8f2',
@@ -859,7 +895,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     codeSizing: oneOf(value.codeSizing, ['auto', 'fixed'] as const, 'auto'),
     pageFormat: pageSize,
     pageOrientation: oneOf(value.pageOrientation, ['portrait', 'landscape'] as const, 'portrait'),
-    cardsPerPage: numberIn(value.cardsPerPage, 1, 12, DEFAULT_CARD_TEMPLATE.cardsPerPage),
+    cardsPerPage: numberIn(value.cardsPerPage, 1, 24, DEFAULT_CARD_TEMPLATE.cardsPerPage),
+    cardsPerPageAuto: boolOr(value.cardsPerPageAuto, DEFAULT_CARD_TEMPLATE.cardsPerPageAuto),
     pageMarginMm: numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm),
     gapMm: numberIn(value.gapMm, 0, 20, DEFAULT_CARD_TEMPLATE.gapMm),
     cutMarks: boolOr(value.cutMarks, DEFAULT_CARD_TEMPLATE.cutMarks),
@@ -902,6 +939,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     showBackLogo: boolOr(value.showBackLogo, DEFAULT_CARD_TEMPLATE.showBackLogo),
     showBackSchoolName: boolOr(value.showBackSchoolName, DEFAULT_CARD_TEMPLATE.showBackSchoolName),
     showBackIdentity: boolOr(value.showBackIdentity, DEFAULT_CARD_TEMPLATE.showBackIdentity),
+    showBackCode: boolOr(value.showBackCode, DEFAULT_CARD_TEMPLATE.showBackCode),
+    backCodeSizeMm: numberIn(value.backCodeSizeMm, 8, 60, DEFAULT_CARD_TEMPLATE.backCodeSizeMm),
     customFontFace: (() => {
       const face = value.customFontFace;
       if (
@@ -1152,6 +1191,24 @@ export function gridForCount(count: number): { columns: number; rows: number } {
   const columns =
     count >= 12 ? 3 : count >= 9 ? 3 : count >= 6 ? 2 : count >= 4 ? 2 : count >= 2 ? 1 : 1;
   return { columns, rows: Math.max(1, Math.ceil(count / columns)) };
+}
+
+/**
+ * Grid efektif: mode tetap memakai jumlah pilihan, mode otomatis menghitung
+ * sebanyak mungkin kartu yang muat pada kertas sesuai margin dan jarak.
+ */
+export function effectiveGrid(template: CardTemplate): { columns: number; rows: number; count: number } {
+  if (!template.cardsPerPageAuto) {
+    const grid = gridForCount(template.cardsPerPage);
+    return { columns: grid.columns, rows: grid.rows, count: template.cardsPerPage };
+  }
+  const page = pageDimensions(template);
+  const card = cardDimensions(template);
+  const usableWidth = Math.max(10, page.widthMm - 2 * template.pageMarginMm);
+  const usableHeight = Math.max(10, page.heightMm - 2 * template.pageMarginMm);
+  const columns = Math.max(1, Math.floor((usableWidth + template.gapMm) / (card.widthMm + template.gapMm)));
+  const rows = Math.max(1, Math.floor((usableHeight + template.gapMm) / (card.heightMm + template.gapMm)));
+  return { columns, rows, count: columns * rows };
 }
 
 export function chunkCards<T>(items: readonly T[], size: number): T[][] {

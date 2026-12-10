@@ -31,10 +31,12 @@ import {
   calculateCodeLayout,
   cardDimensions,
   effectiveCodeSize,
+  effectiveGrid,
   gridForCount,
   pageDimensions,
   resolveCodePosition,
   type CardFont,
+  type CardTemplatePreset,
   type CardTextElement,
   type CustomTextItem,
   type TextAlign
@@ -43,6 +45,16 @@ import { imageFileToDataUrl } from '../../lib/cardImage';
 import { getClasses, getQrCodes, getStudents } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { formatDateTimeJakarta } from '../../lib/time';
+
+function presetSizeLabel(preset: CardTemplatePreset): string {
+  const dims =
+    preset.patch.sizePreset && preset.patch.sizePreset !== 'custom'
+      ? CARD_SIZE_PRESETS[preset.patch.sizePreset]
+      : undefined;
+  if (dims) return `${dims.widthMm} × ${dims.heightMm} mm`;
+  if (preset.patch.widthMm && preset.patch.heightMm) return `${preset.patch.widthMm} × ${preset.patch.heightMm} mm`;
+  return 'ukuran bebas';
+}
 
 const MY_PRESETS_KEY = 'presensi-card-model-saya-v1';
 
@@ -251,6 +263,7 @@ export function QrCodesPage() {
   const [openSection, setOpenSection] = useState('ukuran');
   const [elementKey, setElementKey] = useState<CardTextElement>(CARD_TEXT_ELEMENTS[0].key);
   const [presetName, setPresetName] = useState('');
+  const [presetPick, setPresetPick] = useState('');
   const [fontError, setFontError] = useState<string | null>(null);
   const [myPresets, setMyPresets] = useState<MyPreset[]>(() => {
     try {
@@ -298,7 +311,8 @@ export function QrCodesPage() {
 
   const card = cardDimensions(template);
   const page = pageDimensions(template);
-  const grid = gridForCount(template.cardsPerPage);
+  const grid = effectiveGrid(template);
+  const selectedPreset = CARD_TEMPLATE_PRESETS.find((preset) => presetPick === `preset:${preset.id}`) ?? null;
   const codeLayout = calculateCodeLayout(template);
   const codeEffectiveSize = effectiveCodeSize(template);
   const resolvedPosition = resolveCodePosition(template);
@@ -397,6 +411,24 @@ export function QrCodesPage() {
     const { backgroundImageDataUrl: _bg, backBackgroundImageDataUrl: _backBg, customFontFace: _font, ...patch } = template;
     persistMyPresets([...myPresets, { id: `mine-${Date.now()}`, name, patch }]);
     setPresetName('');
+  };
+
+  const applyPresetPick = (event: ChangeEvent<HTMLSelectElement>) => {
+    const value = event.target.value;
+    setPresetPick(value);
+    const patch = value.startsWith('preset:')
+      ? CARD_TEMPLATE_PRESETS.find((preset) => `preset:${preset.id}` === value)?.patch
+      : value.startsWith('mine:')
+        ? myPresets.find((preset) => `mine:${preset.id}` === value)?.patch
+        : undefined;
+    if (!patch) return;
+    update(patch);
+    previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const deleteSelectedMyPreset = () => {
+    persistMyPresets(myPresets.filter((preset) => `mine:${preset.id}` !== presetPick));
+    setPresetPick('');
   };
 
   const issue = async (studentId: string) => {
@@ -565,7 +597,7 @@ export function QrCodesPage() {
               </p>
             )}
             <p className="mt-2 text-xs text-slate-500">
-              Lembar cetak otomatis memakai {template.pageFormat} {template.pageOrientation} · {template.cardsPerPage}{' '}
+              Lembar cetak otomatis memakai {template.pageFormat} {template.pageOrientation} · {grid.count}{' '}
               kartu/halaman ({grid.columns} kolom × {grid.rows} baris). Ukuran kartu {card.widthMm.toFixed(1)} ×{' '}
               {card.heightMm.toFixed(1)} mm; kertas {page.widthMm} × {page.heightMm} mm.
             </p>
@@ -588,30 +620,40 @@ export function QrCodesPage() {
             </div>
 
             <div className="mt-4">
-              <h3 className="font-heading text-sm font-bold text-slate-800">Model kartu bawaan</h3>
+              <h3 className="font-heading text-sm font-bold text-slate-800">Model kartu</h3>
               <p className="mt-0.5 text-xs text-slate-500">
-                Sekali klik untuk menerapkan. Semua model berbasis data (tanpa gambar berat) dan tetap bisa diubah lagi
-                di bawah.
+                Pilih model — ukuran kartu baku dan desainnya langsung diterapkan. Semua model berbasis data (tanpa
+                gambar berat) dan tetap bisa diubah lagi di bawah.
               </p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {CARD_TEMPLATE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => update(preset.patch)}
-                    className="group rounded-2xl border border-slate-200 bg-white/80 p-3 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-glow"
-                  >
-                    <span className="flex items-center gap-1.5" aria-hidden>
-                      <span className="h-4 w-4 rounded-full ring-1 ring-black/10" style={{ background: preset.swatch[0] }} />
-                      <span className="h-4 w-4 rounded-full ring-1 ring-black/10" style={{ background: preset.swatch[1] }} />
-                    </span>
-                    <span className="mt-1.5 block text-sm font-semibold text-slate-800 group-hover:text-brand-800">
-                      {preset.label}
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">{preset.description}</span>
-                  </button>
-                ))}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <div className="min-w-[240px] flex-1">
+                  <SelectInput value={presetPick} onChange={applyPresetPick} aria-label="Pilih model kartu">
+                    <option value="">Pilih model…</option>
+                    <optgroup label="Model bawaan (dengan ukuran baku)">
+                      {CARD_TEMPLATE_PRESETS.map((preset) => (
+                        <option key={preset.id} value={`preset:${preset.id}`}>
+                          {preset.label} · {presetSizeLabel(preset)}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {myPresets.length > 0 && (
+                      <optgroup label="Model saya">
+                        {myPresets.map((preset) => (
+                          <option key={preset.id} value={`mine:${preset.id}`}>
+                            {preset.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </SelectInput>
+                </div>
+                {presetPick.startsWith('mine:') && (
+                  <Button variant="secondary" onClick={deleteSelectedMyPreset}>
+                    Hapus model
+                  </Button>
+                )}
               </div>
+              {selectedPreset && <p className="mt-1.5 text-xs text-slate-500">{selectedPreset.description}</p>}
 
               <h3 className="mt-5 font-heading text-sm font-bold text-slate-800">Model saya</h3>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -631,28 +673,6 @@ export function QrCodesPage() {
                   Simpan model
                 </Button>
               </div>
-              {myPresets.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {myPresets.map((preset) => (
-                    <span
-                      key={preset.id}
-                      className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-1 pl-3 pr-1 text-xs font-semibold text-brand-800 ring-1 ring-brand-200"
-                    >
-                      <button type="button" onClick={() => update(preset.patch)} className="transition hover:text-brand-600">
-                        {preset.name}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => persistMyPresets(myPresets.filter((item) => item.id !== preset.id))}
-                        aria-label={`Hapus model ${preset.name}`}
-                        className="rounded-full px-1.5 text-brand-400 transition hover:bg-white hover:text-rose-600"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
             </div>
 
             <div className="mt-4 space-y-3">
@@ -1430,6 +1450,20 @@ export function QrCodesPage() {
                       checked={template.showBackIdentity}
                       onChange={(showBackIdentity) => update({ showBackIdentity })}
                     />
+                    <ToggleField
+                      label="Tampilkan QR Code di belakang"
+                      checked={template.showBackCode}
+                      onChange={(showBackCode) => update({ showBackCode })}
+                    />
+                    <NumberField
+                      label="Ukuran QR belakang"
+                      unit="mm"
+                      min={8}
+                      max={60}
+                      step={0.5}
+                      value={template.backCodeSizeMm}
+                      onChange={(backCodeSizeMm) => update({ backCodeSizeMm })}
+                    />
                   </div>
                   <InfoBanner>
                     Aktifkan mode <strong>Bolak-balik</strong> pada bagian Format cetak agar sisi belakang ikut
@@ -1478,11 +1512,22 @@ export function QrCodesPage() {
                       <option value="landscape">Lanskap</option>
                     </SelectInput>
                   </Field>
-                  <Field label="Jumlah kartu per halaman">
+                  <Field
+                    label="Jumlah kartu per halaman"
+                    hint={
+                      template.cardsPerPageAuto
+                        ? `Otomatis: ${grid.count} kartu (${grid.columns} × ${grid.rows}) mengikuti kertas dan ukuran kartu.`
+                        : undefined
+                    }
+                  >
                     <SelectInput
-                      value={template.cardsPerPage}
-                      onChange={(event) => update({ cardsPerPage: Number(event.target.value) })}
+                      value={template.cardsPerPageAuto ? 'auto' : String(template.cardsPerPage)}
+                      onChange={(event) => {
+                        if (event.target.value === 'auto') update({ cardsPerPageAuto: true });
+                        else update({ cardsPerPageAuto: false, cardsPerPage: Number(event.target.value) });
+                      }}
                     >
+                      <option value="auto">Otomatis (penuh satu halaman)</option>
                       {CARD_PER_PAGE_OPTIONS.map((count) => (
                         <option key={count} value={count}>
                           {count} kartu ({gridForCount(count).columns} × {gridForCount(count).rows})
