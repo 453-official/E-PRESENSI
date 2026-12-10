@@ -8,13 +8,19 @@ interface FittingTextProps {
   maxHeight: number;
   minSize?: number;
   fontWeight?: number;
+  italic?: boolean;
   letterSpacing?: string;
   textAlign?: 'left' | 'center' | 'right';
+  rotation?: number;
+  offsetXmm?: number;
+  offsetYmm?: number;
+  /** Jika > 0, pakai ukuran ini (tetap diperkecil bila kepanjangan) alih-alih baseSize. */
+  sizeOverride?: number;
 }
 
 /**
  * Teks yang diperkecil dan dibungkus otomatis sampai muat di ruang yang tersedia.
- * Tidak memakai ellipsis, jadi semua huruf tetap tampil pada kartu kecil maupun besar.
+ * Mendukung rotasi, perataan, geser posisi (offset mm), dan ukuran font kustom.
  */
 export function FittingText({
   text,
@@ -24,11 +30,17 @@ export function FittingText({
   maxHeight,
   minSize = 6,
   fontWeight,
+  italic,
   letterSpacing,
-  textAlign = 'left'
+  textAlign = 'left',
+  rotation = 0,
+  offsetXmm = 0,
+  offsetYmm = 0,
+  sizeOverride = 0
 }: FittingTextProps) {
   const innerRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState(baseSize);
+  const base = sizeOverride > 0 ? sizeOverride : baseSize;
+  const [size, setSize] = useState(base);
   const limit = Math.max(6, maxHeight);
 
   useLayoutEffect(() => {
@@ -37,7 +49,7 @@ export function FittingText({
 
     const smallest = Math.max(5, minSize);
     const hardFloor = 2; // Rela sangat kecil daripada memotong huruf pada kartu ekstrem.
-    let candidate = Math.max(smallest, baseSize);
+    let candidate = Math.max(smallest, base);
     element.style.fontSize = `${candidate}px`;
 
     while (element.scrollHeight > limit && candidate > hardFloor) {
@@ -45,10 +57,12 @@ export function FittingText({
       element.style.fontSize = `${candidate}px`;
     }
     setSize(candidate);
-  }, [text, baseSize, fontFamily, limit, minSize]);
+  }, [text, base, fontFamily, limit, minSize]);
+
+  const hasTransform = rotation !== 0 || offsetXmm !== 0 || offsetYmm !== 0;
 
   return (
-    <div style={{ width: '100%', height: `${limit}px`, overflow: 'hidden' }}>
+    <div style={{ width: '100%', height: `${limit}px`, overflow: 'visible', position: 'relative' }}>
       <div
         ref={innerRef}
         style={{
@@ -56,12 +70,15 @@ export function FittingText({
           fontSize: `${size}px`,
           color,
           fontWeight,
+          fontStyle: italic ? 'italic' : undefined,
           letterSpacing,
           textAlign,
           lineHeight: 1.2,
           whiteSpace: 'pre-wrap',
           overflowWrap: 'anywhere',
-          wordBreak: 'break-word'
+          wordBreak: 'break-word',
+          transform: hasTransform ? `translate(${offsetXmm}mm, ${offsetYmm}mm) rotate(${rotation}deg)` : undefined,
+          transformOrigin: textAlign === 'center' ? 'top center' : textAlign === 'right' ? 'top right' : 'top left'
         }}
       >
         {text}

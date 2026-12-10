@@ -32,7 +32,10 @@ import {
   gridForCount,
   pageDimensions,
   resolveCodePosition,
-  type CardFont
+  type CardFont,
+  type CustomTextItem,
+  type CardTextElement,
+  type TextAlign
 } from '../../lib/cardTemplate';
 import { imageFileToDataUrl } from '../../lib/cardImage';
 import { getClasses, getQrCodes, getStudents } from '../../lib/api';
@@ -817,31 +820,116 @@ export function QrCodesPage() {
                 </InfoBanner>
               </TemplateSection>
 
-              <TemplateSection title="Font per elemen teks">
+              <TemplateSection title="Font, ukuran, rotasi & posisi per elemen teks">
                 <InfoBanner>
-                  Setiap teks yang tampil bisa memakai font dan <strong>warna huruf</strong> berbeda. Ukuran huruf
-                  otomatis menyesuaikan ukuran kartu dan teks dibungkus, bukan dipotong, sehingga tidak ada huruf yang
-                  hilang saat dicetak.
+                  Setiap elemen bisa diatur: font, warna, <strong>ukuran font (px)</strong>, <strong>rotasi</strong>, perataan, tebal/miring, dan <strong>geser posisi</strong> (X/Y, mm). Ukuran 0 = otomatis mengikuti ukuran bawaan. Teks tetap dibungkus agar tidak terpotong.
                 </InfoBanner>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {CARD_TEXT_ELEMENTS.map(({ key, label }) => (
-                    <FontField
-                      key={key}
-                      label={label}
-                      family={template.textFonts[key] as CardFont}
-                      customStack={template.textCustomFonts[key] ?? template.customFontStack}
-                      color={template.textColors[key] ?? template.textColor}
-                      onFamilyChange={(family) =>
-                        update({ textFonts: { ...template.textFonts, [key]: family } })
-                      }
-                      onCustomStackChange={(stack) =>
-                        update({ textCustomFonts: { ...template.textCustomFonts, [key]: stack } })
-                      }
-                      onColorChange={(color) =>
-                        update({ textColors: { ...template.textColors, [key]: color } })
-                      }
-                    />
+                  {CARD_TEXT_ELEMENTS.map(({ key, label }) => {
+                    const st = (template.textStyles as any)[key] || { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false };
+                    const setSt = (patch: Record<string, unknown>) =>
+                      update({ textStyles: { ...template.textStyles, [key]: { ...st, ...patch } } as any });
+                    return (
+                      <div key={key} className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                        <p className="text-xs font-semibold text-slate-800">{label}</p>
+                        <FontField
+                          label="Font"
+                          family={template.textFonts[key] as CardFont}
+                          customStack={template.textCustomFonts[key] ?? template.customFontStack}
+                          color={template.textColors[key] ?? template.textColor}
+                          onFamilyChange={(family) => update({ textFonts: { ...template.textFonts, [key]: family } })}
+                          onCustomStackChange={(stack) => update({ textCustomFonts: { ...template.textCustomFonts, [key]: stack } })}
+                          onColorChange={(color) => update({ textColors: { ...template.textColors, [key]: color } })}
+                        />
+                        <div className="grid grid-cols-2 gap-2">
+                          <Field label="Ukuran font (px, 0=auto)">
+                            <TextInput type="number" min={0} max={72} step={1} value={st.fontSize} onChange={(e) => setSt({ fontSize: Number(e.target.value || 0) })} />
+                          </Field>
+                          <Field label="Rotasi (°)">
+                            <TextInput type="number" min={-180} max={180} step={1} value={st.rotation} onChange={(e) => setSt({ rotation: Number(e.target.value || 0) })} />
+                          </Field>
+                          <Field label="Geser X (mm)">
+                            <TextInput type="number" min={-80} max={80} step={0.5} value={st.offsetX} onChange={(e) => setSt({ offsetX: Number(e.target.value || 0) })} />
+                          </Field>
+                          <Field label="Geser Y (mm)">
+                            <TextInput type="number" min={-80} max={80} step={0.5} value={st.offsetY} onChange={(e) => setSt({ offsetY: Number(e.target.value || 0) })} />
+                          </Field>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
+                          <label className="flex items-center gap-1">Rata
+                            <select className="rounded border px-1 py-0.5 text-xs" value={st.align} onChange={(e) => setSt({ align: e.target.value })}>
+                              <option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option>
+                            </select>
+                          </label>
+                          <label className="flex items-center gap-1"><input type="checkbox" checked={!!st.bold} onChange={(e) => setSt({ bold: e.target.checked })} /> Tebal</label>
+                          <label className="flex items-center gap-1"><input type="checkbox" checked={!!st.italic} onChange={(e) => setSt({ italic: e.target.checked })} /> Miring</label>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </TemplateSection>
+
+              <TemplateSection title="Teks bebas (tambah teks manual di mana saja)">
+                <InfoBanner>
+                  Tambahkan teks bebas di atas kartu (posisi X/Y dalam mm dari sudut kiri-atas kartu). Bisa diputar, diganti font/ukuran/warna, dan dipakai untuk label apa saja. Mendukung variabel seperti {'{school}'}, {'{name}'}, {'{nis}'}.
+                </InfoBanner>
+                <div className="mt-3 space-y-3">
+                  {(template.customTexts ?? []).map((ct, idx) => (
+                    <div key={ct.id} className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-slate-800">Teks #{idx + 1}</p>
+                        <div className="flex items-center gap-2">
+                          <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={ct.visible} onChange={(e) => {
+                            const list = [...(template.customTexts ?? [])]; list[idx] = { ...ct, visible: e.target.checked }; update({ customTexts: list });
+                          }} /> Tampil</label>
+                          <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => {
+                            const list = (template.customTexts ?? []).filter((_, i) => i !== idx); update({ customTexts: list });
+                          }}>Hapus</button>
+                        </div>
+                      </div>
+                      <Field label="Isi teks">
+                        <TextInput value={ct.text} onChange={(e) => { const list=[...(template.customTexts ?? [])]; list[idx]={...ct, text:e.target.value}; update({customTexts:list}); }} placeholder="Tulis teks..." />
+                      </Field>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <Field label="X (mm)"><TextInput type="number" step={0.5} value={ct.x} onChange={(e)=>{const list=[...(template.customTexts??[])]; list[idx]={...ct,x:Number(e.target.value||0)}; update({customTexts:list});}} /></Field>
+                        <Field label="Y (mm)"><TextInput type="number" step={0.5} value={ct.y} onChange={(e)=>{const list=[...(template.customTexts??[])]; list[idx]={...ct,y:Number(e.target.value||0)}; update({customTexts:list});}} /></Field>
+                        <Field label="Ukuran (px)"><TextInput type="number" min={6} max={72} value={ct.fontSize} onChange={(e)=>{const list=[...(template.customTexts??[])]; list[idx]={...ct,fontSize:Number(e.target.value||10)}; update({customTexts:list});}} /></Field>
+                        <Field label="Rotasi (°)"><TextInput type="number" min={-180} max={180} value={ct.rotation} onChange={(e)=>{const list=[...(template.customTexts??[])]; list[idx]={...ct,rotation:Number(e.target.value||0)}; update({customTexts:list});}} /></Field>
+                      </div>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        <Field label="Font">
+                          <SelectInput value={ct.font} onChange={(e)=>{const list=[...(template.customTexts??[])]; list[idx]={...ct,font:e.target.value as CardFont}; update({customTexts:list});}}>
+                            {FONT_GROUPS.map((g)=>(<optgroup key={g} label={g}>{Object.entries(CARD_FONTS).filter(([,f])=>f.group===g).map(([k,f])=>(<option key={k} value={k}>{f.label}</option>))}</optgroup>))}
+                          </SelectInput>
+                        </Field>
+                        <Field label="Warna">
+                          <div className="flex items-center gap-2">
+                            <input type="color" value={ct.color} onChange={(e)=>{const list=[...(template.customTexts??[])]; list[idx]={...ct,color:e.target.value}; update({customTexts:list});}} className="h-9 w-10 shrink-0 cursor-pointer rounded border bg-white p-1" />
+                            <TextInput value={ct.color} onChange={(e)=>{const list=[...(template.customTexts??[])]; list[idx]={...ct,color:e.target.value}; update({customTexts:list});}} />
+                          </div>
+                        </Field>
+                        <div className="flex items-end gap-3 pb-1 text-xs text-slate-700">
+                          <label className="flex items-center gap-1">Rata
+                            <select className="rounded border px-1 py-0.5 text-xs" value={ct.align} onChange={(e)=>{const list=[...(template.customTexts??[])]; list[idx]={...ct,align:e.target.value as TextAlign}; update({customTexts:list});}}>
+                              <option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option>
+                            </select>
+                          </label>
+                          <label className="flex items-center gap-1"><input type="checkbox" checked={ct.bold} onChange={(e)=>{const list=[...(template.customTexts??[])]; list[idx]={...ct,bold:e.target.checked}; update({customTexts:list});}} /> Tebal</label>
+                          <label className="flex items-center gap-1"><input type="checkbox" checked={ct.italic} onChange={(e)=>{const list=[...(template.customTexts??[])]; list[idx]={...ct,italic:e.target.checked}; update({customTexts:list});}} /> Miring</label>
+                        </div>
+                      </div>
+                      {ct.font === 'custom' && (
+                        <Field label="Stack font sendiri">
+                          <TextInput value={ct.customFont} onChange={(e)=>{const list=[...(template.customTexts??[])]; list[idx]={...ct,customFont:e.target.value}; update({customTexts:list});}} placeholder="Nama font, fallback..." />
+                        </Field>
+                      )}
+                    </div>
                   ))}
+                  <Button variant="secondary" onClick={() => {
+                    const item: CustomTextItem = { id: `ct-${Date.now()}`, text: 'Teks baru', font: 'sans', customFont: 'Verdana, Geneva, sans-serif', color: template.textColor, fontSize: 10, rotation: 0, align: 'left', x: 4, y: 4, bold: false, italic: false, visible: true };
+                    update({ customTexts: [...(template.customTexts ?? []), item] });
+                  }}>+ Tambah teks</Button>
                 </div>
               </TemplateSection>
 

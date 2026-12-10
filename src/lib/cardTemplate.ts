@@ -19,16 +19,25 @@ export type CardFont =
   | 'tahoma'
   | 'calibri'
   | 'century'
+  | 'arial'
+  | 'arialBlack'
+  | 'trebuchet'
+  | 'franklin'
+  | 'cambria'
   | 'serif'
   | 'georgia'
   | 'times'
   | 'garamond'
   | 'palatino'
+  | 'bookman'
   | 'mono'
   | 'consolas'
+  | 'courier'
   | 'rounded'
   | 'comic'
   | 'impact'
+  | 'lucidaHand'
+  | 'cursive'
   | 'custom';
 export type PageFormat = 'A4' | 'F4' | 'Letter';
 export type PageOrientation = 'portrait' | 'landscape';
@@ -97,6 +106,8 @@ export interface CardTemplate {
   pageMarginMm: number;
   gapMm: number;
   cutMarks: boolean;
+  textStyles: Record<CardTextElement, TextStyle>;
+  customTexts: CustomTextItem[];
 }
 
 export const CARD_TEMPLATE_STORAGE_KEY = 'presensi-card-template-v1';
@@ -115,20 +126,29 @@ export const CARD_FONTS: Record<CardFont, { label: string; stack: string; group:
   sans: { label: 'Sans-serif modern', stack: 'ui-sans-serif, system-ui, Arial, sans-serif', group: 'Sans-serif' },
   system: { label: 'Sistem perangkat', stack: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', group: 'Sans-serif' },
   segoe: { label: 'Segoe UI', stack: '"Segoe UI", system-ui, Arial, sans-serif', group: 'Sans-serif' },
+  arial: { label: 'Arial', stack: 'Arial, Helvetica, sans-serif', group: 'Sans-serif' },
   verdana: { label: 'Verdana', stack: 'Verdana, Geneva, Tahoma, sans-serif', group: 'Sans-serif' },
   tahoma: { label: 'Tahoma', stack: 'Tahoma, Geneva, Verdana, sans-serif', group: 'Sans-serif' },
   calibri: { label: 'Calibri', stack: 'Calibri, Carlito, Arial, sans-serif', group: 'Sans-serif' },
   century: { label: 'Century Gothic', stack: '"Century Gothic", "URW Gothic", "Tw Cen MT", sans-serif', group: 'Sans-serif' },
+  trebuchet: { label: 'Trebuchet MS', stack: '"Trebuchet MS", "Segoe UI", sans-serif', group: 'Sans-serif' },
+  franklin: { label: 'Franklin Gothic', stack: '"Franklin Gothic Medium", "Arial Narrow", Arial, sans-serif', group: 'Sans-serif' },
+  arialBlack: { label: 'Arial Black', stack: '"Arial Black", "Arial Bold", Gadget, sans-serif', group: 'Sans-serif' },
   serif: { label: 'Serif umum', stack: 'Georgia, "Times New Roman", Times, serif', group: 'Serif' },
   georgia: { label: 'Georgia', stack: 'Georgia, "Times New Roman", serif', group: 'Serif' },
   times: { label: 'Times New Roman', stack: '"Times New Roman", Times, serif', group: 'Serif' },
   garamond: { label: 'Garamond', stack: 'Garamond, "Palatino Linotype", "Book Antiqua", serif', group: 'Serif' },
   palatino: { label: 'Palatino', stack: '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif', group: 'Serif' },
+  bookman: { label: 'Bookman', stack: '"Bookman Old Style", Bookman, "URW Bookman", serif', group: 'Serif' },
+  cambria: { label: 'Cambria', stack: 'Cambria, Georgia, "Times New Roman", serif', group: 'Serif' },
   mono: { label: 'Courier / monospace', stack: '"Courier New", Courier, monospace', group: 'Monospace' },
   consolas: { label: 'Consolas', stack: 'Consolas, "Lucida Console", "Courier New", monospace', group: 'Monospace' },
+  courier: { label: 'Courier New', stack: '"Courier New", Courier, monospace', group: 'Monospace' },
   rounded: { label: 'Trebuchet (lembut)', stack: '"Trebuchet MS", "Segoe UI", sans-serif', group: 'Display' },
   comic: { label: 'Comic Sans', stack: '"Comic Sans MS", "Chalkboard SE", cursive', group: 'Display' },
   impact: { label: 'Impact (tebal)', stack: 'Impact, "Arial Black", "Franklin Gothic Bold", sans-serif', group: 'Display' },
+  lucidaHand: { label: 'Lucida Handwriting', stack: '"Lucida Handwriting", "Apple Chancery", cursive', group: 'Display' },
+  cursive: { label: 'Cursive / tulisan tangan', stack: '"Brush Script MT", "Segoe Script", cursive', group: 'Display' },
   custom: { label: 'Font sendiri…', stack: 'Verdana, Geneva, sans-serif', group: 'Khusus' }
 };
 
@@ -148,6 +168,34 @@ export type CardTextElement =
   | 'extra1'
   | 'extra2'
   | 'extra3';
+
+export type TextAlign = 'left' | 'center' | 'right';
+
+export interface TextStyle {
+  fontSize: number;      // px, 0 = pakai bawaan
+  rotation: number;      // derajat
+  align: TextAlign;
+  offsetX: number;       // mm
+  offsetY: number;       // mm
+  bold: boolean;
+  italic: boolean;
+}
+
+export interface CustomTextItem {
+  id: string;
+  text: string;
+  font: CardFont;
+  customFont: string;
+  color: string;
+  fontSize: number;
+  rotation: number;
+  align: TextAlign;
+  x: number; // mm dari kiri
+  y: number; // mm dari atas
+  bold: boolean;
+  italic: boolean;
+  visible: boolean;
+}
 
 export const CARD_TEXT_ELEMENTS: { key: CardTextElement; label: string }[] = [
   { key: 'schoolName', label: 'Nama sekolah' },
@@ -245,6 +293,21 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
     extra2: '#475569',
     extra3: '#475569'
   },
+  textStyles: {
+    schoolName: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
+    title: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: true, italic: false },
+    name: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: true, italic: false },
+    nis: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
+    nisn: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
+    className: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
+    codeLabel: { fontSize: 0, rotation: 0, align: 'center', offsetX: 0, offsetY: 0, bold: false, italic: false },
+    payload: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
+    footer: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
+    extra1: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
+    extra2: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
+    extra3: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false }
+  },
+  customTexts: [],
   titleFontSize: 11,
   nameFontSize: 16,
   detailFontSize: 10,
@@ -391,6 +454,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
   const textFonts = {} as Record<CardTextElement, CardFont>;
   const textCustomFonts = {} as Record<CardTextElement, string>;
   const textColors = {} as Record<CardTextElement, string>;
+  const textStyles = {} as Record<CardTextElement, TextStyle>;
+  const baseStyles = DEFAULT_CARD_TEMPLATE.textStyles;
 
   for (const { key } of CARD_TEXT_ELEMENTS) {
     // Template lama belum punya font per elemen: pakai font global, kecuali payload yang memang monospace.
@@ -406,7 +471,35 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     const inheritedColor =
       key === 'title' || key === 'className' ? globalAccent : key === 'name' ? globalText : globalMuted;
     textColors[key] = colorOr(value.textColors?.[key], inheritedColor);
+    const sv = (value.textStyles as any)?.[key] ?? {};
+    const sb = baseStyles[key];
+    textStyles[key] = {
+      fontSize: numberIn(sv.fontSize, 0, 72, sb.fontSize),
+      rotation: numberIn(sv.rotation, -180, 180, sb.rotation),
+      align: oneOf(sv.align, ['left','center','right'] as const, sb.align),
+      offsetX: numberIn(sv.offsetX, -80, 80, sb.offsetX),
+      offsetY: numberIn(sv.offsetY, -80, 80, sb.offsetY),
+      bold: boolOr(sv.bold, sb.bold),
+      italic: boolOr(sv.italic, sb.italic),
+    };
   }
+
+  const rawCustom = Array.isArray((value as any).customTexts) ? ((value as any).customTexts as any[]) : [];
+  const customTexts: CustomTextItem[] = rawCustom.slice(0, 30).map((c, i) => ({
+    id: typeof c?.id === 'string' && c.id ? c.id.slice(0, 60) : `ct-${i}-${Date.now()}`,
+    text: textOr(c?.text, 'Teks'),
+    font: oneOf(c?.font, Object.keys(CARD_FONTS) as CardFont[], 'sans'),
+    customFont: fontStackOr(c?.customFont, DEFAULT_CUSTOM_FONT_STACK),
+    color: colorOr(c?.color, globalMuted),
+    fontSize: numberIn(c?.fontSize, 6, 72, 10),
+    rotation: numberIn(c?.rotation, -180, 180, 0),
+    align: oneOf(c?.align, ['left','center','right'] as const, 'left'),
+    x: numberIn(c?.x, 0, 150, 4),
+    y: numberIn(c?.y, 0, 120, 4),
+    bold: boolOr(c?.bold, false),
+    italic: boolOr(c?.italic, false),
+    visible: boolOr(c?.visible, true),
+  }));
 
   return {
     version: 1,
@@ -478,7 +571,9 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     cardsPerPage: numberIn(value.cardsPerPage, 1, 12, DEFAULT_CARD_TEMPLATE.cardsPerPage),
     pageMarginMm: numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm),
     gapMm: numberIn(value.gapMm, 0, 20, DEFAULT_CARD_TEMPLATE.gapMm),
-    cutMarks: boolOr(value.cutMarks, DEFAULT_CARD_TEMPLATE.cutMarks)
+    cutMarks: boolOr(value.cutMarks, DEFAULT_CARD_TEMPLATE.cutMarks),
+    textStyles,
+    customTexts
   };
 }
 
@@ -497,6 +592,15 @@ export function cardTextFontStack(template: CardTemplate, element: CardTextEleme
 /** Warna teks untuk satu elemen. Bisa berbeda dari warna global kartu. */
 export function cardTextColor(template: CardTemplate, element: CardTextElement): string {
   return template.textColors[element] ?? template.textColor;
+}
+
+/** Gaya posisi/rotasi/ukuran per elemen teks. */
+export function cardTextStyle(template: CardTemplate, element: CardTextElement): TextStyle {
+  return template.textStyles?.[element] ?? { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false };
+}
+
+export function customTextFontStack(item: CustomTextItem): string {
+  return item.font === 'custom' ? item.customFont : CARD_FONTS[item.font].stack;
 }
 
 /** Ukuran akhir kartu dalam milimeter, setelah preset dan orientasi diterapkan. */

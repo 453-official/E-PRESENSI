@@ -6,7 +6,9 @@ import {
   cardFontStack,
   cardTextColor,
   cardTextFontStack,
+  cardTextStyle,
   cardTextVariables,
+  customTextFontStack,
   effectiveCodeSize,
   isHorizontalCodePosition,
   renderCardText,
@@ -96,6 +98,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
   type TextElement = Parameters<typeof cardTextFontStack>[1];
   const font = (element: TextElement) => cardTextFontStack(template, element);
   const textColor = (element: TextElement) => cardTextColor(template, element);
+  const styleOf = (element: TextElement) => cardTextStyle(template, element);
   const barcodeValue = student.nis || student.nisn || qr.payload;
 
   const codeBlock = showCode && layout ? (
@@ -139,16 +142,22 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
           />
         )}
       </div>
-      {template.showQrLabel && (
+      {template.showQrLabel && (() => { const s = styleOf('codeLabel'); return (
         <FittingText
           text={renderCardText(template.qrLabelText, variables)}
           baseSize={Math.max(7, template.detailFontSize - 1)}
           fontFamily={font('codeLabel')}
           color={textColor('codeLabel')}
           maxHeight={codeLabelHeight}
-          textAlign="center"
+          textAlign={s.align}
+          rotation={s.rotation}
+          offsetXmm={s.offsetX}
+          offsetYmm={s.offsetY}
+          sizeOverride={s.fontSize}
+          fontWeight={s.bold ? 700 : undefined}
+          italic={s.italic}
         />
-      )}
+      ); })()}
     </div>
   ) : null;
 
@@ -210,30 +219,42 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
                 style={{ width: '6mm', height: '6mm', objectFit: 'contain', flexShrink: 0 }}
               />
             )}
-            {template.showSchoolName && (
+            {template.showSchoolName && (() => { const s = styleOf('schoolName'); return (
               <FittingText
                 text={renderCardText(template.schoolNameText, variables)}
                 baseSize={template.detailFontSize}
                 fontFamily={font('schoolName')}
                 color={textColor('schoolName')}
-                fontWeight={600}
+                fontWeight={s.bold ? 700 : 600}
+                italic={s.italic}
                 maxHeight={space.headerHeight}
+                textAlign={s.align}
+                rotation={s.rotation}
+                offsetXmm={s.offsetX}
+                offsetYmm={s.offsetY}
+                sizeOverride={s.fontSize}
               />
-            )}
+            ); })()}
           </div>
         )}
 
-        {template.showTitle && (
+        {template.showTitle && (() => { const s = styleOf('title'); return (
           <FittingText
             text={renderCardText(template.titleText, variables)}
             baseSize={template.titleFontSize}
             fontFamily={font('title')}
             color={textColor('title')}
-            fontWeight={800}
+            fontWeight={s.bold ? 800 : 400}
+            italic={s.italic}
             letterSpacing="0.04em"
             maxHeight={space.titleHeight}
+            textAlign={s.align}
+            rotation={s.rotation}
+            offsetXmm={s.offsetX}
+            offsetYmm={s.offsetY}
+            sizeOverride={s.fontSize}
           />
-        )}
+        ); })()}
 
         <div
           style={{
@@ -255,50 +276,76 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
               width: horizontal ? `${space.textWidth}px` : '100%'
             }}
           >
-            {template.showName && (
+            {template.showName && (() => { const s = styleOf('name'); return (
               <FittingText
                 text={student.full_name}
                 baseSize={template.nameFontSize}
                 fontFamily={font('name')}
                 color={textColor('name')}
-                fontWeight={700}
+                fontWeight={s.bold ? 700 : 400}
+                italic={s.italic}
                 maxHeight={nameHeight}
+                textAlign={s.align}
+                rotation={s.rotation}
+                offsetXmm={s.offsetX}
+                offsetYmm={s.offsetY}
+                sizeOverride={s.fontSize}
               />
-            )}
-            {template.showNis && (
+            ); })()}
+            {template.showNis && (() => { const s = styleOf('nis'); return (
               <FittingText
                 text={`NIS: ${student.nis}`}
                 baseSize={template.detailFontSize}
                 fontFamily={font('nis')}
                 color={textColor('nis')}
                 maxHeight={detailHeight}
+                textAlign={s.align}
+                rotation={s.rotation}
+                offsetXmm={s.offsetX}
+                offsetYmm={s.offsetY}
+                sizeOverride={s.fontSize}
+                fontWeight={s.bold ? 700 : undefined}
+                italic={s.italic}
               />
-            )}
-            {template.showNisn && student.nisn && (
+            ); })()}
+            {template.showNisn && student.nisn && (() => { const s = styleOf('nisn'); return (
               <FittingText
                 text={`NISN: ${student.nisn}`}
                 baseSize={template.detailFontSize}
                 fontFamily={font('nisn')}
                 color={textColor('nisn')}
                 maxHeight={detailHeight}
+                textAlign={s.align}
+                rotation={s.rotation}
+                offsetXmm={s.offsetX}
+                offsetYmm={s.offsetY}
+                sizeOverride={s.fontSize}
+                fontWeight={s.bold ? 700 : undefined}
+                italic={s.italic}
               />
-            )}
-            {template.showClass && (
+            ); })()}
+            {template.showClass && (() => { const s = styleOf('className'); return (
               <FittingText
                 text={classNameLabel}
                 baseSize={template.detailFontSize}
                 fontFamily={font('className')}
                 color={textColor('className')}
-                fontWeight={600}
+                fontWeight={s.bold ? 700 : 600}
+                italic={s.italic}
                 maxHeight={detailHeight}
+                textAlign={s.align}
+                rotation={s.rotation}
+                offsetXmm={s.offsetX}
+                offsetYmm={s.offsetY}
+                sizeOverride={s.fontSize}
               />
-            )}
+            ); })()}
           </div>
 
           {!codeFirst && codeBlock}
         </div>
 
-        {template.showPayload && (
+        {template.showPayload && (() => { const s = styleOf('payload'); return (
           <FittingText
             text={qr.payload}
             baseSize={Math.max(6, template.detailFontSize - 3)}
@@ -306,10 +353,17 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             color={textColor('payload')}
             maxHeight={space.payloadHeight}
             minSize={5}
+            textAlign={s.align}
+            rotation={s.rotation}
+            offsetXmm={s.offsetX}
+            offsetYmm={s.offsetY}
+            sizeOverride={s.fontSize}
+            fontWeight={s.bold ? 700 : undefined}
+            italic={s.italic}
           />
-        )}
+        ); })()}
 
-        {template.footerText.trim() && (
+        {template.footerText.trim() && (() => { const s = styleOf('footer'); return (
           <FittingText
             text={renderCardText(template.footerText, variables)}
             baseSize={Math.max(7, template.detailFontSize - 1)}
@@ -317,10 +371,17 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             color={textColor('footer')}
             maxHeight={space.footerHeight}
             minSize={5}
+            textAlign={s.align}
+            rotation={s.rotation}
+            offsetXmm={s.offsetX}
+            offsetYmm={s.offsetY}
+            sizeOverride={s.fontSize}
+            fontWeight={s.bold ? 700 : undefined}
+            italic={s.italic}
           />
-        )}
+        ); })()}
 
-        {extraItems.map((item) => (
+        {extraItems.map((item) => { const s = styleOf(item.font); return (
           <FittingText
             key={item.font}
             text={renderCardText(item.text, variables)}
@@ -329,9 +390,43 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             color={textColor(item.font)}
             maxHeight={extraLineHeight}
             minSize={5}
+            textAlign={s.align}
+            rotation={s.rotation}
+            offsetXmm={s.offsetX}
+            offsetYmm={s.offsetY}
+            sizeOverride={s.fontSize}
+            fontWeight={s.bold ? 700 : undefined}
+            italic={s.italic}
           />
-        ))}
+        ); })}
       </div>
+
+      {/* Teks bebas (kustom) — diposisikan manual */}
+      {(template.customTexts ?? []).filter((ct) => ct.visible && ct.text.trim()).map((ct) => (
+        <div
+          key={ct.id}
+          style={{
+            position: 'absolute',
+            left: `${ct.x}mm`,
+            top: `${ct.y}mm`,
+            color: ct.color,
+            fontFamily: customTextFontStack(ct),
+            fontSize: `${ct.fontSize}px`,
+            fontWeight: ct.bold ? 700 : 400,
+            fontStyle: ct.italic ? 'italic' : 'normal',
+            textAlign: ct.align,
+            transform: `rotate(${ct.rotation}deg)`,
+            transformOrigin: 'top left',
+            whiteSpace: 'pre-wrap',
+            lineHeight: 1.2,
+            maxWidth: `${widthMm - ct.x - 2}mm`,
+            pointerEvents: 'none',
+            zIndex: 5
+          }}
+        >
+          {renderCardText(ct.text, variables)}
+        </div>
+      ))}
     </div>
   );
 }
