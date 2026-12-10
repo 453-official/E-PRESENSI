@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { FolderOpen, Printer, RotateCcw, Save } from 'lucide-react';
+import { FolderOpen, Minus, Palette, Plus, Printer, RotateCcw, Save, Type, UserRound } from 'lucide-react';
 import { DocTabs } from '../../components/DocTabs';
 import { CertificateSheet, type CertificateSheetProps } from '../../components/CertificateSheet';
 import {
@@ -30,6 +30,14 @@ import {
 } from '../../lib/certificateTemplate';
 import { errorMessage } from '../../lib/supabase';
 import { todayInJakarta } from '../../lib/time';
+
+const CERT_PANELS = [
+  { id: 'penerima', label: 'Penerima', icon: UserRound },
+  { id: 'teks', label: 'Teks', icon: Type },
+  { id: 'desain', label: 'Desain & TTD', icon: Palette }
+] as const;
+
+type CertPanelId = (typeof CERT_PANELS)[number]['id'];
 
 const ACHIEVEMENT_PRESETS = [
   { label: 'Juara umum', value: 'Juara Umum' },
@@ -159,6 +167,8 @@ export function CertificatesPage() {
   const [vaultOpen, setVaultOpen] = useState(false);
   const [savingVault, setSavingVault] = useState(false);
   const [vaultMsg, setVaultMsg] = useState<string | null>(null);
+  const [panel, setPanel] = useState<CertPanelId>('penerima');
+  const [certZoom, setCertZoom] = useState(1);
   const extraLogoRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -351,6 +361,29 @@ export function CertificatesPage() {
       {!loading && data && activeStudents.length > 0 && sheetProps && (
         <div className="grid items-start gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
           <div className="min-w-0 space-y-5">
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Panel editor sertifikat">
+              {CERT_PANELS.map((item) => {
+                const Icon = item.icon;
+                const active = panel === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setPanel(item.id)}
+                    className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold transition-all duration-200 ${
+                      active
+                        ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30'
+                        : 'bg-white/80 text-slate-600 ring-1 ring-slate-200 hover:text-brand-800 hover:ring-brand-300'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden /> {item.label}
+                  </button>
+                );
+              })}
+            </div>
+            {panel === 'penerima' && (
             <Card>
               <h2 className="font-semibold text-slate-900">Penerima & prestasi</h2>
               <div className="mt-3 space-y-4">
@@ -409,7 +442,9 @@ export function CertificatesPage() {
                 </Field>
               </div>
             </Card>
+            )}
 
+            {panel === 'teks' && (
             <Card>
               <h2 className="font-semibold text-slate-900">Teks piagam</h2>
               <p className="mt-1 text-xs text-slate-500">
@@ -437,7 +472,9 @@ export function CertificatesPage() {
                 </Field>
               </div>
             </Card>
+            )}
 
+            {panel === 'desain' && (
             <Card>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-semibold text-slate-900">Desain & tanda tangan</h2>
@@ -712,6 +749,7 @@ export function CertificatesPage() {
                 </Button>
               </div>
             </Card>
+            )}
 
             <InfoBanner>
               Teks prestasi pada tahap ini diisi manual. Berikutnya piagam dapat terhubung ke data prestasi siswa dan
@@ -721,35 +759,66 @@ export function CertificatesPage() {
 
           <Card className="min-w-0 xl:sticky xl:top-24">
             <h2 className="font-semibold text-slate-900">Pratinjau piagam</h2>
-            <div
-              className="mt-3 inline-flex gap-1 rounded-full bg-white/80 p-1 ring-1 ring-brand-950/10"
-              role="tablist"
-              aria-label="Bentuk sertifikat"
-            >
-              {(['landscape', 'portrait'] as const).map((orientation) => (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div
+                className="inline-flex gap-1 rounded-full bg-white/80 p-1 ring-1 ring-brand-950/10"
+                role="tablist"
+                aria-label="Bentuk sertifikat"
+              >
+                {(['landscape', 'portrait'] as const).map((orientation) => (
+                  <button
+                    key={orientation}
+                    type="button"
+                    role="tab"
+                    aria-selected={template.orientation === orientation}
+                    onClick={() => update({ orientation })}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                      template.orientation === orientation
+                        ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30'
+                        : 'text-slate-600 hover:text-brand-800'
+                    }`}
+                  >
+                    {orientation === 'landscape' ? 'Lanskap · 297×210' : 'Potret · 210×297'}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1" aria-label="Perbesaran kanvas">
                 <button
-                  key={orientation}
                   type="button"
-                  role="tab"
-                  aria-selected={template.orientation === orientation}
-                  onClick={() => update({ orientation })}
-                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                    template.orientation === orientation
-                      ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30'
-                      : 'text-slate-600 hover:text-brand-800'
-                  }`}
+                  aria-label="Perkecil kanvas"
+                  onClick={() => setCertZoom((z) => Math.max(0.25, +(z - 0.15).toFixed(2)))}
+                  className="rounded-lg bg-white/80 p-1.5 text-slate-600 ring-1 ring-slate-200 transition hover:text-brand-800"
                 >
-                  {orientation === 'landscape' ? 'Lanskap · 297×210' : 'Potret · 210×297'}
+                  <Minus className="h-4 w-4" />
                 </button>
-              ))}
+                <span className="w-11 text-center text-xs font-semibold text-slate-600">
+                  {Math.round(certZoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  aria-label="Perbesar kanvas"
+                  onClick={() => setCertZoom((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
+                  className="rounded-lg bg-white/80 p-1.5 text-slate-600 ring-1 ring-slate-200 transition hover:text-brand-800"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
             </div>
             <p className="mt-1.5 text-xs text-slate-500">
               Ukuran cetak A4 {template.orientation === 'portrait' ? 'potret (210 × 297 mm)' : 'lanskap (297 × 210 mm)'}{' '}
               mengikuti bentuk ini. Gulir ke samping pada layar kecil untuk melihat keseluruhan.
             </p>
-            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-950/5 p-3 ring-1 ring-brand-950/5">
-              <div className="mx-auto w-max shadow-lg">
-                <CertificateSheet {...sheetProps} />
+            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-slate-900 bg-blueprint p-4 ring-1 ring-white/10">
+              <div
+                className="relative"
+                style={{ height: `${(template.orientation === 'portrait' ? 297 : 210) * 3.7795 * certZoom}px` }}
+              >
+                <div
+                  className="absolute left-0 top-0 w-max shadow-lg"
+                  style={{ transform: `scale(${certZoom})`, transformOrigin: 'top left' }}
+                >
+                  <CertificateSheet {...sheetProps} />
+                </div>
               </div>
             </div>
             <Button className="mt-3 w-full" onClick={() => window.print()} disabled={!student}>

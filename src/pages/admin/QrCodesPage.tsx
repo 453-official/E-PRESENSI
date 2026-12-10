@@ -1,5 +1,20 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { ChevronDown, Printer, RefreshCw, Search } from 'lucide-react';
+import {
+  ChevronDown,
+  FlipHorizontal2,
+  Image as ImageIcon,
+  Minus,
+  Palette,
+  PenLine,
+  Plus,
+  Printer,
+  QrCode,
+  RefreshCw,
+  Ruler,
+  Search,
+  SlidersHorizontal,
+  Type
+} from 'lucide-react';
 import { CardPrintSheet } from '../../components/CardPrintSheet';
 import { DocTabs } from '../../components/DocTabs';
 import { StudentCard, type CardPrintItem } from '../../components/StudentCard';
@@ -56,6 +71,18 @@ function presetSizeLabel(preset: CardTemplatePreset): string {
   if (preset.patch.widthMm && preset.patch.heightMm) return `${preset.patch.widthMm} × ${preset.patch.heightMm} mm`;
   return 'ukuran bebas';
 }
+
+const EDITOR_TOOLS = [
+  { id: 'ukuran', label: 'Ukuran', icon: Ruler },
+  { id: 'teks', label: 'Teks', icon: Type },
+  { id: 'warna', label: 'Warna', icon: Palette },
+  { id: 'foto', label: 'Pas foto', icon: ImageIcon },
+  { id: 'kode', label: 'Kode & Font', icon: QrCode },
+  { id: 'elemen', label: 'Elemen', icon: SlidersHorizontal },
+  { id: 'bebas', label: 'Teks bebas', icon: PenLine },
+  { id: 'belakang', label: 'Belakang', icon: FlipHorizontal2 },
+  { id: 'cetak', label: 'Cetak', icon: Printer }
+] as const;
 
 const MY_PRESETS_KEY = 'presensi-card-model-saya-v1';
 
@@ -265,6 +292,7 @@ export function QrCodesPage() {
   const [elementKey, setElementKey] = useState<CardTextElement>(CARD_TEXT_ELEMENTS[0].key);
   const [presetName, setPresetName] = useState('');
   const [presetPick, setPresetPick] = useState('');
+  const [zoom, setZoom] = useState(1);
   const [fontError, setFontError] = useState<string | null>(null);
   const [myPresets, setMyPresets] = useState<MyPreset[]>(() => {
     try {
@@ -550,29 +578,61 @@ export function QrCodesPage() {
           </Card>
 
           <Card className="xl:col-start-2 xl:row-span-2 xl:sticky xl:top-24">
-            <h2 className="font-semibold text-slate-900">Pratinjau cetak</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Perubahan template langsung terlihat di sini dan dipakai saat mencetak.
-            </p>
-            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-950/5 p-3 ring-1 ring-brand-950/5">
-                  {printItems.length === 0 ? (
-                    <p className="py-6 text-center text-sm text-slate-500">Pilih minimal satu kartu untuk pratinjau.</p>
-                  ) : (
-                    <div className="flex w-max gap-4">
-                      {printItems.slice(0, 3).map((item) => (
-                        <div key={item.qr.id} className="shrink-0 shadow-md">
-                          <StudentCard
-                            student={item.student}
-                            qr={item.qr}
-                            classNameLabel={item.classNameLabel}
-                            template={template}
-                            schoolName={schoolName}
-                            logoUrl={logoUrl}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-semibold text-slate-900">Kanvas pratinjau</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Perubahan template langsung terlihat di sini dan dipakai saat mencetak.
+                </p>
+              </div>
+              {printItems.length > 0 && (
+                <div className="flex items-center gap-1" aria-label="Perbesaran kanvas">
+                  <button
+                    type="button"
+                    aria-label="Perkecil kanvas"
+                    onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))}
+                    className="rounded-lg bg-white/80 p-1.5 text-slate-600 ring-1 ring-slate-200 transition hover:text-brand-800"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <span className="w-11 text-center text-xs font-semibold text-slate-600">
+                    {Math.round(zoom * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Perbesar kanvas"
+                    onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))}
+                    className="rounded-lg bg-white/80 p-1.5 text-slate-600 ring-1 ring-slate-200 transition hover:text-brand-800"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-slate-900 bg-blueprint p-4 ring-1 ring-white/10">
+              {printItems.length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-300">Pilih minimal satu kartu untuk pratinjau.</p>
+              ) : (
+                <div className="relative" style={{ height: `${(card.heightMm * 3.7795 + 8) * zoom}px` }}>
+                  <div
+                    className="flex w-max gap-4"
+                    style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}
+                  >
+                    {printItems.slice(0, 3).map((item) => (
+                      <div key={item.qr.id} className="shrink-0 shadow-md">
+                        <StudentCard
+                          student={item.student}
+                          qr={item.qr}
+                          classNameLabel={item.classNameLabel}
+                          template={template}
+                          schoolName={schoolName}
+                          logoUrl={logoUrl}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
             {template.printMode === 'front-back' && printItems[0] && (
               <div className="mt-3">
@@ -677,7 +737,35 @@ export function QrCodesPage() {
               </div>
             </div>
 
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 flex flex-col gap-4 lg:flex-row">
+              <div
+                className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:self-start lg:overflow-visible lg:pb-0"
+                role="tablist"
+                aria-label="Alat editor kartu"
+              >
+                {EDITOR_TOOLS.map((tool) => {
+                  const Icon = tool.icon;
+                  const active = openSection === tool.id;
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setOpenSection(active ? '' : tool.id)}
+                      className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-200 lg:w-full ${
+                        active
+                          ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30'
+                          : 'bg-white/80 text-slate-600 ring-1 ring-slate-200 hover:text-brand-800 hover:ring-brand-300'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                      {tool.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="min-w-0 flex-1 space-y-3">
               <TemplateSection
                   title="Ukuran & orientasi kartu"
                   open={openSection === 'ukuran'}
@@ -1567,6 +1655,7 @@ export function QrCodesPage() {
                   bila ingin hasil tanpa header browser.
                 </InfoBanner>
               </TemplateSection>
+              </div>
             </div>
           </Card>
 
