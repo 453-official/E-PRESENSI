@@ -67,7 +67,7 @@ export function AdminLayout() {
             `flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2.5 text-[9px] font-semibold transition-all duration-200 lg:w-full lg:py-3 ${
               isActive
                 ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
-                : 'text-brand-100/70 hover:bg-white/10 hover:text-white'
+                : 'bg-white/5 text-brand-100/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
             }`
           }
         >
@@ -118,7 +118,7 @@ export function AdminLayout() {
             className="absolute inset-0 bg-brand-950/60 backdrop-blur-sm"
             onClick={() => setOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-4 shadow-2xl shadow-brand-950/40">
+          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col overflow-y-auto bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-4 shadow-2xl shadow-brand-950/40">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 {logoUrl && <img src={logoUrl} alt="Logo sekolah" className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-brand-950/10" />}
@@ -129,6 +129,16 @@ export function AdminLayout() {
               </button>
             </div>
             {links}
+            <div className="mt-auto border-t border-white/10 pt-4">
+              <p className="mb-2 truncate text-sm font-medium text-brand-100/90">{profile?.full_name}</p>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-white/5 px-3 text-sm font-medium text-brand-100/90 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white"
+              >
+                <LogOut className="h-4 w-4" /> Keluar
+              </button>
+            </div>
           </aside>
         </div>
       )}
