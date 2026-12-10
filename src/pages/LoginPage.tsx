@@ -16,7 +16,7 @@ import { Button, ErrorBanner, Field, TextInput } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { emailError } from '../lib/validation';
-import { isSsoCallback, mulaiSsoPortal, selesaikanSsoCallback, type PortalProfile } from '../lib/portalSso';
+import { isSsoCallback, mulaiSsoPortal, selesaikanSsoCallback } from '../lib/portalSso';
 
 const features = [
   {
@@ -76,7 +76,6 @@ export function LoginPage() {
   const [validation, setValidation] = useState<string | null>(null);
   const [ssoBusy, setSsoBusy] = useState(false);
   const [ssoInfo, setSsoInfo] = useState<string | null>(null);
-  const [portalProfile, setPortalProfile] = useState<PortalProfile | null>(null);
 
   useEffect(() => {
     if (!isSsoCallback()) return;
@@ -86,7 +85,6 @@ export function LoginPage() {
     selesaikanSsoCallback()
       .then((p) => {
         if (!active || !p) return;
-        setPortalProfile(p);
         if (p.email) setEmail(p.email);
         setSsoInfo(
           `Identitas portal terverifikasi${p.name ? ` sebagai ${p.name}` : ''}. ` +
