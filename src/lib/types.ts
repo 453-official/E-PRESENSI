@@ -43,6 +43,16 @@ export interface Student {
   photo_path: string | null;
 }
 
+export interface CertificateRow {
+  id: string;
+  student_id: string;
+  number: string;
+  achievement: string;
+  issued_on: string;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
 export interface QrCodeRow {
   id: string;
   student_id: string;

@@ -6,6 +6,7 @@ import type {
   AttendanceSchedule,
   AttendanceSource,
   AttendanceStatus,
+  CertificateRow,
   ClassRow,
   Device,
   Profile,
@@ -54,6 +55,29 @@ export async function getQrCodes(): Promise<QrCodeRow[]> {
   return unwrap<QrCodeRow[]>(
     requireSupabase().from('student_qr_codes').select('*').order('issued_at', { ascending: false })
   );
+}
+
+export async function getCertificates(): Promise<CertificateRow[]> {
+  return unwrap<CertificateRow[]>(
+    requireSupabase().from('certificates').select('*').order('created_at', { ascending: false })
+  );
+}
+
+export async function createCertificate(input: {
+  student_id: string;
+  number: string;
+  achievement: string;
+  issued_on: string;
+  payload: Record<string, unknown>;
+}): Promise<CertificateRow> {
+  return unwrap<CertificateRow>(
+    requireSupabase().from('certificates').insert(input).select('*').single()
+  );
+}
+
+export async function deleteCertificate(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('certificates').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
 }
 
 export async function getSchedules(date: string): Promise<AttendanceSchedule[]> {

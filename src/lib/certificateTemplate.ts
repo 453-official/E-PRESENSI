@@ -3,6 +3,7 @@ export type CertBorderStyle = 'double' | 'single' | 'none';
 export type CertFontKey = 'serifElegan' | 'sansModern' | 'klasik' | 'tulisTangan';
 export type CertOrientation = 'landscape' | 'portrait';
 export type CertSignerMode = 'image' | 'qr' | 'script';
+export type CertKopLayout = 'center' | 'left' | 'right';
 
 /** Satu penandatangan: kepala sekolah, panitia, atau orang lain yang ditambahkan. */
 export interface CertificateSigner {
@@ -46,6 +47,7 @@ export interface CertificateTemplate {
   logoSizeMm: number;
   fontKey: CertFontKey;
   orientation: CertOrientation;
+  kopLayout: CertKopLayout;
   textColor: string;
   mutedTextColor: string;
   headingColor: string;
@@ -75,6 +77,7 @@ export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplate = {
   logoSizeMm: 18,
   fontKey: 'serifElegan',
   orientation: 'landscape',
+  kopLayout: 'center',
   textColor: '#0f172a',
   mutedTextColor: '#52607a',
   headingColor: '#101e46',
@@ -173,6 +176,7 @@ export function normalizeCertificateTemplate(
     logoSizeMm: numberIn(value.logoSizeMm, 8, 40, DEFAULT_CERTIFICATE_TEMPLATE.logoSizeMm),
     fontKey: oneOf(value.fontKey, Object.keys(CERT_FONTS) as CertFontKey[], 'serifElegan'),
     orientation: oneOf(value.orientation, ['landscape', 'portrait'] as const, DEFAULT_CERTIFICATE_TEMPLATE.orientation),
+    kopLayout: oneOf(value.kopLayout, ['center', 'left', 'right'] as const, DEFAULT_CERTIFICATE_TEMPLATE.kopLayout),
     textColor: colorOr(value.textColor, DEFAULT_CERTIFICATE_TEMPLATE.textColor),
     mutedTextColor: colorOr(value.mutedTextColor, DEFAULT_CERTIFICATE_TEMPLATE.mutedTextColor),
     headingColor: colorOr(value.headingColor, DEFAULT_CERTIFICATE_TEMPLATE.headingColor),
@@ -257,10 +261,11 @@ export const CERTIFICATE_PRESETS: CertificatePreset[] = [
   {
     id: 'modern-biru',
     label: 'Modern Biru',
-    description: 'Lanskap gradasi biru muda dengan bingkai tunggal tipis.',
+    description: 'Lanskap gradasi biru muda dengan kop lembaga di kiri dan bingkai tunggal tipis.',
     swatch: ['#eef3fe', '#1e4fd6'],
     patch: {
       orientation: 'landscape',
+      kopLayout: 'left',
       backgroundStyle: 'gradient',
       backgroundColor: '#eef3fe',
       backgroundGradientTo: '#dbeafe',
@@ -317,10 +322,11 @@ export const CERTIFICATE_PRESETS: CertificatePreset[] = [
   {
     id: 'senja-ceria',
     label: 'Senja Ceria',
-    description: 'Lanskap hangat oranye senja yang ceria.',
+    description: 'Lanskap hangat oranye senja yang ceria dengan kop di kanan.',
     swatch: ['#fff7ed', '#ea580c'],
     patch: {
       orientation: 'landscape',
+      kopLayout: 'right',
       backgroundStyle: 'gradient',
       backgroundColor: '#fff7ed',
       backgroundGradientTo: '#ffedd5',

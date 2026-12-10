@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, RotateCcw } from 'lucide-react';
+import { FolderOpen, Printer, RotateCcw, Save } from 'lucide-react';
+import { DocTabs } from '../../components/DocTabs';
 import { CertificateSheet, type CertificateSheetProps } from '../../components/CertificateSheet';
 import {
   Button,
@@ -10,13 +11,15 @@ import {
   Field,
   InfoBanner,
   LoadingState,
+  Modal,
   PageHeader,
   SelectInput,
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
-import { getClasses, getStudents } from '../../lib/api';
+import { createCertificate, deleteCertificate, getCertificates, getClasses, getStudents } from '../../lib/api';
+import type { CertificateRow } from '../../lib/types';
 import {
   CERTIFICATE_PRESETS,
   CERT_FONTS,
@@ -25,6 +28,7 @@ import {
   type CertificateSigner,
   type CertificateTemplate
 } from '../../lib/certificateTemplate';
+import { errorMessage } from '../../lib/supabase';
 import { todayInJakarta } from '../../lib/time';
 
 const ACHIEVEMENT_PRESETS = [
@@ -131,9 +135,10 @@ function CertificatePrintSheet(props: CertificateSheetProps) {
 }
 
 export function CertificatesPage() {
-  const { data, loading, error } = useAsyncData(async () => {
+  const { data, loading, error, reload } = useAsyncData(async () => {
     const [students, classes] = await Promise.all([getStudents(), getClasses()]);
-    return { students, classes };
+    const certificates = await getCertificates().catch(() => [] as CertificateRow[]);
+    return { students, classes, certificates };
   }, []);
   const { schoolName, logoUrl } = useSchoolSettings();
 
@@ -151,6 +156,9 @@ export function CertificatesPage() {
   const [certDate, setCertDate] = useState(todayInJakarta());
   const [sigError, setSigError] = useState<string | null>(null);
   const [certPresetPick, setCertPresetPick] = useState('');
+  const [vaultOpen, setVaultOpen] = useState(false);
+  const [savingVault, setSavingVault] = useState(false);
+  const [vaultMsg, setVaultMsg] = useState<string | null>(null);
   const extraLogoRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -251,22 +259,91 @@ export function CertificatesPage() {
     reader.readAsDataURL(file);
   };
 
+  const generateCertNumber = () => {
+    const months = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+    const date = new Date(`${certDate}T00:00:00`);
+    const valid = Number.isFinite(date.getTime());
+    const seq = String((data?.certificates.length ?? 0) + 1).padStart(3, '0');
+    const year = valid ? date.getFullYear() : new Date().getFullYear();
+    const month = valid ? date.getMonth() : 0;
+    return `${seq}/SMP45-3/${months[month]}/${year}`;
+  };
+
+  const saveToVault = async () => {
+    if (!student) return;
+    setSigError(null);
+    setVaultMsg(null);
+    setSavingVault(true);
+    try {
+      const number = certNumber.trim() || generateCertNumber();
+      setCertNumber(number);
+      await createCertificate({
+        student_id: student.id,
+        number,
+        achievement: achievementText,
+        issued_on: certDate,
+        payload: { template, classNameLabel }
+      });
+      setVaultMsg(`Piagam ${number} tersimpan di brankas untuk ${student.full_name}.`);
+      reload();
+    } catch (caught) {
+      setSigError(errorMessage(caught));
+    } finally {
+      setSavingVault(false);
+    }
+  };
+
+  const openFromVault = (record: CertificateRow) => {
+    setStudentId(record.student_id);
+    setAchievementText(record.achievement);
+    setCertNumber(record.number);
+    setCertDate(record.issued_on);
+    const saved = record.payload?.template as Partial<CertificateTemplate> | undefined;
+    if (saved) setTemplate(saveCertificateTemplate(saved));
+    setVaultOpen(false);
+    setVaultMsg(`Piagam ${record.number || 'tanpa nomor'} dibuka dari brankas.`);
+  };
+
+  const deleteFromVault = async (record: CertificateRow) => {
+    setSigError(null);
+    try {
+      await deleteCertificate(record.id);
+      reload();
+    } catch (caught) {
+      setSigError(errorMessage(caught));
+    }
+  };
+
   const sheetProps: CertificateSheetProps | null = student
     ? { template, schoolName, logoUrl, student, classNameLabel, achievement: achievementText, certNumber, certDate }
     : null;
 
   return (
     <>
+      <DocTabs />
       <PageHeader
         title="Sertifikat & Piagam"
         subtitle="Buat piagam penghargaan A4 lanskap per siswa lengkap dengan logo sekolah dan tanda tangan."
         action={
-          <Button onClick={() => window.print()} disabled={!student}>
-            <Printer className="h-4 w-4" aria-hidden /> Cetak piagam
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setVaultOpen(true)} disabled={!data}>
+              <FolderOpen className="h-4 w-4" aria-hidden /> Brankas{data ? ` (${data.certificates.length})` : ''}
+            </Button>
+            <Button variant="secondary" onClick={() => void saveToVault()} loading={savingVault} disabled={!student}>
+              <Save className="h-4 w-4" aria-hidden /> Simpan ke brankas
+            </Button>
+            <Button onClick={() => window.print()} disabled={!student}>
+              <Printer className="h-4 w-4" aria-hidden /> Cetak piagam
+            </Button>
+          </div>
         }
       />
       <ErrorBanner message={error ?? sigError} />
+      {vaultMsg && (
+        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {vaultMsg}
+        </div>
+      )}
       {loading && <LoadingState />}
       {!loading && data && activeStudents.length === 0 && (
         <EmptyState title="Belum ada siswa aktif" description="Tambahkan siswa di menu Data Siswa terlebih dulu." />
@@ -287,13 +364,22 @@ export function CertificatesPage() {
                   </SelectInput>
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Nomor sertifikat">
-                    <TextInput
-                      value={certNumber}
-                      onChange={(event) => setCertNumber(event.target.value)}
-                      placeholder="Cth. 421/12/2026"
-                      maxLength={40}
-                    />
+                  <Field
+                    label="Nomor sertifikat"
+                    hint="Nomor dokumen resmi. Kosong = dibuat otomatis saat disimpan ke brankas."
+                  >
+                    <div className="flex gap-2">
+                      <TextInput
+                        value={certNumber}
+                        onChange={(event) => setCertNumber(event.target.value)}
+                        placeholder="Cth. 001/SMP45-3/XII/2026"
+                        maxLength={40}
+                        className="min-w-0 flex-1"
+                      />
+                      <Button type="button" variant="secondary" onClick={() => setCertNumber(generateCertNumber())}>
+                        Otomatis
+                      </Button>
+                    </div>
                   </Field>
                   <Field label="Tanggal terbit">
                     <TextInput type="date" value={certDate} onChange={(event) => setCertDate(event.target.value)} />
@@ -450,6 +536,16 @@ export function CertificatesPage() {
                   >
                     <option value="landscape">Lanskap (horizontal)</option>
                     <option value="portrait">Potret (vertikal)</option>
+                  </SelectInput>
+                </Field>
+                <Field label="Tata letak kop lembaga" hint="Posisi logo dan nama sekolah di kepala piagam.">
+                  <SelectInput
+                    value={template.kopLayout}
+                    onChange={(event) => update({ kopLayout: event.target.value as typeof template.kopLayout })}
+                  >
+                    <option value="center">Tengah (logo di atas nama)</option>
+                    <option value="left">Kiri (logo di samping nama)</option>
+                    <option value="right">Kanan (logo di samping nama)</option>
                   </SelectInput>
                 </Field>
                 <ColorField
@@ -625,9 +721,31 @@ export function CertificatesPage() {
 
           <Card className="min-w-0 xl:sticky xl:top-24">
             <h2 className="font-semibold text-slate-900">Pratinjau piagam</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Ukuran asli A4 {template.orientation === 'portrait' ? 'potret (210 × 297 mm)' : 'lanskap (297 × 210 mm)'}
-              . Gulir ke samping pada layar kecil untuk melihat keseluruhan.
+            <div
+              className="mt-3 inline-flex gap-1 rounded-full bg-white/80 p-1 ring-1 ring-brand-950/10"
+              role="tablist"
+              aria-label="Bentuk sertifikat"
+            >
+              {(['landscape', 'portrait'] as const).map((orientation) => (
+                <button
+                  key={orientation}
+                  type="button"
+                  role="tab"
+                  aria-selected={template.orientation === orientation}
+                  onClick={() => update({ orientation })}
+                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                    template.orientation === orientation
+                      ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30'
+                      : 'text-slate-600 hover:text-brand-800'
+                  }`}
+                >
+                  {orientation === 'landscape' ? 'Lanskap · 297×210' : 'Potret · 210×297'}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Ukuran cetak A4 {template.orientation === 'portrait' ? 'potret (210 × 297 mm)' : 'lanskap (297 × 210 mm)'}{' '}
+              mengikuti bentuk ini. Gulir ke samping pada layar kecil untuk melihat keseluruhan.
             </p>
             <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-950/5 p-3 ring-1 ring-brand-950/5">
               <div className="mx-auto w-max shadow-lg">
@@ -644,6 +762,49 @@ export function CertificatesPage() {
           </Card>
         </div>
       )}
+
+      <Modal open={vaultOpen} title="Brankas Sertifikat" onClose={() => setVaultOpen(false)}>
+        <div className="space-y-3">
+          <p className="text-sm text-slate-500">
+            Piagam yang tersimpan terhubung ke data siswa dan dapat dibuka lagi kapan saja.
+          </p>
+          {data && data.certificates.length === 0 ? (
+            <EmptyState
+              title="Brankas masih kosong"
+              description="Klik “Simpan ke brankas” untuk menyimpan piagam yang sedang dibuat."
+            />
+          ) : (
+            (data?.certificates ?? []).map((record) => {
+              const recStudent = data?.students.find((item) => item.id === record.student_id);
+              return (
+                <div
+                  key={record.id}
+                  className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white/80 p-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-slate-800">
+                      {recStudent?.full_name ?? 'Siswa tidak ditemukan'}
+                    </p>
+                    <p className="truncate text-xs text-slate-500">
+                      {record.number || 'Tanpa nomor'} · {record.achievement || '-'} · {record.issued_on}
+                    </p>
+                  </div>
+                  <Button variant="secondary" onClick={() => openFromVault(record)}>
+                    Buka
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="text-rose-700 hover:bg-rose-50"
+                    onClick={() => void deleteFromVault(record)}
+                  >
+                    Hapus
+                  </Button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </Modal>
 
       {sheetProps && <CertificatePrintSheet {...sheetProps} />}
     </>

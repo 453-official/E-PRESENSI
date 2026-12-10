@@ -62,6 +62,74 @@ export function CertificateSheet({
     ...(template.showLogo && logoUrl ? [{ key: 'sekolah', src: logoUrl, sizeMm: template.logoSizeMm }] : [])
   ];
 
+  const kop = template.kopLayout;
+  const logosNode =
+    logoItems.length > 0 ? (
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10mm',
+          flexWrap: 'wrap',
+          justifyContent: kop === 'center' ? 'center' : kop === 'left' ? 'flex-start' : 'flex-end'
+        }}
+      >
+        {logoItems.map((logo) => (
+          <img key={logo.key} src={logo.src} alt="" style={{ height: `${logo.sizeMm}mm`, objectFit: 'contain' }} />
+        ))}
+      </div>
+    ) : null;
+  const nameNode = (
+    <div style={{ textAlign: kop }}>
+      <div
+        style={{
+          fontSize: landscape ? '29px' : '25px',
+          fontWeight: 700,
+          letterSpacing: '0.06em',
+          textTransform: 'uppercase',
+          color: template.headingColor,
+          lineHeight: 1.2
+        }}
+      >
+        {renderCardText('{school}', variables)}
+      </div>
+      <div
+        aria-hidden
+        style={{
+          width: '45mm',
+          height: '1.2mm',
+          borderRadius: '999px',
+          background: `linear-gradient(90deg, ${template.borderColor}, #d9a521)`,
+          marginTop: '3mm',
+          marginLeft: kop === 'center' || kop === 'right' ? 'auto' : '0',
+          marginRight: kop === 'center' ? 'auto' : '0'
+        }}
+      />
+    </div>
+  );
+  const headerNode =
+    kop === 'center' ? (
+      <div style={{ marginTop: '4mm', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3mm' }}>
+        {logosNode}
+        {nameNode}
+      </div>
+    ) : (
+      <div
+        style={{
+          marginTop: '4mm',
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: kop === 'left' ? 'flex-start' : 'flex-end',
+          flexDirection: kop === 'right' ? 'row-reverse' : 'row',
+          gap: '8mm'
+        }}
+      >
+        {logosNode}
+        {nameNode}
+      </div>
+    );
+
   return (
     <div
       style={{
@@ -120,50 +188,11 @@ export function CertificateSheet({
           <span>Nomor: {certNumber.trim() || '-'}</span>
         </div>
 
-        {logoItems.length > 0 && (
-          <div
-            style={{
-              marginTop: '4mm',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '10mm',
-              flexWrap: 'wrap'
-            }}
-          >
-            {logoItems.map((logo) => (
-              <img key={logo.key} src={logo.src} alt="" style={{ height: `${logo.sizeMm}mm`, objectFit: 'contain' }} />
-            ))}
-          </div>
-        )}
+        {headerNode}
 
         <div
           style={{
-            marginTop: '3mm',
-            fontSize: landscape ? '29px' : '25px',
-            fontWeight: 700,
-            letterSpacing: '0.06em',
-            textTransform: 'uppercase',
-            color: template.headingColor,
-            lineHeight: 1.2
-          }}
-        >
-          {renderCardText('{school}', variables)}
-        </div>
-
-        <div
-          aria-hidden
-          style={{
-            width: '45mm',
-            height: '1.2mm',
-            borderRadius: '999px',
-            background: `linear-gradient(90deg, ${template.borderColor}, #d9a521)`,
-            margin: landscape ? '5mm 0 7mm' : '6mm 0 10mm'
-          }}
-        />
-
-        <div
-          style={{
+            marginTop: '7mm',
             fontSize: landscape ? '38px' : '34px',
             fontWeight: 800,
             letterSpacing: '0.2em',
