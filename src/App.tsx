@@ -28,7 +28,11 @@ import { SyncPage } from './pages/teacher/SyncPage';
 function RootRedirect() {
   const { profile, loading } = useAuth();
   if (loading) return <LoadingState label="Menyiapkan aplikasi…" />;
-  if (!profile) return <Navigate to="/login" replace />;
+  if (!profile) {
+    // Pertahankan query SSO callback (code/state) saat dialihkan ke login.
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    return <Navigate to={`/login${search}`} replace />;
+  }
   return <Navigate to={profile.role === 'administrator' ? '/admin' : '/teacher'} replace />;
 }
 

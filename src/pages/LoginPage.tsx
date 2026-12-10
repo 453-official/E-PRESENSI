@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import {
   ClipboardCheck,
@@ -16,6 +16,7 @@ import { Button, ErrorBanner, Field, TextInput } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { emailError } from '../lib/validation';
+import { isSsoCallback, mulaiSsoPortal, selesaikanSsoCallback, type PortalProfile } from '../lib/portalSso';
 
 const features = [
   {
@@ -73,6 +74,37 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [validation, setValidation] = useState<string | null>(null);
+  const [ssoBusy, setSsoBusy] = useState(false);
+  const [ssoInfo, setSsoInfo] = useState<string | null>(null);
+  const [portalProfile, setPortalProfile] = useState<PortalProfile | null>(null);
+
+  useEffect(() => {
+    if (!isSsoCallback()) return;
+    let active = true;
+    setSsoBusy(true);
+    setError(null);
+    selesaikanSsoCallback()
+      .then((p) => {
+        if (!active || !p) return;
+        setPortalProfile(p);
+        if (p.email) setEmail(p.email);
+        setSsoInfo(
+          `Identitas portal terverifikasi${p.name ? ` sebagai ${p.name}` : ''}. ` +
+            (p.email
+              ? 'Masukkan kata sandi E-PRESENSI untuk akun email ini guna menyelesaikan masuk (akun portal dan E-PRESENSI adalah sistem terpisah).'
+              : 'Email portal tidak tersedia; masuk dengan akun E-PRESENSI Anda.')
+        );
+      })
+      .catch((e) => {
+        if (active) setError(e instanceof Error ? e.message : 'Gagal memproses SSO portal.');
+      })
+      .finally(() => {
+        if (active) setSsoBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (!loading && profile) {
     return <Navigate to={profile.role === 'administrator' ? '/admin' : '/teacher'} replace />;
@@ -197,6 +229,12 @@ export function LoginPage() {
 
               <div className="mt-6">
                 <ErrorBanner message={error ?? validation} />
+                {ssoInfo && (
+                  <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-3 text-sm text-teal-900">
+                    <p className="font-semibold">Masuk lewat Portal SMP 45 3</p>
+                    <p className="mt-0.5 leading-relaxed">{ssoInfo}</p>
+                  </div>
+                )}
                 <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                   <Field label="Email" error={validation}>
                     <div className="relative">
@@ -254,6 +292,24 @@ export function LoginPage() {
                     <LogIn className="h-4 w-4" /> Masuk
                   </Button>
                 </form>
+
+                <div className="mt-4 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">atau</span>
+                  <span className="h-px flex-1 bg-slate-200" />
+                </div>
+                <button
+                  type="button"
+                  disabled={ssoBusy}
+                  onClick={() => { setError(null); setSsoBusy(true); void mulaiSsoPortal().catch((e) => { setError(e instanceof Error ? e.message : 'Gagal membuka Portal SSO.'); setSsoBusy(false); }); }}
+                  className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-teal-200 bg-white px-4 py-2.5 text-sm font-semibold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:opacity-60"
+                >
+                  <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden />
+                  {ssoBusy ? 'Menghubungkan ke Portal…' : 'Masuk dengan Portal SMP 45 3'}
+                </button>
+                <p className="mt-2 text-center text-[11px] leading-relaxed text-slate-500">
+                  Gunakan akun Portal SMP Empat Lima 3 Kedungpring (SSO) untuk verifikasi identitas.
+                </p>
               </div>
 
               <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-500">
