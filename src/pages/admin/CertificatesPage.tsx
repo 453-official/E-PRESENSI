@@ -384,14 +384,17 @@ export function CertificatesPage() {
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    aria-label={item.label}
+                    title={item.label}
                     onClick={() => pickPanel(item.id)}
-                    className={`flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-[11px] font-semibold transition-all duration-200 ${
+                    className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-[11px] font-semibold transition-all duration-200 ${
                       active
                         ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30'
                         : 'bg-white/85 text-slate-600 ring-1 ring-slate-200 hover:-translate-y-0.5 hover:text-brand-800 hover:shadow-card hover:ring-brand-300'
                     }`}
                   >
-                    <Icon className="h-6 w-6" aria-hidden /> {item.label}
+                    <Icon className="h-6 w-6" aria-hidden />
+                    <span className={active ? 'block' : 'hidden'}>{item.label}</span>
                   </button>
                 );
               })}

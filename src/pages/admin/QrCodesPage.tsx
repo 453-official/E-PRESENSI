@@ -750,7 +750,7 @@ export function QrCodesPage() {
 
             <div id="editor-panel" className="mt-4 scroll-mt-[320px] lg:scroll-mt-6">
               <div
-                className="grid grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-9"
+                className="grid grid-cols-5 gap-2 lg:grid-cols-9"
                 role="tablist"
                 aria-label="Menu editor kartu"
               >
@@ -763,15 +763,17 @@ export function QrCodesPage() {
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      aria-label={tool.label}
+                      title={tool.label}
                       onClick={() => pickTool(tool.id)}
-                      className={`flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-[11px] font-semibold transition-all duration-200 ${
+                      className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-[11px] font-semibold transition-all duration-200 ${
                         active
                           ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30'
                           : 'bg-white/85 text-slate-600 ring-1 ring-slate-200 hover:-translate-y-0.5 hover:text-brand-800 hover:shadow-card hover:ring-brand-300'
                       }`}
                     >
                       <Icon className="h-6 w-6 shrink-0" aria-hidden />
-                      {tool.label}
+                      <span className={active ? 'block' : 'hidden'}>{tool.label}</span>
                     </button>
                   );
                 })}
