@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { Award, QrCode } from 'lucide-react';
+import { APP_VERSION } from '../lib/version';
 
 /** Tab ekosistem dokumen: Kartu QR Code dan Sertifikat/Piagam dalam satu workspace. */
 export function DocTabs() {
@@ -22,6 +23,7 @@ export function DocTabs() {
       <NavLink to="/admin/certificates" className={linkClass} role="tab">
         <Award className="h-4 w-4" aria-hidden /> Sertifikat / Piagam
       </NavLink>
+      <span className="self-center px-2 text-[10px] font-medium whitespace-nowrap text-slate-400">v{APP_VERSION}</span>
     </div>
   );
 }
