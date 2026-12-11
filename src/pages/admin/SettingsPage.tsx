@@ -11,6 +11,7 @@ import {
   TextareaInput,
   TextInput
 } from '../../components/ui';
+import { DisplayModeSettings } from '../../components/DisplayModeSettings';
 import { useAuth } from '../../hooks/useAuth';
 import { useOnline } from '../../hooks/useOnline';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
@@ -173,6 +174,9 @@ export function SettingsPage() {
         <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>
       )}
 
+      <div className="mb-4">
+        <DisplayModeSettings />
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold text-slate-900">Identitas sekolah</h2>

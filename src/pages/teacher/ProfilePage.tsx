@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Badge, Button, Card, ErrorBanner, Field, PageHeader, TextInput } from '../../components/ui';
+import { DisplayModeSettings } from '../../components/DisplayModeSettings';
 import { useAuth } from '../../hooks/useAuth';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { nameError } from '../../lib/validation';
@@ -69,6 +70,9 @@ export function ProfilePage() {
           <Button type="submit" loading={busy}>Simpan profil</Button>
         </form>
       </Card>
+      <div className="mt-4">
+        <DisplayModeSettings />
+      </div>
     </>
   );
 }

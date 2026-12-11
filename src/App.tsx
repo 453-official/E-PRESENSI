@@ -1,4 +1,6 @@
+import { useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useDisplaySettings, useEffectiveOrientation } from './lib/displayMode';
 import { AdminLayout } from './components/AdminLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { TeacherLayout } from './components/TeacherLayout';
@@ -27,6 +29,51 @@ import { ProfilePage } from './pages/teacher/ProfilePage';
 import { ScannerPage } from './pages/teacher/ScannerPage';
 import { SyncPage } from './pages/teacher/SyncPage';
 
+/** Bingkai mode orientasi: vertikal dipusatkan seperti bingkai HP, horizontal diputar penuh di layar potret. */
+function OrientationFrame({ children }: { children: ReactNode }) {
+  const [settings] = useDisplaySettings();
+  const effective = useEffectiveOrientation();
+  const [naturalLandscape, setNaturalLandscape] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth >= window.innerHeight
+  );
+
+  useEffect(() => {
+    const onResize = () => setNaturalLandscape(window.innerWidth >= window.innerHeight);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  if (settings.orientation === 'auto' || effective === (naturalLandscape ? 'landscape' : 'portrait')) {
+    return <>{children}</>;
+  }
+  if (settings.orientation === 'portrait') {
+    return (
+      <div className="flex min-h-dvh justify-center bg-brand-950">
+        <div className="w-full shadow-2xl" style={{ maxWidth: 'calc(100dvh * 9 / 16)' }}>
+          {children}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="fixed inset-0 overflow-hidden bg-brand-950">
+      <div
+        className="overflow-y-auto"
+        style={{
+          position: 'absolute',
+          left: '50%',
+          top: '50%',
+          width: '100dvh',
+          height: '100dvw',
+          transform: 'translate(-50%, -50%) rotate(-90deg)'
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function RootRedirect() {
   const { profile, loading } = useAuth();
   if (loading) return <LoadingState label="Menyiapkan aplikasi…" />;
@@ -44,6 +91,7 @@ export default function App() {
   return (
     <AuthProvider>
       <SchoolSettingsProvider>
+        <OrientationFrame>
         <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
           <Routes>
             <Route path="/" element={<RootRedirect />} />
@@ -80,6 +128,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
+        </OrientationFrame>
       </SchoolSettingsProvider>
     </AuthProvider>
   );

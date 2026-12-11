@@ -26,6 +26,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useAutoSync } from '../hooks/useAutoSync';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { errorMessage } from '../lib/supabase';
+import { useEffectiveMode } from '../lib/displayMode';
 
 const nav = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -67,6 +68,9 @@ export function AdminLayout() {
     }
   });
   const touchRef = useRef<{ x: number; y: number } | null>(null);
+  const effectiveMode = useEffectiveMode();
+  const isMobileMode = effectiveMode === 'mobile';
+  const isDesktopMode = effectiveMode === 'desktop';
 
   const current =
     nav.find((item) => item.end === true && location.pathname === item.to) ??
@@ -101,7 +105,7 @@ export function AdminLayout() {
     .map((word) => word.charAt(0).toUpperCase())
     .join('');
 
-  const sidebarLabelClass = collapsed ? 'hidden' : 'hidden md:hidden lg:block';
+  const sidebarLabelClass = isDesktopMode && !collapsed ? 'block' : 'hidden';
 
   const renderLinks = (variant: 'drawer' | 'sidebar') => (
     <nav
@@ -123,13 +127,17 @@ export function AdminLayout() {
                     ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
                     : 'bg-white/5 text-brand-100/80 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
                 }`
-              : `flex w-full flex-col items-center justify-center gap-1 rounded-2xl px-1 py-3 text-[11px] font-semibold transition-all duration-200 ${
-                  collapsed ? '' : 'lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3 lg:py-0 lg:min-h-11 lg:text-sm'
-                } ${
-                  isActive
-                    ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
-                    : 'text-brand-100/70 hover:bg-white/10 hover:text-white'
-                }`
+              : isDesktopMode && !collapsed
+                ? `flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-all duration-200 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
+                      : 'text-brand-100/70 hover:bg-white/10 hover:text-white'
+                  }`
+                : `flex w-full flex-col items-center justify-center gap-1 rounded-2xl px-1 py-3 text-[11px] font-semibold transition-all duration-200 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/40'
+                      : 'text-brand-100/70 hover:bg-white/10 hover:text-white'
+                  }`
           }
         >
           {({ isActive }) => (
@@ -155,7 +163,7 @@ export function AdminLayout() {
     touchRef.current = null;
     if (!start) return;
     const dx = event.changedTouches[0].clientX - start.x;
-    if (!open && start.x <= 28 && dx > 60) setOpen(true);
+    if (!open && isMobileMode && start.x <= 28 && dx > 60) setOpen(true);
     else if (open && dx < -60) setOpen(false);
   };
 
@@ -166,11 +174,11 @@ export function AdminLayout() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Buka menu"
-          className="rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 md:hidden"
+          className={`rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 ${isMobileMode ? '' : 'hidden'}`}
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 md:hidden">
+        <div className={`${isMobileMode ? 'flex' : 'hidden'} min-w-0 flex-1 items-center justify-center gap-2`}>
           {logoUrl && (
             <img
               src={logoUrl}
@@ -183,9 +191,9 @@ export function AdminLayout() {
             <p className="text-xs text-slate-500">Panel Administrator</p>
           </div>
         </div>
-        <div className="hidden min-w-0 flex-1 md:block">
+        <div className={`${isMobileMode ? 'hidden' : 'block'} min-w-0 flex-1`}>
           <p className="truncate text-sm font-bold text-brand-800">{current.label}</p>
-          <p className="hidden items-center gap-1 text-xs text-slate-500 lg:flex">
+          <p className={`${isDesktopMode ? 'flex' : 'hidden'} items-center gap-1 text-xs text-slate-500`}>
             <NavLink to="/admin" className="hover:text-brand-700">
               Beranda
             </NavLink>
@@ -198,7 +206,7 @@ export function AdminLayout() {
           onClick={toggleCollapsed}
           aria-label={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
           title={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
-          className="hidden rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 lg:block"
+          className={`${isDesktopMode ? 'block' : 'hidden'} rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700`}
         >
           <PanelLeft className="h-5 w-5" />
         </button>
@@ -231,13 +239,13 @@ export function AdminLayout() {
         </div>
         <NavLink
           to="/admin/profile"
-          className="hidden items-center gap-2 rounded-full bg-white/70 py-1 pr-3 pl-1 ring-1 ring-brand-950/10 transition hover:ring-brand-300 md:flex"
+          className={`${isMobileMode ? 'hidden' : 'flex'} items-center gap-2 rounded-full bg-white/70 py-1 pr-3 pl-1 ring-1 ring-brand-950/10 transition hover:ring-brand-300`}
           title={profile?.full_name ?? 'Profil'}
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-400 font-heading text-xs font-bold text-white">
             {initials}
           </span>
-          <span className="hidden max-w-[140px] truncate text-sm font-semibold text-slate-700 lg:block">
+          <span className={`${isDesktopMode ? 'block' : 'hidden'} max-w-[140px] truncate text-sm font-semibold text-slate-700`}>
             {profile?.full_name}
           </span>
         </NavLink>
@@ -246,14 +254,14 @@ export function AdminLayout() {
           onClick={handleLogout}
           aria-label="Keluar"
           title="Keluar"
-          className="rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 md:hidden"
+          className={`rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 ${isMobileMode ? '' : 'hidden'}`}
         >
           <LogOut className="h-5 w-5" />
         </button>
       </header>
 
       {open && (
-        <div className="fixed inset-0 z-40 md:hidden">
+        <div className={`fixed inset-0 z-40 ${isMobileMode ? '' : 'hidden'}`}>
           <button
             type="button"
             aria-label="Tutup menu"
@@ -298,11 +306,11 @@ export function AdminLayout() {
 
       <div className="flex w-full">
         <aside
-          className={`sticky top-[57px] hidden h-[calc(100vh-57px)] shrink-0 flex-col border-r border-brand-800 bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-3 transition-all duration-300 md:flex ${
-            collapsed ? 'w-20' : 'lg:w-64 w-20'
+          className={`sticky top-[57px] h-[calc(100vh-57px)] shrink-0 flex-col border-r border-brand-800 bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-3 transition-all duration-300 ${isMobileMode ? 'hidden' : 'flex'} ${
+            isDesktopMode && !collapsed ? 'w-64' : 'w-20'
           }`}
         >
-          <div className={`mb-6 flex items-center ${collapsed ? 'justify-center' : 'justify-center lg:justify-start lg:gap-2'}`} title={schoolName}>
+          <div className={`mb-6 flex items-center ${isDesktopMode && !collapsed ? 'justify-start gap-2' : 'justify-center'}`} title={schoolName}>
             {logoUrl && (
               <img
                 src={logoUrl}
@@ -310,7 +318,7 @@ export function AdminLayout() {
                 className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-white/25"
               />
             )}
-            <div className={`min-w-0 ${collapsed ? 'hidden' : 'hidden md:hidden lg:block'}`}>
+            <div className={`min-w-0 ${isDesktopMode && !collapsed ? 'block' : 'hidden'}`}>
               <p className="truncate text-sm font-bold leading-tight text-white">{schoolName}</p>
               <p className="mt-1 text-xs text-brand-200/70">Panel Administrator</p>
             </div>
@@ -322,7 +330,7 @@ export function AdminLayout() {
               onClick={toggleCollapsed}
               aria-label={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
               title={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
-              className="hidden w-full items-center justify-center rounded-xl p-2 text-brand-200 transition hover:bg-white/10 hover:text-white lg:flex"
+              className={`${isDesktopMode ? 'flex' : 'hidden'} w-full items-center justify-center rounded-xl p-2 text-brand-200 transition hover:bg-white/10 hover:text-white`}
             >
               {collapsed ? <ChevronsRight className="h-5 w-5" /> : <ChevronsLeft className="h-5 w-5" />}
             </button>
@@ -343,12 +351,12 @@ export function AdminLayout() {
               }`}
             >
               <LogOut className="h-5 w-5 shrink-0" />
-              <span className={collapsed ? 'hidden' : 'hidden md:hidden lg:inline'}>Keluar</span>
+              <span className={isDesktopMode && !collapsed ? 'inline' : 'hidden'}>Keluar</span>
             </button>
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-6 pb-24 sm:px-6 md:pb-6 lg:px-8">
+        <main className={`min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 ${isMobileMode ? 'pb-24' : 'pb-6'}`}>
           {error && (
             <div role="alert" className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">
               {error}
@@ -364,7 +372,7 @@ export function AdminLayout() {
       </div>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-brand-950/10 bg-white/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_-12px_rgb(16_24_70/0.25)] backdrop-blur-xl md:hidden"
+        className={`fixed inset-x-0 bottom-0 z-30 ${isMobileMode ? 'grid' : 'hidden'} grid-cols-5 border-t border-brand-950/10 bg-white/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_-12px_rgb(16_24_70/0.25)] backdrop-blur-xl`}
         aria-label="Navigasi bawah"
       >
         {bottomNav.map(({ to, label, icon: Icon, end }) => (
