@@ -4,7 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { contactEmailError, contactPhoneError, nameError, passwordError } from '../../lib/validation';
 
-export function AdminProfilePage() {
+export function AdminProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
   const { profile, user, refreshProfile } = useAuth();
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
@@ -127,10 +127,12 @@ export function AdminProfilePage() {
 
   return (
     <>
-      <PageHeader
-        title="Profil Administrator"
-        subtitle="Kelola identitas dan kredensial akun administrator yang sedang masuk."
-      />
+      {!embedded && (
+        <PageHeader
+          title="Profil Administrator"
+          subtitle="Kelola identitas dan kredensial akun administrator yang sedang masuk."
+        />
+      )}
       <ErrorBanner message={error} />
       {message && (
         <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>

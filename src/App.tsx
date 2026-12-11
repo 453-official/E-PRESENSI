@@ -13,7 +13,6 @@ import { SetupPage } from './pages/SetupPage';
 import { AcademicYearsPage } from './pages/admin/AcademicYearsPage';
 import { ActivitiesPage } from './pages/admin/ActivitiesPage';
 import { AcademicPage } from './pages/admin/AcademicPage';
-import { AdminProfilePage } from './pages/admin/AdminProfilePage';
 import { CheckInPage } from './pages/admin/CheckInPage';
 import { CheckOutPage } from './pages/admin/CheckOutPage';
 import { ClassesPage } from './pages/admin/ClassesPage';
@@ -124,7 +123,7 @@ export default function App() {
                 <Route path="check-out" element={<CheckOutPage />} />
                 <Route path="recap" element={<RecapPage />} />
                 <Route path="settings" element={<SettingsPage />} />
-                <Route path="profile" element={<AdminProfilePage />} />
+                <Route path="profile" element={<Navigate to="/admin/settings?tab=akun" replace />} />
               </Route>
             </Route>
 

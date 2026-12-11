@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { MonitorSmartphone, School, ShieldCheck, UserRound } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -12,6 +13,7 @@ import {
   TextInput
 } from '../../components/ui';
 import { DisplayModeSettings } from '../../components/DisplayModeSettings';
+import { AdminProfilePage } from './AdminProfilePage';
 import { useAuth } from '../../hooks/useAuth';
 import { useOnline } from '../../hooks/useOnline';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
@@ -33,11 +35,25 @@ import {
   websiteError
 } from '../../lib/validation';
 
+type SettingsTab = 'sekolah' | 'akun' | 'tampilan' | 'sistem';
+
+const SETTINGS_TABS: Array<{ id: SettingsTab; label: string; icon: typeof School }> = [
+  { id: 'sekolah', label: 'Sekolah', icon: School },
+  { id: 'akun', label: 'Akun', icon: UserRound },
+  { id: 'tampilan', label: 'Tampilan', icon: MonitorSmartphone },
+  { id: 'sistem', label: 'Sistem', icon: ShieldCheck }
+];
+
 export function SettingsPage() {
   const { profile } = useAuth();
   const { settings, logoUrl, refresh } = useSchoolSettings();
   const online = useOnline();
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const tab: SettingsTab =
+    rawTab === 'akun' || rawTab === 'tampilan' || rawTab === 'sistem' ? rawTab : 'sekolah';
+  const setTab = (next: SettingsTab) =>
+    setSearchParams(next === 'sekolah' ? {} : { tab: next }, { replace: true });
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [schoolName, setSchoolName] = useState('');
@@ -158,26 +174,44 @@ export function SettingsPage() {
     <>
       <PageHeader
         title="Pengaturan"
-        subtitle="Identitas sekolah dan konfigurasi fondasi aplikasi."
-        action={
-          <Button variant="secondary" onClick={() => navigate('/admin/profile')}>
-            Profil Administrator
-          </Button>
-        }
+        subtitle="Semua pengaturan dalam satu halaman: identitas sekolah, akun, tampilan, dan sistem."
       />
-      <InfoBanner>
-        Isi data resmi sekolah sesuai dokumen sekolah. Aplikasi tidak mengarang NPSN, alamat, atau
-        logo. Perubahan yang disimpan tampil di halaman login dan panel pengguna.
-      </InfoBanner>
-      <ErrorBanner message={error} />
-      {message && (
-        <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>
-      )}
 
-      <div className="mb-4">
-        <DisplayModeSettings />
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Bagian pengaturan">
+        {SETTINGS_TABS.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(item.id)}
+              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+                active
+                  ? 'bg-brand-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <Icon className="h-4 w-4" /> {item.label}
+            </button>
+          );
+        })}
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+
+      {tab === 'sekolah' && (
+        <>
+          <InfoBanner>
+            Isi data resmi sekolah sesuai dokumen sekolah. Aplikasi tidak mengarang NPSN, alamat, atau
+            logo. Perubahan yang disimpan tampil di halaman login dan panel pengguna.
+          </InfoBanner>
+          <ErrorBanner message={error} />
+          {message && (
+            <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>
+          )}
+
+          <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold text-slate-900">Identitas sekolah</h2>
           <p className="mt-1 text-sm text-slate-500">Data ini dapat diubah oleh administrator.</p>
@@ -266,6 +300,16 @@ export function SettingsPage() {
           </form>
         </Card>
 
+          </div>
+        </>
+      )}
+
+      {tab === 'akun' && <AdminProfilePage embedded />}
+
+      {tab === 'tampilan' && <DisplayModeSettings />}
+
+      {tab === 'sistem' && (
+        <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <Card>
             <h2 className="font-semibold text-slate-900">Status sistem</h2>
@@ -308,8 +352,8 @@ export function SettingsPage() {
               <li>Antrean presensi offline disimpan di IndexedDB dan dikirim otomatis saat koneksi kembali.</li>
             </ul>
           </Card>
-        </div>
-      </div>
+        </div>        </div>
+      )}
     </>
   );
 }

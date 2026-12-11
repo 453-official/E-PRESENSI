@@ -23,7 +23,7 @@ import {
   QrCode,
   RotateCcw,
   Settings,
-  UserRound,
+  
   Users,
   X
 } from 'lucide-react';
@@ -47,8 +47,7 @@ const nav = [
   { to: '/admin/check-in', label: 'Presensi Masuk', icon: Clock3 },
   { to: '/admin/check-out', label: 'Presensi Pulang', icon: Clock3 },
   { to: '/admin/recap', label: 'Rekap Kehadiran', icon: BarChart3 },
-  { to: '/admin/settings', label: 'Pengaturan', icon: Settings },
-  { to: '/admin/profile', label: 'Profil Administrator', icon: UserRound }
+  { to: '/admin/settings', label: 'Pengaturan', icon: Settings }
 ];
 
 const bottomNav = [
@@ -274,7 +273,7 @@ export function AdminLayout() {
                 <p className="truncate text-xs text-slate-500">{profile?.email ?? 'Administrator'}</p>
               </div>
               {[
-                { label: 'Profil Administrator', action: () => navigate('/admin/profile') },
+                { label: 'Akun & Profil', action: () => navigate('/admin/settings?tab=akun') },
                 { label: 'Pengaturan', action: () => navigate('/admin/settings') }
               ].map((item) => (
                 <button
