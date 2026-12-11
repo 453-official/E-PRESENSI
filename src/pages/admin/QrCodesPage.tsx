@@ -825,7 +825,7 @@ export function QrCodesPage() {
     if (failures.length > 0) setImportError(failures.slice(0, 4).join('\n'));
   };
 
-  const applyStudioPick = () => {
+  const applyStudioPick = (openEditor = false) => {
     if (!studioPick) return;
     const theme = studioTheme(studioPick.spec);
     const widthMm = Math.min(150, Math.max(30, Math.round(studioPick.spec.widthMm * 10) / 10));
@@ -833,6 +833,8 @@ export function QrCodesPage() {
     const textFonts = Object.fromEntries(
       CARD_TEXT_ELEMENTS.map((element) => [element.key, element.key === 'payload' ? 'mono' : theme.font])
     ) as CardTemplate['textFonts'];
+    const isCard = studioPick.spec.category === 'kartu';
+    const title = studioPick.data.title.trim();
     update({
       sizePreset: 'custom',
       widthMm,
@@ -846,9 +848,21 @@ export function QrCodesPage() {
       textColor: theme.text,
       mutedTextColor: theme.muted,
       fontFamily: theme.font,
-      textFonts
+      textFonts,
+      borderRadius: Math.min(30, Math.max(0, Math.round(theme.radius))),
+      // Elemen kartu mengikuti isi template Studio, dan tetap bisa diubah lagi di editor.
+      showPhoto: isCard || template.showPhoto,
+      photoShape: isCard ? 'rounded' : template.photoShape,
+      codePosition: isCard ? 'auto' : 'bottom',
+      qrColor: '#0a1533',
+      qrBackgroundColor: '#ffffff',
+      ...(title ? { titleText: title.toUpperCase() } : {}),
+      ...(studioPick.data.footer.trim() ? { footerText: studioPick.data.footer } : {})
     });
-    setNotice(`Template Studio "${studioPick.spec.name}" diterapkan ke kartu (${widthMm} × ${heightMm} mm).`);
+    setNotice(
+      `Template Studio "${studioPick.spec.name}" diterapkan ke kartu (${widthMm} × ${heightMm} mm). Semua pengaturan tetap bisa diedit di bawah atau lewat editor visual.`
+    );
+    if (openEditor) setEditorOpen(true);
   };
 
   return (
@@ -1244,7 +1258,10 @@ export function QrCodesPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" onClick={applyStudioPick}>
+                  <Button variant="primary" onClick={() => applyStudioPick(true)} disabled={!sampleItem}>
+                    <PenTool className="h-4 w-4" aria-hidden /> Terapkan &amp; edit
+                  </Button>
+                  <Button variant="secondary" onClick={() => applyStudioPick()}>
                     <CheckCheck className="h-4 w-4" aria-hidden /> Terapkan ke kartu
                   </Button>
                   <Button variant="ghost" onClick={() => navigate('/admin/design-studio')}>
