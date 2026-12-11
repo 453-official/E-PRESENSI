@@ -20,6 +20,7 @@ import { DashboardPage } from './pages/admin/DashboardPage';
 import { QrCodesPage } from './pages/admin/QrCodesPage';
 import { CertificatesPage } from './pages/admin/CertificatesPage';
 import { DesignStudioPage } from './pages/admin/DesignStudioPage';
+import { ExamsPage } from './pages/admin/ExamsPage';
 import { RecapPage } from './pages/admin/RecapPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
 import { StudentsPage } from './pages/admin/StudentsPage';
@@ -109,6 +110,7 @@ export default function App() {
                 <Route path="qr-codes" element={<QrCodesPage />} />
                 <Route path="certificates" element={<CertificatesPage />} />
                 <Route path="design-studio" element={<DesignStudioPage />} />
+                <Route path="exams" element={<ExamsPage />} />
                 <Route path="check-in" element={<CheckInPage />} />
                 <Route path="check-out" element={<CheckOutPage />} />
                 <Route path="recap" element={<RecapPage />} />

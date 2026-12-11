@@ -6,6 +6,10 @@ import type {
   AssessmentKind,
   AssessmentScore,
   AttendanceRecord,
+  Exam,
+  ExamKind,
+  ExamParticipant,
+  ExamSchedule,
   AttendanceSchedule,
   AttendanceSource,
   AttendanceStatus,
@@ -515,4 +519,91 @@ export async function saveAssessmentScores(
       );
     if (error) throw new Error(errorMessage(error));
   }
+}
+
+// ---------------------------------------------------------------------------
+// Manajemen ujian
+// ---------------------------------------------------------------------------
+
+export async function getExams(): Promise<Exam[]> {
+  return unwrap<Exam[]>(requireSupabase().from('exams').select('*').order('created_at', { ascending: false }));
+}
+
+export async function createExam(input: {
+  name: string;
+  code: string;
+  kind: ExamKind;
+  academic_year_id: string;
+  start_date: string | null;
+  end_date: string | null;
+}): Promise<Exam> {
+  return unwrap<Exam>(requireSupabase().from('exams').insert(input).select().single());
+}
+
+export async function updateExam(
+  id: string,
+  input: Partial<Pick<Exam, 'name' | 'code' | 'kind' | 'academic_year_id' | 'start_date' | 'end_date' | 'is_active'>>
+): Promise<Exam> {
+  return unwrap<Exam>(requireSupabase().from('exams').update(input).eq('id', id).select().single());
+}
+
+export async function deleteExam(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('exams').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getExamSchedules(examId: string): Promise<ExamSchedule[]> {
+  return unwrap<ExamSchedule[]>(
+    requireSupabase()
+      .from('exam_schedules')
+      .select('*')
+      .eq('exam_id', examId)
+      .order('exam_date', { ascending: true })
+      .order('start_time', { ascending: true })
+  );
+}
+
+export async function createExamSchedule(input: Omit<ExamSchedule, 'id' | 'created_at'>): Promise<ExamSchedule> {
+  return unwrap<ExamSchedule>(requireSupabase().from('exam_schedules').insert(input).select().single());
+}
+
+export async function deleteExamSchedule(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('exam_schedules').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getExamParticipants(examId: string): Promise<ExamParticipant[]> {
+  return unwrap<ExamParticipant[]>(
+    requireSupabase()
+      .from('exam_participants')
+      .select('*')
+      .eq('exam_id', examId)
+      .order('participant_number', { ascending: true })
+  );
+}
+
+export async function generateExamParticipants(examId: string): Promise<number> {
+  const { data, error } = await requireSupabase().rpc('generate_exam_participants', { p_exam_id: examId });
+  if (error) throw new Error(errorMessage(error));
+  return (data as number) ?? 0;
+}
+
+export async function renumberExamParticipants(examId: string): Promise<number> {
+  const { data, error } = await requireSupabase().rpc('renumber_exam_participants', { p_exam_id: examId });
+  if (error) throw new Error(errorMessage(error));
+  return (data as number) ?? 0;
+}
+
+export async function updateExamParticipant(
+  id: string,
+  input: Partial<Pick<ExamParticipant, 'room' | 'seat' | 'participant_number'>>
+): Promise<ExamParticipant> {
+  return unwrap<ExamParticipant>(
+    requireSupabase().from('exam_participants').update(input).eq('id', id).select().single()
+  );
+}
+
+export async function deleteExamParticipant(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('exam_participants').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
 }

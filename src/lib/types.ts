@@ -84,6 +84,43 @@ export interface AssessmentScore {
   updated_at: string;
 }
 
+export type ExamKind = 'pts' | 'pas' | 'sumatif' | 'ujian_sekolah' | 'lainnya';
+
+export interface Exam {
+  id: string;
+  name: string;
+  code: string;
+  kind: ExamKind;
+  academic_year_id: string;
+  start_date: string | null;
+  end_date: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface ExamSchedule {
+  id: string;
+  exam_id: string;
+  subject_id: string;
+  class_id: string;
+  exam_date: string;
+  start_time: string;
+  end_time: string;
+  room: string;
+  supervisor_id: string | null;
+  created_at: string;
+}
+
+export interface ExamParticipant {
+  id: string;
+  exam_id: string;
+  student_id: string;
+  participant_number: string;
+  room: string;
+  seat: number | null;
+  created_at: string;
+}
+
 export interface CertificateRow {
   id: string;
   student_id: string;

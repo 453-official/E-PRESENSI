@@ -70,6 +70,7 @@ async function createDatabase() {
   await instance.exec(read('supabase/migrations/20261210000005_student_groups.sql'));
   await instance.exec(read('supabase/migrations/20261211000006_security_hardening.sql'));
   await instance.exec(read('supabase/migrations/20261211000007_academic.sql'));
+  await instance.exec(read('supabase/migrations/20261211000008_exams.sql'));
   return instance;
 }
 
@@ -274,6 +275,37 @@ const cascade = await claim(adminId, async () => {
 });
 assert.equal(cascade, 0);
 console.log('  ok  akademik: nilai unik per siswa, guru hanya membaca, hapus mapel ikut menghapus penilaian');
+
+// Ujian: peserta otomatis bernomor, penomoran ulang, dan guru tidak bisa mengelola.
+const examSubject = await claim(adminId, async () => {
+  const row = await db.query("insert into public.subjects (name, code) values ('Bahasa Indonesia', 'BIN') returning id");
+  return row.rows[0].id;
+});
+const examId = await claim(adminId, async () => {
+  const row = await db.query(
+    `insert into public.exams (name, code, kind, academic_year_id)
+     values ('PTS Uji', 'PTS1', 'pts', '${yearId}') returning id`
+  );
+  return row.rows[0].id;
+});
+await claim(adminId, () =>
+  db.query(
+    `insert into public.exam_schedules (exam_id, subject_id, class_id, exam_date, start_time, end_time, room)
+     values ('${examId}', '${examSubject}', '${academicClass}', '2026-03-01', '07:30', '09:30', 'R-01')`
+  )
+);
+const generated = await claim(adminId, () => db.query(`select public.generate_exam_participants('${examId}') as n`));
+assert.ok(generated.rows[0].n >= 1);
+const numbers = await db.query('select participant_number from exam_participants where exam_id = $1 order by participant_number', [examId]);
+assert.equal(numbers.rows[0].participant_number, 'PTS1-001');
+const renumbered = await claim(adminId, () => db.query(`select public.renumber_exam_participants('${examId}') as n`));
+assert.equal(renumbered.rows[0].n, numbers.rows.length);
+await claim(teacherId, () =>
+  fails('guru tidak dapat mengelola peserta ujian', () =>
+    db.query(`select public.generate_exam_participants('${examId}')`)
+  )
+);
+console.log('  ok  ujian: nomor peserta otomatis berurutan, guru tidak dapat mengelola peserta');
 await claim(teacherId, () =>
   fails('guru tidak dapat membuat akun guru', () =>
     db.query("select public.create_teacher_account('baru@uji.example', 'Guru Baru', '$2b$12$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZabcd12')")
