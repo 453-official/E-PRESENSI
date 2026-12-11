@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AlertTriangle,
   CheckCheck,
+  ChevronLeft,
+  ChevronRight,
   Database,
   Download,
   ExternalLink,
@@ -9,6 +12,8 @@ import {
   EyeOff,
   FileSpreadsheet,
   FlipHorizontal2,
+  GraduationCap,
+  History,
   Image as ImageIcon,
   Minus,
   Palette,
@@ -26,6 +31,9 @@ import {
   Upload,
   Users
 } from 'lucide-react';
+import { QRCodeCanvas } from 'qrcode.react';
+import QRCode from 'qrcode';
+import JSZip from 'jszip';
 import { CardPrintSheet } from '../../components/CardPrintSheet';
 import { DocTabs } from '../../components/DocTabs';
 import { StudentCard, type CardPrintItem } from '../../components/StudentCard';
@@ -80,11 +88,13 @@ import {
   getQrCodes,
   getStudentGroups,
   getStudents,
+  getTeachers,
   removeGroupMember
 } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { formatDateTimeJakarta } from '../../lib/time';
 import { useEffectiveMode } from '../../lib/displayMode';
+import { studentPhotoUrl } from '../../lib/school';
 import {
   STUDENT_IMPORT_MAX_BYTES,
   STUDENT_IMPORT_SAMPLE_CSV,
@@ -94,6 +104,7 @@ import {
   type StudentImportPreview
 } from '../../lib/studentImport';
 import { StudioTemplatePreview } from '../../components/StudioTemplatePreview';
+import { QrTokenPrintSheet, type QrTokenItem } from '../../components/QrTokenPrintSheet';
 import {
   DEFAULT_STUDIO_DATA,
   studioTheme,
@@ -126,6 +137,7 @@ const EDITOR_TOOLS = [
 
 const MY_PRESETS_KEY = 'presensi-card-model-saya-v1';
 const STUDIO_PICK_KEY = 'presensi-studio-current-v1';
+const QR_PAGE_SIZE = 10;
 
 interface StudioPick {
   spec: StudioTemplateSpec;
@@ -320,11 +332,16 @@ function TemplateSection({
 
 export function QrCodesPage() {
   const { data, loading, error, reload } = useAsyncData(async () => {
-    const [students, codes, classes] = await Promise.all([getStudents(), getQrCodes(), getClasses()]);
+    const [students, codes, classes, teachers] = await Promise.all([
+      getStudents(),
+      getQrCodes(),
+      getClasses(),
+      getTeachers().catch(() => [])
+    ]);
     const groupData = await getStudentGroups().catch(
       () => ({ groups: [] as StudentGroupRow[], members: [] as StudentGroupMemberRow[] })
     );
-    return { students, codes, classes, groups: groupData.groups, members: groupData.members };
+    return { students, codes, classes, teachers, groups: groupData.groups, members: groupData.members };
   }, []);
   const { schoolName, logoUrl } = useSchoolSettings();
   const { template, update, reset } = useCardTemplate();
@@ -370,6 +387,23 @@ export function QrCodesPage() {
   const [importResult, setImportResult] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const importFileRef = useRef<HTMLInputElement>(null);
+  const [statusFilter, setStatusFilter] = useState<'semua' | 'aktif' | 'nonaktif' | 'tanpa'>('semua');
+  const [listPage, setListPage] = useState(1);
+  const [previewStudentId, setPreviewStudentId] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [zipBusy, setZipBusy] = useState(false);
+  const [toasts, setToasts] = useState<Array<{ id: number; message: string; tone: 'success' | 'error' | 'info' }>>(
+    []
+  );
+  const [confirmState, setConfirmState] = useState<null | {
+    title: string;
+    body: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  }>(null);
+  const [qrPrintIds, setQrPrintIds] = useState<string[]>([]);
+  const [qrPrintCols, setQrPrintCols] = useState(4);
+  const [qrPrintSize, setQrPrintSize] = useState(30);
   const [myPresets, setMyPresets] = useState<MyPreset[]>(() => {
     try {
       const parsed = JSON.parse(window.localStorage.getItem(MY_PRESETS_KEY) ?? '[]') as unknown;
@@ -439,6 +473,32 @@ export function QrCodesPage() {
       (student.nisn ?? '').toLowerCase().includes(keyword)
     );
   };
+  const codesByStudent = useMemo(() => {
+    const map = new Map<string, QrCodeRow[]>();
+    for (const code of data?.codes ?? []) {
+      const list = map.get(code.student_id) ?? [];
+      list.push(code);
+      map.set(code.student_id, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => b.issued_at.localeCompare(a.issued_at));
+    return map;
+  }, [data]);
+  const latestCode = (studentId: string) => codesByStudent.get(studentId)?.[0] ?? null;
+  const activeCodeFor = (studentId: string) => codesByStudent.get(studentId)?.find((code) => code.is_active) ?? null;
+  const qrStatusOf = (studentId: string): 'aktif' | 'nonaktif' | 'tanpa' =>
+    activeCodeFor(studentId) ? 'aktif' : latestCode(studentId) ? 'nonaktif' : 'tanpa';
+
+  const activeQrCount = (data?.codes ?? []).filter((code) => code.is_active).length;
+  const inactiveQrCount = (data?.codes ?? []).filter((code) => !code.is_active).length;
+  const activeStudentTotal = (data?.students ?? []).filter((student) => student.is_active).length;
+  const withoutQrCount = (data?.students ?? []).filter(
+    (student) => student.is_active && !activeCodeFor(student.id)
+  ).length;
+  const staleLimit = Date.now() - 365 * 24 * 3600 * 1000;
+  const staleQrCount = (data?.codes ?? []).filter(
+    (code) => code.is_active && new Date(code.issued_at).getTime() < staleLimit
+  ).length;
+
   const filteredCodes = activeCodes.filter((code) => studentMatches(code.student_id) && !removedIds.includes(code.student_id));
   const filteredStudents = (data?.students ?? [])
     .filter(
@@ -446,7 +506,8 @@ export function QrCodesPage() {
         student.is_active &&
         studentMatches(student.id) &&
         !removedIds.includes(student.id) &&
-        (!classFilter || student.class_id === classFilter)
+        (!classFilter || student.class_id === classFilter) &&
+        (statusFilter === 'semua' || qrStatusOf(student.id) === statusFilter)
     )
     .sort((a, b) => {
       if (studentSort === 'kelas') {
@@ -458,6 +519,9 @@ export function QrCodesPage() {
       return a.full_name.localeCompare(b.full_name);
     });
   const removedStudents = (data?.students ?? []).filter((student) => removedIds.includes(student.id));
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / QR_PAGE_SIZE));
+  const safePage = Math.min(listPage, totalPages);
+  const pagedStudents = filteredStudents.slice((safePage - 1) * QR_PAGE_SIZE, safePage * QR_PAGE_SIZE);
   const allFilteredPicked =
     filteredStudents.length > 0 && filteredStudents.every((student) => pickedStudents.has(student.id));
 
@@ -475,6 +539,33 @@ export function QrCodesPage() {
       else filteredStudents.forEach((student) => next.add(student.id));
       return next;
     });
+
+  useEffect(() => {
+    setListPage(1);
+  }, [search, classFilter, statusFilter, studentSort, removedIds.length]);
+
+  const previewStudent = (data?.students ?? []).find((student) => student.id === previewStudentId) ?? null;
+  const revokedCodes = useMemo(
+    () =>
+      (data?.codes ?? [])
+        .filter((code) => !code.is_active)
+        .sort((a, b) => (b.revoked_at ?? b.issued_at).localeCompare(a.revoked_at ?? a.issued_at)),
+    [data]
+  );
+  const qrPrintItems: QrTokenItem[] = qrPrintIds.flatMap((id) => {
+    const student = data?.students.find((item) => item.id === id);
+    const code = activeCodeFor(id);
+    if (!student || !code) return [];
+    return [
+      {
+        payload: code.payload,
+        name: student.full_name,
+        idNumber: student.nisn ?? student.nis ?? '-',
+        classLabel: data?.classes.find((item) => item.id === student.class_id)?.name ?? '',
+        category: 'Kartu Presensi'
+      }
+    ];
+  });
 
   const importMemo = useMemo<{ preview: StudentImportPreview | null; error: string | null }>(() => {
     if (!data || !importText.trim()) return { preview: null, error: null };
@@ -735,6 +826,94 @@ export function QrCodesPage() {
     }
   };
 
+  const pushToast = (message: string, tone: 'success' | 'error' | 'info' = 'success') => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
+    window.setTimeout(() => setToasts((prev) => prev.filter((item) => item.id !== id)), 4500);
+  };
+
+  const downloadQrPng = async (payload: string, fileName: string) => {
+    try {
+      const dataUrl = await QRCode.toDataURL(payload, {
+        width: 720,
+        margin: 2,
+        color: { dark: '#0a1533', light: '#ffffff' }
+      });
+      const anchor = document.createElement('a');
+      anchor.href = dataUrl;
+      anchor.download = fileName;
+      anchor.click();
+      pushToast(`QR ${fileName} diunduh.`);
+    } catch (caught) {
+      pushToast(errorMessage(caught), 'error');
+    }
+  };
+
+  const downloadQrZip = async (ids: string[]) => {
+    if (ids.length === 0 || zipBusy) return;
+    setZipBusy(true);
+    try {
+      const zip = new JSZip();
+      const skipped: string[] = [];
+      let ok = 0;
+      for (const id of ids) {
+        const student = data?.students.find((item) => item.id === id);
+        const code = activeCodeFor(id);
+        if (!student || !code) {
+          skipped.push(student?.full_name ?? id);
+          continue;
+        }
+        const dataUrl = await QRCode.toDataURL(code.payload, {
+          width: 720,
+          margin: 2,
+          color: { dark: '#0a1533', light: '#ffffff' }
+        });
+        const safeName = (student.nisn ?? student.nis ?? student.full_name).replace(/[^\w.-]+/g, '_');
+        zip.file(`QR-${safeName}.png`, dataUrl.split(',')[1], { base64: true });
+        ok += 1;
+      }
+      if (ok === 0) {
+        pushToast('Tidak ada QR aktif untuk diunduh.', 'error');
+        return;
+      }
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `qr-siswa-${new Date().toISOString().slice(0, 10)}.zip`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      pushToast(
+        `${ok} QR diunduh${skipped.length ? `, ${skipped.length} dilewati karena belum punya QR aktif` : ''}.`,
+        skipped.length ? 'info' : 'success'
+      );
+    } catch (caught) {
+      pushToast(errorMessage(caught), 'error');
+    } finally {
+      setZipBusy(false);
+    }
+  };
+
+  const askRegenerate = (ids: string[]) => {
+    if (ids.length === 0) return;
+    const names = ids.map((id) => data?.students.find((student) => student.id === id)?.full_name ?? id);
+    setConfirmState({
+      title: ids.length > 1 ? `Regenerate QR ${ids.length} siswa?` : 'Regenerate QR?',
+      body: `QR lama milik ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` dan ${names.length - 3} lainnya` : ''} akan dicabut sehingga tidak bisa dipakai lagi, lalu QR baru dibuat. Kartu lama harus ditarik dari peredaran.`,
+      confirmLabel: 'Regenerate QR',
+      onConfirm: () => void issueMany(ids)
+    });
+  };
+
+  const openQrPrint = (ids: string[]) => {
+    const valid = ids.filter((id) => activeCodeFor(id));
+    if (valid.length === 0) {
+      pushToast('Tidak ada QR aktif untuk dicetak.', 'error');
+      return;
+    }
+    setQrPrintIds(valid);
+  };
+
   const removePicked = () => {
     setRemovedIds((prev) => [...new Set([...prev, ...pickedStudents])]);
     setPickedStudents(new Set());
@@ -893,6 +1072,58 @@ export function QrCodesPage() {
             wideEditor ? 'xl:grid-cols-[minmax(0,1fr)_400px]' : 'grid-cols-1'
           }`}
         >
+          <Card className="xl:col-span-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-heading font-semibold text-slate-900">Ringkasan QR Code</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Data langsung dari database: {activeStudentTotal} siswa aktif, {data.teachers.length} guru/tenaga
+                  kependidikan, {data.codes.length} token QR tercatat.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => setHistoryOpen(true)}>
+                  <History className="h-4 w-4" aria-hidden /> Riwayat QR
+                </Button>
+                <Button variant="secondary" onClick={() => openQrPrint(filteredStudents.map((student) => student.id))}>
+                  <Printer className="h-4 w-4" aria-hidden /> Cetak QR
+                </Button>
+                <Button
+                  variant="secondary"
+                  loading={zipBusy}
+                  onClick={() => void downloadQrZip(filteredStudents.map((student) => student.id))}
+                >
+                  <Download className="h-4 w-4" aria-hidden /> Unduh ZIP
+                </Button>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+              {(
+                [
+                  { label: 'Siswa aktif', value: activeStudentTotal, note: 'data siswa', icon: Users, tone: 'text-brand-700 bg-brand-50' },
+                  { label: 'Guru & tendik', value: data.teachers.length, note: 'akun guru', icon: GraduationCap, tone: 'text-indigo-700 bg-indigo-50' },
+                  { label: 'QR aktif', value: activeQrCount, note: 'siap dipindai', icon: QrCode, tone: 'text-emerald-700 bg-emerald-50' },
+                  { label: 'QR nonaktif', value: inactiveQrCount, note: 'sudah dicabut', icon: EyeOff, tone: 'text-slate-600 bg-slate-100' },
+                  { label: 'Belum punya QR', value: withoutQrCount, note: 'perlu diterbitkan', icon: AlertTriangle, tone: 'text-amber-700 bg-amber-50' },
+                  { label: 'Perlu diperbarui', value: staleQrCount, note: 'QR aktif > 1 tahun', icon: RefreshCw, tone: 'text-rose-700 bg-rose-50' }
+                ] as const
+              ).map((stat) => {
+                const Icon = stat.icon;
+                return (
+                  <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white/80 p-3">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[10px] font-bold tracking-wide text-slate-500 uppercase">{stat.label}</p>
+                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${stat.tone}`}>
+                        <Icon className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                    </div>
+                    <p className="mt-1.5 font-heading text-2xl font-extrabold text-brand-950">{stat.value}</p>
+                    <p className="text-[11px] text-slate-400">{stat.note}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
           <Card className="xl:col-start-1">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -2284,7 +2515,7 @@ export function QrCodesPage() {
               </div>
             </div>
 
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
               <Field label="Filter kelas">
                 <SelectInput value={classFilter} onChange={(event) => setClassFilter(event.target.value)}>
                   <option value="">Semua kelas</option>
@@ -2293,6 +2524,17 @@ export function QrCodesPage() {
                       {item.name}
                     </option>
                   ))}
+                </SelectInput>
+              </Field>
+              <Field label="Filter status QR">
+                <SelectInput
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
+                >
+                  <option value="semua">Semua status</option>
+                  <option value="aktif">QR aktif</option>
+                  <option value="nonaktif">QR nonaktif / dicabut</option>
+                  <option value="tanpa">Belum punya QR</option>
                 </SelectInput>
               </Field>
               <Field label="Urutkan">
@@ -2325,11 +2567,35 @@ export function QrCodesPage() {
             {pickedStudents.size > 0 && (
               <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-brand-200 bg-brand-50 px-3 py-2">
                 <span className="text-sm font-bold text-brand-800">{pickedStudents.size} siswa dipilih</span>
-                <Button variant="primary" loading={bulkBusy} onClick={() => void issueMany([...pickedStudents])}>
+                <Button
+                  variant="primary"
+                  loading={bulkBusy}
+                  onClick={() => {
+                    const ids = [...pickedStudents];
+                    const existing = ids.filter((id) => activeCodeFor(id)).length;
+                    setConfirmState({
+                      title: `Terbitkan QR untuk ${ids.length} siswa?`,
+                      body: existing
+                        ? `${existing} siswa sudah punya QR aktif dan akan di-regenerate — QR lama otomatis dicabut server dan kartu lama tidak bisa dipakai lagi. Lanjutkan?`
+                        : 'QR baru akan dibuat oleh server untuk siswa yang belum memilikinya.',
+                      confirmLabel: 'Terbitkan',
+                      onConfirm: () => void issueMany(ids)
+                    });
+                  }}
+                >
                   <CheckCheck className="h-4 w-4" aria-hidden /> Terbitkan
                 </Button>
+                <Button variant="secondary" onClick={() => askRegenerate([...pickedStudents])}>
+                  <RefreshCw className="h-4 w-4" aria-hidden /> Regenerate
+                </Button>
+                <Button variant="secondary" loading={zipBusy} onClick={() => void downloadQrZip([...pickedStudents])}>
+                  <Download className="h-4 w-4" aria-hidden /> Unduh ZIP
+                </Button>
+                <Button variant="secondary" onClick={() => openQrPrint([...pickedStudents])}>
+                  <Printer className="h-4 w-4" aria-hidden /> Cetak QR
+                </Button>
                 <Button variant="secondary" onClick={focusPickedForPrint}>
-                  <Printer className="h-4 w-4" aria-hidden /> Cetak hanya terpilih
+                  <Printer className="h-4 w-4" aria-hidden /> Cetak kartu terpilih
                 </Button>
                 <Button variant="ghost" className="text-rose-700 hover:bg-rose-50" onClick={removePicked}>
                   <EyeOff className="h-4 w-4" aria-hidden /> Keluarkan
@@ -2343,71 +2609,173 @@ export function QrCodesPage() {
             {filteredStudents.length === 0 ? (
               <div className="mt-3">
                 <EmptyState
-                  title={keyword || classFilter ? 'Tidak ada siswa yang cocok' : 'Belum ada siswa aktif'}
-                  description={keyword || classFilter ? 'Coba kata kunci atau filter lain.' : 'Tambahkan siswa di menu Data Siswa.'}
+                  title={keyword || classFilter || statusFilter !== 'semua' ? 'Tidak ada siswa yang cocok' : 'Belum ada siswa aktif'}
+                  description={keyword || classFilter || statusFilter !== 'semua' ? 'Coba kata kunci atau filter lain.' : 'Tambahkan siswa di menu Data Siswa.'}
                 />
               </div>
             ) : (
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[560px] text-left text-sm">
-                  <thead className="text-xs uppercase text-slate-500">
-                    <tr>
-                      <th className="w-10 py-2">
-                        <input
-                          type="checkbox"
-                          checked={allFilteredPicked}
-                          onChange={togglePickAll}
-                          aria-label="Pilih semua siswa"
-                          className="h-4 w-4 accent-brand-700"
-                        />
-                      </th>
-                      <th className="py-2">Siswa</th>
-                      <th className="py-2">Kelas</th>
-                      <th className="py-2">Kartu</th>
-                      <th className="py-2 text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredStudents.map((student) => {
-                      const active = data.codes.find((code) => code.student_id === student.id && code.is_active);
-                      const picked = pickedStudents.has(student.id);
-                      return (
-                        <tr key={student.id} className={picked ? 'bg-brand-50/50' : undefined}>
-                          <td className="py-2">
-                            <input
-                              type="checkbox"
-                              checked={picked}
-                              onChange={() => togglePick(student.id)}
-                              aria-label={`Pilih ${student.full_name}`}
-                              className="h-4 w-4 accent-brand-700"
-                            />
-                          </td>
-                          <td className="py-2 font-medium">
-                            {student.full_name}
-                            <span className="block text-xs text-slate-500">{student.nisn ?? student.nis ?? '-'}</span>
-                          </td>
-                          <td className="py-2 text-slate-600">
-                            {data.classes.find((item) => item.id === student.class_id)?.name ?? '-'}
-                          </td>
-                          <td className="py-2">
-                            {active ? <Badge tone="success">Aktif</Badge> : <Badge>Belum ada</Badge>}
-                          </td>
-                          <td className="py-2 text-right">
-                            <Button
-                              variant={active ? 'secondary' : 'primary'}
-                              loading={busyId === student.id}
-                              onClick={() => issue(student.id)}
-                            >
-                              <RefreshCw className="h-4 w-4" />
-                              {active ? 'Terbitkan ulang' : 'Terbitkan'}
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                <ul className="mt-3 space-y-2 md:hidden" aria-label="Daftar siswa (mobile)">
+                  {pagedStudents.map((student) => {
+                    const active = activeCodeFor(student.id);
+                    const latest = latestCode(student.id);
+                    const picked = pickedStudents.has(student.id);
+                    const photo = studentPhotoUrl(student.photo_path);
+                    return (
+                      <li
+                        key={student.id}
+                        className={`rounded-2xl border p-3 ${picked ? 'border-brand-300 bg-brand-50/60' : 'border-slate-200 bg-white/80'}`}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={picked}
+                            onChange={() => togglePick(student.id)}
+                            aria-label={`Pilih ${student.full_name}`}
+                            className="mt-1 h-4 w-4 shrink-0 accent-brand-700"
+                          />
+                          {photo ? (
+                            <img src={photo} alt="" className="h-11 w-9 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
+                          ) : (
+                            <span aria-hidden className="flex h-11 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 font-heading text-xs font-bold text-brand-700 ring-1 ring-brand-100">
+                              {student.full_name.trim().split(/\s+/).slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join('')}
+                            </span>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-bold text-slate-800">{student.full_name}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {student.nisn ?? student.nis ?? '-'} ·{' '}
+                              {data.classes.find((item) => item.id === student.class_id)?.name ?? '-'}
+                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              {active ? <Badge tone="success">QR aktif</Badge> : latest ? <Badge tone="warning">Nonaktif</Badge> : <Badge>Belum ada</Badge>}
+                              <span className="text-[10px] text-slate-400">
+                                {latest ? formatDateTimeJakarta(latest.issued_at) : '-'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <Button variant="secondary" onClick={() => setPreviewStudentId(student.id)}>
+                            <Eye className="h-4 w-4" aria-hidden /> Detail
+                          </Button>
+                          <Button
+                            variant={active ? 'secondary' : 'primary'}
+                            loading={busyId === student.id}
+                            onClick={() => (active ? askRegenerate([student.id]) : void issue(student.id))}
+                          >
+                            <RefreshCw className="h-4 w-4" aria-hidden /> {active ? 'Regenerate' : 'Terbitkan'}
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                <div className="mt-3 hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[760px] text-left text-sm">
+                    <thead className="text-xs uppercase text-slate-500">
+                      <tr>
+                        <th className="w-10 py-2">
+                          <input
+                            type="checkbox"
+                            checked={allFilteredPicked}
+                            onChange={togglePickAll}
+                            aria-label="Pilih semua siswa"
+                            className="h-4 w-4 accent-brand-700"
+                          />
+                        </th>
+                        <th className="py-2">No.</th>
+                        <th className="py-2">Foto</th>
+                        <th className="py-2">Nama lengkap</th>
+                        <th className="py-2">NISN/NIS</th>
+                        <th className="py-2">Kelas</th>
+                        <th className="py-2">Status QR</th>
+                        <th className="py-2">Terbit</th>
+                        <th className="py-2 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pagedStudents.map((student, index) => {
+                        const active = activeCodeFor(student.id);
+                        const latest = latestCode(student.id);
+                        const picked = pickedStudents.has(student.id);
+                        const photo = studentPhotoUrl(student.photo_path);
+                        return (
+                          <tr key={student.id} className={picked ? 'bg-brand-50/50' : undefined}>
+                            <td className="py-2">
+                              <input
+                                type="checkbox"
+                                checked={picked}
+                                onChange={() => togglePick(student.id)}
+                                aria-label={`Pilih ${student.full_name}`}
+                                className="h-4 w-4 accent-brand-700"
+                              />
+                            </td>
+                            <td className="py-2 font-mono text-xs text-slate-500">
+                              {(safePage - 1) * QR_PAGE_SIZE + index + 1}
+                            </td>
+                            <td className="py-2">
+                              {photo ? (
+                                <img src={photo} alt={`Foto ${student.full_name}`} className="h-12 w-10 rounded-lg object-cover ring-1 ring-slate-200" />
+                              ) : (
+                                <span aria-hidden className="flex h-12 w-10 items-center justify-center rounded-lg bg-brand-50 font-heading text-xs font-bold text-brand-700 ring-1 ring-brand-100">
+                                  {student.full_name.trim().split(/\s+/).slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join('')}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2 font-medium">{student.full_name}</td>
+                            <td className="py-2 font-mono text-xs text-slate-600">{student.nisn ?? student.nis ?? '-'}</td>
+                            <td className="py-2 text-slate-600">
+                              {data.classes.find((item) => item.id === student.class_id)?.name ?? '-'}
+                            </td>
+                            <td className="py-2">
+                              {active ? <Badge tone="success">Aktif</Badge> : latest ? <Badge tone="warning">Nonaktif</Badge> : <Badge>Belum ada</Badge>}
+                            </td>
+                            <td className="py-2 text-xs whitespace-nowrap text-slate-500">
+                              {latest ? formatDateTimeJakarta(latest.issued_at) : '-'}
+                            </td>
+                            <td className="py-2 text-right">
+                              <div className="inline-flex gap-1">
+                                <Button variant="ghost" onClick={() => setPreviewStudentId(student.id)} aria-label={`Detail QR ${student.full_name}`} title="Detail QR">
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant={active ? 'secondary' : 'primary'}
+                                  loading={busyId === student.id}
+                                  onClick={() => (active ? askRegenerate([student.id]) : void issue(student.id))}
+                                  aria-label={active ? `Regenerate QR ${student.full_name}` : `Terbitkan QR ${student.full_name}`}
+                                  title={active ? 'Regenerate QR (QR lama dicabut)' : 'Terbitkan QR'}
+                                >
+                                  <RefreshCw className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-slate-500">
+                    Menampilkan {(safePage - 1) * QR_PAGE_SIZE + 1}–{Math.min(safePage * QR_PAGE_SIZE, filteredStudents.length)} dari{' '}
+                    {filteredStudents.length} siswa
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <Button variant="secondary" disabled={safePage <= 1} onClick={() => setListPage(safePage - 1)} aria-label="Halaman sebelumnya">
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <span className="px-2 text-xs font-semibold text-slate-600">
+                      Hal. {safePage}/{totalPages}
+                    </span>
+                    <Button variant="secondary" disabled={safePage >= totalPages} onClick={() => setListPage(safePage + 1)} aria-label="Halaman berikutnya">
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </>
             )}
           </Card>
         </div>
@@ -2495,6 +2863,227 @@ export function QrCodesPage() {
         </div>
       </Modal>
 
+      {toasts.length > 0 && (
+        <div
+          className="pointer-events-none fixed top-16 right-3 z-[70] flex w-[min(92vw,22rem)] flex-col gap-2"
+          aria-live="polite"
+          aria-atomic="false"
+        >
+          {toasts.map((toast) => (
+            <div
+              key={toast.id}
+              role="status"
+              className={`pointer-events-auto rounded-xl px-3.5 py-2.5 text-sm font-medium shadow-lg ring-1 ${
+                toast.tone === 'error'
+                  ? 'bg-rose-50 text-rose-800 ring-rose-200'
+                  : toast.tone === 'info'
+                    ? 'bg-brand-50 text-brand-800 ring-brand-200'
+                    : 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+              }`}
+            >
+              {toast.message}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Modal open={!!confirmState} title={confirmState?.title ?? 'Konfirmasi'} onClose={() => setConfirmState(null)}>
+        {confirmState && (
+          <div className="space-y-4">
+            <p className="text-sm leading-relaxed text-slate-600">{confirmState.body}</p>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setConfirmState(null)}>
+                Batal
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  confirmState.onConfirm();
+                  setConfirmState(null);
+                }}
+              >
+                <AlertTriangle className="h-4 w-4" aria-hidden /> {confirmState.confirmLabel}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={previewStudent !== null} title="Detail QR siswa" onClose={() => setPreviewStudentId(null)}>
+        {previewStudent &&
+          (() => {
+            const active = activeCodeFor(previewStudent.id);
+            const history = codesByStudent.get(previewStudent.id) ?? [];
+            const classLabel = data?.classes.find((item) => item.id === previewStudent.class_id)?.name ?? '-';
+            const photo = studentPhotoUrl(previewStudent.photo_path);
+            return (
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  {photo ? (
+                    <img src={photo} alt="" className="h-16 w-13 shrink-0 rounded-xl object-cover ring-1 ring-slate-200" />
+                  ) : (
+                    <span aria-hidden className="flex h-16 w-13 shrink-0 items-center justify-center rounded-xl bg-brand-50 font-heading text-lg font-bold text-brand-700 ring-1 ring-brand-100">
+                      {previewStudent.full_name.trim().split(/\s+/).slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join('')}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate font-heading text-base font-bold text-slate-800">{previewStudent.full_name}</p>
+                    <p className="text-sm text-slate-500">
+                      {previewStudent.nisn ?? previewStudent.nis ?? '-'} · {classLabel}
+                    </p>
+                  </div>
+                </div>
+
+                {active ? (
+                  <div className="flex flex-col items-center gap-2 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
+                    <QRCodeCanvas value={active.payload} size={180} level="M" bgColor="#ffffff" fgColor="#0a1533" />
+                    <p className="font-mono text-[11px] text-slate-500">
+                      Token: {active.payload.slice(0, 8)}…{active.payload.slice(-4)}
+                    </p>
+                    <p className="text-xs text-slate-500">Terbit {formatDateTimeJakarta(active.issued_at)}</p>
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-amber-50 p-4 text-sm leading-relaxed text-amber-800 ring-1 ring-amber-200">
+                    Siswa ini belum punya QR aktif. Token QR dibuat oleh server saat diterbitkan — bukan data pribadi
+                    yang bisa ditebak.
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  {active && (
+                    <>
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          void downloadQrPng(
+                            active.payload,
+                            `QR-${(previewStudent.nisn ?? previewStudent.nis ?? previewStudent.full_name).replace(/[^\w.-]+/g, '_')}.png`
+                          )
+                        }
+                      >
+                        <Download className="h-4 w-4" aria-hidden /> Unduh PNG
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          openQrPrint([previewStudent.id]);
+                          setPreviewStudentId(null);
+                        }}
+                      >
+                        <Printer className="h-4 w-4" aria-hidden /> Cetak QR
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    variant="primary"
+                    loading={busyId === previewStudent.id}
+                    onClick={() => {
+                      askRegenerate([previewStudent.id]);
+                      setPreviewStudentId(null);
+                    }}
+                  >
+                    <RefreshCw className="h-4 w-4" aria-hidden /> {active ? 'Regenerate' : 'Terbitkan'}
+                  </Button>
+                </div>
+
+                <div>
+                  <p className="mb-1.5 text-xs font-bold text-slate-700">Riwayat token siswa ini</p>
+                  {history.length === 0 ? (
+                    <p className="text-xs text-slate-500">Belum ada token.</p>
+                  ) : (
+                    <ul className="space-y-1 text-xs">
+                      {history.map((code) => (
+                        <li key={code.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5">
+                          <span className="font-mono text-[10px] text-slate-500">{code.payload.slice(0, 8)}…</span>
+                          <span className={code.is_active ? 'font-bold text-emerald-700' : 'text-slate-500'}>
+                            {code.is_active ? 'Aktif' : 'Dicabut'}
+                          </span>
+                          <span className="ml-auto text-slate-400">{formatDateTimeJakarta(code.issued_at)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+      </Modal>
+
+      <Modal open={historyOpen} title="Riwayat QR Code" onClose={() => setHistoryOpen(false)}>
+        {revokedCodes.length === 0 ? (
+          <p className="text-sm text-slate-500">Belum ada QR yang dicabut.</p>
+        ) : (
+          <ul className="space-y-1.5 text-sm">
+            {revokedCodes.slice(0, 100).map((code) => {
+              const student = data?.students.find((item) => item.id === code.student_id);
+              return (
+                <li key={code.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                  <span className="min-w-0 flex-1 truncate font-medium text-slate-700">
+                    {student?.full_name ?? code.student_id}
+                  </span>
+                  <span className="text-xs text-slate-500">Terbit {formatDateTimeJakarta(code.issued_at)}</span>
+                  <span className="text-xs font-semibold text-rose-700">
+                    Dicabut {code.revoked_at ? formatDateTimeJakarta(code.revoked_at) : '-'}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="mt-3 text-xs leading-relaxed text-slate-500">
+          Token lama otomatis dicabut server saat QR diterbitkan ulang, sehingga kartu lama tidak bisa dipakai lagi.
+        </p>
+      </Modal>
+
+      <Modal open={qrPrintIds.length > 0} title="Cetak QR Code" onClose={() => setQrPrintIds([])}>
+        <div className="space-y-3">
+          <p className="text-sm text-slate-500">{qrPrintItems.length} QR aktif akan dicetak pada lembar A4.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Jumlah kolom">
+              <TextInput
+                type="number"
+                min={1}
+                max={8}
+                value={qrPrintCols}
+                onChange={(event) => setQrPrintCols(Math.max(1, Math.min(8, Number(event.target.value) || 4)))}
+              />
+            </Field>
+            <Field label="Ukuran QR (mm)">
+              <TextInput
+                type="number"
+                min={15}
+                max={60}
+                step={1}
+                value={qrPrintSize}
+                onChange={(event) => setQrPrintSize(Math.max(15, Math.min(60, Number(event.target.value) || 30)))}
+              />
+            </Field>
+          </div>
+          <div className="flex flex-wrap gap-2 rounded-xl bg-slate-50 p-2 ring-1 ring-slate-200">
+            {qrPrintItems.slice(0, 6).map((item) => (
+              <span key={item.payload} className="flex flex-col items-center gap-1 rounded-lg bg-white p-1.5 ring-1 ring-slate-200">
+                <QRCodeCanvas value={item.payload} size={56} level="M" bgColor="#ffffff" fgColor="#0a1533" />
+                <span className="max-w-[70px] truncate text-[9px] font-semibold text-slate-600">{item.name}</span>
+              </span>
+            ))}
+            {qrPrintItems.length > 6 && (
+              <span className="self-center text-xs text-slate-500">+{qrPrintItems.length - 6} lagi</span>
+            )}
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setQrPrintIds([])}>
+              Batal
+            </Button>
+            <Button onClick={() => window.print()}>
+              <Printer className="h-4 w-4" aria-hidden /> Cetak
+            </Button>
+          </div>
+          <p className="text-xs text-slate-500">
+            Setelah dialog cetak tertutup, tutup jendela ini agar cetak kartu identitas kembali tersedia.
+          </p>
+        </div>
+      </Modal>
+
       {editorOpen && sampleItem && (
         <CardVisualEditor
           template={template}
@@ -2509,12 +3098,23 @@ export function QrCodesPage() {
       {template.customFontFace && (
         <style>{`@font-face{font-family:'KartuCustom';src:url("${template.customFontFace.dataUrl}") format("${template.customFontFace.format}");font-weight:400;font-style:normal;}`}</style>
       )}
-      <CardPrintSheet
-        items={printItems}
-        template={template}
-        schoolName={schoolName}
-        logoUrl={logoUrl}
-      />
+      {qrPrintIds.length === 0 && (
+        <CardPrintSheet
+          items={printItems}
+          template={template}
+          schoolName={schoolName}
+          logoUrl={logoUrl}
+        />
+      )}
+      {qrPrintIds.length > 0 && (
+        <QrTokenPrintSheet
+          items={qrPrintItems}
+          columns={qrPrintCols}
+          qrSizeMm={qrPrintSize}
+          title="Kartu QR Presensi"
+          schoolName={schoolName}
+        />
+      )}
     </>
   );
 }
