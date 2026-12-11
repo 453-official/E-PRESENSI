@@ -57,14 +57,13 @@ export async function mulaiSsoPortal(): Promise<void> {
   window.location.assign(url.toString());
 }
 
+// Peran aplikasi ini hanya dua (administrator & guru), jadi profil portal
+// hanya dipakai untuk identitas dasar: email dan nama.
 export interface PortalProfile {
   sub: string;
   id?: string;
   email?: string | null;
   name?: string | null;
-  role?: string | null;
-  categories?: string[];
-  is_super_admin?: boolean;
 }
 
 export async function selesaikanSsoCallback(): Promise<PortalProfile | null> {
