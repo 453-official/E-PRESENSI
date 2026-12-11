@@ -462,7 +462,7 @@ export function StudentsPage() {
           <input
             ref={photoInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
+            accept="image/*"
             className="hidden"
             onChange={handlePhotoFile}
             aria-label="Pilih foto siswa"

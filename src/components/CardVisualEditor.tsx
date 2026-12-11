@@ -1823,7 +1823,7 @@ export function CardVisualEditor({
       <Field label="Ganti gambar">
         <input
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
+          accept="image/*"
           aria-label="Ganti gambar objek"
           onChange={(event) => void handleReplaceImage(image.id, event)}
           className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
@@ -2316,7 +2316,7 @@ export function CardVisualEditor({
       <input
         ref={imageInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif"
+        accept="image/*"
         className="hidden"
         onChange={(event) => void handleAddImage(event)}
         aria-label="Pilih gambar untuk kartu"

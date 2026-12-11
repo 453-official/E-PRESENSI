@@ -612,7 +612,7 @@ export function QrCodesPage() {
     setImageBusy(true);
     try {
       const dataUrl = await imageFileToDataUrl(file);
-      update({ backgroundImageDataUrl: dataUrl, backgroundStyle: 'image' });
+      update({ backgroundImageDataUrl: dataUrl, backgroundStyle: 'image', backgroundImageOpacity: 1 });
     } catch (caught) {
       setImageError(errorMessage(caught));
     } finally {
@@ -628,7 +628,7 @@ export function QrCodesPage() {
     setImageBusy(true);
     try {
       const dataUrl = await imageFileToDataUrl(file);
-      update({ backBackgroundImageDataUrl: dataUrl, backBackgroundStyle: 'image' });
+      update({ backBackgroundImageDataUrl: dataUrl, backBackgroundStyle: 'image', backBackgroundImageOpacity: 1 });
     } catch (caught) {
       setImageError(errorMessage(caught));
     } finally {
@@ -1811,16 +1811,14 @@ export function QrCodesPage() {
                       onChange={(backgroundGradientTo) => update({ backgroundGradientTo })}
                     />
                   )}
-                  {template.backgroundStyle === 'image' && (
-                    <>
-                      <Field
-                        label="Gambar background"
-                        hint="Dipilih dari HP/laptop. Otomatis dikompresi agar tetap tersimpan di perangkat."
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <input
+                  <Field
+                    label="Gambar background"
+                    hint="Pilih dari HP/laptop — mode background otomatis beralih ke gambar. Otomatis dikompresi agar tetap tersimpan."
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
                             type="file"
-                            accept="image/jpeg,image/png,image/webp,image/gif"
+                            accept="image/*"
                             aria-label="Pilih gambar background"
                             onChange={(event) => void handleBackgroundImage(event)}
                             className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
@@ -1842,7 +1840,9 @@ export function QrCodesPage() {
                           )}
                           {imageBusy && <span className="text-xs text-slate-500">Memproses gambar…</span>}
                         </div>
-                      </Field>
+                  </Field>
+                  {(template.backgroundStyle === 'image' || template.backgroundImageDataUrl) && (
+                    <>
                       <Field label="Cara gambar mengisi kartu">
                         <SelectInput
                           value={template.backgroundImageFit}
@@ -2277,16 +2277,14 @@ export function QrCodesPage() {
                         onChange={(backBackgroundGradientTo) => update({ backBackgroundGradientTo })}
                       />
                     )}
-                    {template.backBackgroundStyle === 'image' && (
-                      <>
                         <Field
                           label="Gambar background belakang"
-                          hint="Dipilih dari HP/laptop. Otomatis dikompresi agar tetap tersimpan di perangkat."
+                          hint="Pilih dari HP/laptop — mode belakang otomatis beralih ke gambar. Otomatis dikompresi agar tetap tersimpan."
                         >
                           <div className="flex flex-wrap items-center gap-2">
                             <input
                               type="file"
-                              accept="image/jpeg,image/png,image/webp,image/gif"
+                              accept="image/*"
                               aria-label="Pilih gambar background belakang"
                               onChange={(event) => void handleBackBackgroundImage(event)}
                               className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
@@ -2306,6 +2304,8 @@ export function QrCodesPage() {
                             {imageBusy && <span className="text-xs text-slate-500">Memproses gambar…</span>}
                           </div>
                         </Field>
+                        {(template.backBackgroundStyle === 'image' || template.backBackgroundImageDataUrl) && (
+                          <>
                         <Field label="Cara gambar mengisi belakang">
                           <SelectInput
                             value={template.backBackgroundImageFit}
@@ -2329,8 +2329,8 @@ export function QrCodesPage() {
                           value={Math.round(template.backBackgroundImageOpacity * 100)}
                           onChange={(value) => update({ backBackgroundImageOpacity: value / 100 })}
                         />
-                      </>
-                    )}
+                          </>
+                        )}
                     <Field label="Judul belakang">
                       <TextInput
                         value={template.backTitleText}
