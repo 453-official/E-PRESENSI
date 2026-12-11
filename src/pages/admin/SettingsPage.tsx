@@ -26,6 +26,7 @@ import {
   logoFileError
 } from '../../lib/school';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
+import { APP_VERSION } from '../../lib/version';
 import {
   addressError,
   contactEmailError,
@@ -334,9 +335,21 @@ export function SettingsPage() {
                 <dt className="text-slate-500">Akun</dt>
                 <dd className="text-right font-medium">{profile?.full_name}</dd>
               </div>
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-slate-500">Versi aplikasi</dt>
+                <dd className="font-mono text-xs font-medium">{APP_VERSION}</dd>
+              </div>
               <div className="flex flex-col gap-1">
                 <dt className="text-slate-500">ID perangkat lokal</dt>
                 <dd className="break-all font-mono text-xs">{getDeviceIdentifier()}</dd>
+              </div>
+              <div className="pt-1">
+                <Button variant="secondary" onClick={() => window.location.reload()}>
+                  Muat ulang aplikasi
+                </Button>
+                <p className="mt-1 text-xs text-slate-500">
+                  Gunakan bila tampilan terasa versi lama setelah pembaruan.
+                </p>
               </div>
             </dl>
           </Card>

@@ -22,15 +22,6 @@ export function writeText(key: string, value: string): boolean {
   }
 }
 
-export function removeText(key: string): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(key);
-  } catch {
-    // abaikan
-  }
-}
-
 export function readJson<T>(key: string, fallback: T): T {
   const raw = readText(key);
   if (!raw) return fallback;
@@ -63,6 +54,5 @@ export const STORAGE_KEYS = {
   studioFavorites: 'presensi-studio-favorites-v1',
   studioHidden: 'presensi-studio-hidden-v1',
   studioDefault: 'presensi-studio-default-v1',
-  studioHistory: 'presensi-studio-history-v1',
-  portalSso: 'epresensi.portal_sso'
+  studioHistory: 'presensi-studio-history-v1'
 } as const;

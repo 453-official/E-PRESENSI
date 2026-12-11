@@ -1,5 +1,5 @@
 import { boolOr, colorOr, numberIn, oneOf, textOr } from './templateUtils';
-import { readText, writeText } from './storage';
+import { readText, STORAGE_KEYS, writeText } from './storage';
 
 export type CertBackgroundStyle = 'solid' | 'gradient';
 export type CertBorderStyle = 'double' | 'single' | 'none';
@@ -87,7 +87,7 @@ export interface CertificateTemplate {
   blockTransforms: Record<CertBlockId, CertBlockTransform>;
 }
 
-export const CERTIFICATE_STORAGE_KEY = 'presensi-certificate-template-v1';
+export const CERTIFICATE_STORAGE_KEY = STORAGE_KEYS.certificateTemplate;
 export const MAX_SIGNATURE_DATA_URL = 1_500_000;
 
 export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplate = {

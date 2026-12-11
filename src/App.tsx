@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useDisplaySettings, useEffectiveOrientation } from './lib/displayMode';
 import { AdminLayout } from './components/AdminLayout';
@@ -10,29 +10,41 @@ import { SchoolSettingsProvider } from './hooks/useSchoolSettings';
 import { supabaseConfig } from './lib/env';
 import { LoginPage } from './pages/LoginPage';
 import { SetupPage } from './pages/SetupPage';
-import { AcademicYearsPage } from './pages/admin/AcademicYearsPage';
-import { ActivitiesPage } from './pages/admin/ActivitiesPage';
-import { AttendanceSessionPage } from './pages/admin/AttendanceSessionPage';
-import { AcademicPage } from './pages/admin/AcademicPage';
-import { ClassesPage } from './pages/admin/ClassesPage';
-import { DashboardPage } from './pages/admin/DashboardPage';
-import { QrCodesPage } from './pages/admin/QrCodesPage';
-import { CertificatesPage } from './pages/admin/CertificatesPage';
-import { DesignStudioPage } from './pages/admin/DesignStudioPage';
 import { StudioLayout } from './pages/admin/StudioLayout';
 import { DataIndukLayout } from './pages/admin/DataIndukLayout';
 import { PresensiLayout } from './pages/admin/PresensiLayout';
 import { KegiatanUjianLayout } from './pages/admin/KegiatanUjianLayout';
-import { ExamsPage } from './pages/admin/ExamsPage';
-import { RecapPage } from './pages/admin/RecapPage';
-import { SettingsPage } from './pages/admin/SettingsPage';
-import { StudentsPage } from './pages/admin/StudentsPage';
-import { TeachersPage } from './pages/admin/TeachersPage';
-import { HistoryPage } from './pages/teacher/HistoryPage';
-import { HomePage } from './pages/teacher/HomePage';
-import { ProfilePage } from './pages/teacher/ProfilePage';
-import { ScannerPage } from './pages/teacher/ScannerPage';
-import { SyncPage } from './pages/teacher/SyncPage';
+
+/**
+ * Halaman dimuat sesuai kebutuhan (code splitting): bundel awal tetap ringan
+ * di HP, dan service worker PWA tetap menyimpan semua potongan untuk offline.
+ */
+function lazyPage<T>(loader: () => Promise<T>, name: keyof T & string) {
+  return lazy(async () => {
+    const mod = await loader();
+    return { default: mod[name] as ComponentType<any> };
+  });
+}
+
+const AcademicYearsPage = lazyPage(() => import('./pages/admin/AcademicYearsPage'), 'AcademicYearsPage');
+const ActivitiesPage = lazyPage(() => import('./pages/admin/ActivitiesPage'), 'ActivitiesPage');
+const AttendanceSessionPage = lazyPage(() => import('./pages/admin/AttendanceSessionPage'), 'AttendanceSessionPage');
+const AcademicPage = lazyPage(() => import('./pages/admin/AcademicPage'), 'AcademicPage');
+const ClassesPage = lazyPage(() => import('./pages/admin/ClassesPage'), 'ClassesPage');
+const DashboardPage = lazyPage(() => import('./pages/admin/DashboardPage'), 'DashboardPage');
+const QrCodesPage = lazyPage(() => import('./pages/admin/QrCodesPage'), 'QrCodesPage');
+const CertificatesPage = lazyPage(() => import('./pages/admin/CertificatesPage'), 'CertificatesPage');
+const DesignStudioPage = lazyPage(() => import('./pages/admin/DesignStudioPage'), 'DesignStudioPage');
+const ExamsPage = lazyPage(() => import('./pages/admin/ExamsPage'), 'ExamsPage');
+const RecapPage = lazyPage(() => import('./pages/admin/RecapPage'), 'RecapPage');
+const SettingsPage = lazyPage(() => import('./pages/admin/SettingsPage'), 'SettingsPage');
+const StudentsPage = lazyPage(() => import('./pages/admin/StudentsPage'), 'StudentsPage');
+const TeachersPage = lazyPage(() => import('./pages/admin/TeachersPage'), 'TeachersPage');
+const HistoryPage = lazyPage(() => import('./pages/teacher/HistoryPage'), 'HistoryPage');
+const HomePage = lazyPage(() => import('./pages/teacher/HomePage'), 'HomePage');
+const ProfilePage = lazyPage(() => import('./pages/teacher/ProfilePage'), 'ProfilePage');
+const ScannerPage = lazyPage(() => import('./pages/teacher/ScannerPage'), 'ScannerPage');
+const SyncPage = lazyPage(() => import('./pages/teacher/SyncPage'), 'SyncPage');
 
 /** Bingkai mode orientasi: vertikal dipusatkan seperti bingkai HP, horizontal diputar penuh di layar potret. */
 function OrientationFrame({ children }: { children: ReactNode }) {
@@ -98,6 +110,7 @@ export default function App() {
       <SchoolSettingsProvider>
         <OrientationFrame>
         <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+          <Suspense fallback={<LoadingState label="Memuat halaman…" />}>
           <Routes>
             <Route path="/" element={<RootRedirect />} />
             <Route path="/login" element={<LoginPage />} />
@@ -158,6 +171,7 @@ export default function App() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
         </OrientationFrame>
       </SchoolSettingsProvider>

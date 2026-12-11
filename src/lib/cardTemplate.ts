@@ -1,7 +1,7 @@
 import { todayInJakarta } from './time';
 import type { Student } from './types';
 import { boolOr, colorOr, numberIn, oneOf, textOr } from './templateUtils';
-import { readText, writeText } from './storage';
+import { readText, STORAGE_KEYS, writeText } from './storage';
 
 export type CardSizePreset =
   | 'id-card'
@@ -233,7 +233,7 @@ export interface CardTemplate {
   strokes: CardStroke[];
 }
 
-export const CARD_TEMPLATE_STORAGE_KEY = 'presensi-card-template-v1';
+export const CARD_TEMPLATE_STORAGE_KEY = STORAGE_KEYS.cardTemplate;
 
 export const CARD_SIZE_PRESETS: Record<
   Exclude<CardSizePreset, 'custom'>,
