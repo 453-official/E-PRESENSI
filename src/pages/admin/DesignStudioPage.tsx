@@ -216,6 +216,18 @@ export function DesignStudioPage() {
   const [msg, setMsg] = useState<string | null>(null);
 
   const previewBoxRef = useRef<HTMLDivElement>(null);
+  const pulseTimerRef = useRef<number | null>(null);
+  const [previewPulse, setPreviewPulse] = useState(false);
+
+  const revealPreview = () => {
+    setPreviewPulse(true);
+    if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+    pulseTimerRef.current = window.setTimeout(() => setPreviewPulse(false), 1600);
+    // Tunggu render nama template baru, lalu gulir pratinjau ke tengah layar.
+    requestAnimationFrame(() => {
+      document.getElementById('studio-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
   const photoRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const [previewWidth, setPreviewWidth] = useState(0);
@@ -309,7 +321,8 @@ export function DesignStudioPage() {
 
   const selectTemplate = (item: StudioTemplateSpec) => {
     setSpec(item);
-    setMsg(null);
+    setMsg(`Template "${item.name}" ditampilkan di pratinjau.`);
+    revealPreview();
   };
 
   const toggleFavorite = (id: string) => {
@@ -409,6 +422,7 @@ export function DesignStudioPage() {
     setMode('manual');
     setMsg(`Template "${entry.name}" diterapkan.`);
     logHistory('pakai', entry.name);
+    revealPreview();
   };
 
   const duplicateMyTemplate = (entry: MyStudioTemplate) => {
@@ -947,7 +961,12 @@ export function DesignStudioPage() {
               </div>
             </Card>
 
-            <Card className="min-w-0 xl:sticky xl:top-24">
+            <div id="studio-preview" className="min-w-0 scroll-mt-24 xl:sticky xl:top-24">
+            <Card
+              className={`min-w-0 transition-shadow duration-300 ${
+                previewPulse ? 'shadow-glow ring-4 ring-brand-400/60' : ''
+              }`}
+            >
               <h2 className="font-heading font-semibold text-slate-900">Pratinjau — {spec.name}</h2>
               <p className="mt-1 text-sm text-slate-500">
                 Ukuran asli {spec.widthMm} × {spec.heightMm} mm · tema {theme.label}. Perubahan langsung terlihat di sini.
@@ -986,6 +1005,7 @@ export function DesignStudioPage() {
                 PDF tersedia lewat dialog cetak browser (“Simpan sebagai PDF”) dengan ukuran halaman mengikuti template/{paperId.toUpperCase()}.
               </p>
             </Card>
+            </div>
           </div>
 
           <Card>
