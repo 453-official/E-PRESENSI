@@ -2507,279 +2507,9 @@ export function QrCodesPage() {
     </div>
   );
 
-  return (
-    <>
-      <DocTabs />
-      <PageHeader
-        title="Kartu QR Code"
-        subtitle="Kartu QR unik per siswa. Template bisa diatur, lalu dicetak langsung dari browser."
-        action={
-          <Button onClick={() => window.print()} disabled={!printItems.length}>
-            Cetak {printItems.length} kartu
-          </Button>
-        }
-      />
-      <ErrorBanner message={error ?? actionError ?? imageError ?? fontError ?? groupError} />
-      {notice && (
-        <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} className="shrink-0 text-xs font-bold hover:underline">
-            Tutup
-          </button>
-        </div>
-      )}
-      {loading && <LoadingState />}
-      {!loading && data && (
-        <div
-          className={`grid items-start gap-5 ${
-            wideEditor ? 'xl:grid-cols-[minmax(0,1fr)_400px]' : 'grid-cols-1'
-          }`}
-        >
-          <Card className={`xl:col-span-2 ${previewOnly ? 'hidden' : ''}`}>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="font-heading font-semibold text-slate-900">Ringkasan QR Code</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Data langsung dari database: {activeStudentTotal} siswa aktif, {data.teachers.length} guru/tenaga
-                  kependidikan, {data.codes.length} token QR tercatat.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" onClick={() => setHistoryOpen(true)}>
-                  <History className="h-4 w-4" aria-hidden /> Riwayat QR
-                </Button>
-                <Button variant="secondary" onClick={() => openQrPrint(filteredStudents.map((student) => student.id))}>
-                  <Printer className="h-4 w-4" aria-hidden /> Cetak QR
-                </Button>
-                <Button
-                  variant="secondary"
-                  loading={zipBusy}
-                  onClick={() => void downloadQrZip(filteredStudents.map((student) => student.id))}
-                >
-                  <Download className="h-4 w-4" aria-hidden /> Unduh ZIP
-                </Button>
-              </div>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-              {(
-                [
-                  { label: 'Siswa aktif', value: activeStudentTotal, note: 'data siswa', icon: Users, tone: 'text-brand-700 bg-brand-50' },
-                  { label: 'Guru & tendik', value: data.teachers.length, note: 'akun guru', icon: GraduationCap, tone: 'text-indigo-700 bg-indigo-50' },
-                  { label: 'QR aktif', value: activeQrCount, note: 'siap dipindai', icon: QrCode, tone: 'text-emerald-700 bg-emerald-50' },
-                  { label: 'QR nonaktif', value: inactiveQrCount, note: 'sudah dicabut', icon: EyeOff, tone: 'text-slate-600 bg-slate-100' },
-                  { label: 'Belum punya QR', value: withoutQrCount, note: 'perlu diterbitkan', icon: AlertTriangle, tone: 'text-amber-700 bg-amber-50' },
-                  { label: 'Perlu diperbarui', value: staleQrCount, note: 'QR aktif > 1 tahun', icon: RefreshCw, tone: 'text-rose-700 bg-rose-50' }
-                ] as const
-              ).map((stat) => {
-                const Icon = stat.icon;
-                return (
-                  <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white/80 p-3">
-                    <div className="flex items-center justify-between gap-1">
-                      <p className="text-[10px] font-bold tracking-wide text-slate-500 uppercase">{stat.label}</p>
-                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${stat.tone}`}>
-                        <Icon className="h-3.5 w-3.5" aria-hidden />
-                      </span>
-                    </div>
-                    <p className="mt-1.5 font-heading text-2xl font-extrabold text-brand-950">{stat.value}</p>
-                    <p className="text-[11px] text-slate-400">{stat.note}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-          
 
-          
-
-          <Card
-            className={`order-first shadow-xl xl:order-none ${previewOnly ? 'xl:col-span-2 xl:row-span-1' : 'xl:row-span-4'} ${
-              wideEditor && !previewOnly ? 'sticky top-14 z-20 xl:col-start-2 xl:top-24' : 'top-auto'
-            }`}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="font-semibold text-slate-900">Kanvas pratinjau</h2>
-                <p className="mt-1 hidden text-sm text-slate-500 sm:block">
-                  Perubahan template langsung terlihat di sini dan dipakai saat mencetak.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Alat kanvas">
-                <button type="button" onClick={undo} disabled={!canUndo} aria-label="Urungkan" title="Urungkan" className={canvasTool}>
-                  <Undo2 className="h-4 w-4" />
-                </button>
-                <button type="button" onClick={redo} disabled={!canRedo} aria-label="Ulangi" title="Ulangi" className={canvasTool}>
-                  <Redo2 className="h-4 w-4" />
-                </button>
-                <span aria-hidden className="mx-0.5 h-5 w-px bg-slate-200" />
-                <button
-                  type="button"
-                  aria-label="Perkecil kanvas"
-                  onClick={() => setZoom((z) => Math.max(0.2, +(z - 0.25).toFixed(2)))}
-                  className={canvasTool}
-                >
-                  <Minus className="h-4 w-4" />
-                </button>
-                <span className="w-11 text-center text-xs font-semibold text-slate-600">{Math.round(zoom * 100)}%</span>
-                <button
-                  type="button"
-                  aria-label="Perbesar kanvas"
-                  onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))}
-                  className={canvasTool}
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
-                <button type="button" onClick={fitCanvas} aria-label="Fit canvas" title="Fit canvas" className={canvasTool}>
-                  <Maximize className="h-4 w-4" />
-                </button>
-                <button type="button" onClick={toggleCanvasFullscreen} aria-label="Layar penuh" title="Layar penuh" className={canvasTool}>
-                  <Expand className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={togglePreviewOnly}
-                  aria-label={previewOnly ? 'Keluar mode pratinjau' : 'Mode pratinjau'}
-                  title={previewOnly ? 'Keluar mode pratinjau' : 'Mode pratinjau (sembunyikan panel lain)'}
-                  aria-pressed={previewOnly}
-                  className={`${canvasTool} ${previewOnly ? 'bg-brand-600 text-white ring-brand-600 hover:text-white' : ''}`}
-                >
-                  <Eye className="h-4 w-4" />
-                </button>
-                <span aria-hidden className="mx-0.5 h-5 w-px bg-slate-200" />
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  disabled={printItems.length === 0}
-                  aria-label="Cetak kartu"
-                  title="Cetak"
-                  className={canvasTool}
-                >
-                  <Printer className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void exportCardImage('png')}
-                  disabled={printItems.length === 0}
-                  aria-label="Ekspor kartu PNG"
-                  title="Ekspor PNG"
-                  className={canvasTool}
-                >
-                  <Download className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void exportCardImage('jpeg')}
-                  disabled={printItems.length === 0}
-                  aria-label="Ekspor kartu JPG"
-                  title="Ekspor JPG"
-                  className={canvasTool}
-                >
-                  <span className="text-[9px] font-bold">JPG</span>
-                </button>
-                <span
-                  className="ml-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700"
-                  title="Template tersimpan otomatis di perangkat"
-                >
-                  <Check className="h-3.5 w-3.5" aria-hidden /> {savedAt ? `Tersimpan ${savedAt}` : 'Autosave'}
-                </span>
-              </div>
-            </div>
-            {printItems.length > 0 && (
-              <div className="mt-3 flex gap-1 rounded-full bg-slate-100 p-1" role="tablist" aria-label="Sisi kartu">
-                {(['depan', 'belakang'] as const).map((side) => (
-                  <button
-                    key={side}
-                    type="button"
-                    role="tab"
-                    aria-selected={previewSide === side}
-                    onClick={() => setPreviewSide(side)}
-                    className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition ${
-                      previewSide === side ? 'bg-white text-brand-800 shadow' : 'text-slate-500 hover:text-brand-700'
-                    }`}
-                  >
-                    {side}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-900 bg-blueprint p-4 ring-1 ring-white/10">
-              {printItems.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-300">Pilih minimal satu kartu untuk pratinjau.</p>
-              ) : (
-                <div className="relative" style={{ height: `${(card.heightMm * 3.7795 + 8) * zoom}px` }}>
-                  <div
-                    className="flex w-max gap-4"
-                    style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}
-                  >
-                    {printItems.slice(0, 3).map((item, index) => (
-                      <div
-                        key={`${item.qr.id}-${previewSide}`}
-                        ref={index === 0 ? cardExportRef : undefined}
-                        className="shrink-0 shadow-md"
-                      >
-                        {previewSide === 'belakang' ? (
-                          <StudentCardBack
-                            student={item.student}
-                            qr={item.qr}
-                            classNameLabel={item.classNameLabel}
-                            template={template}
-                            schoolName={schoolName}
-                            logoUrl={logoUrl}
-                          />
-                        ) : (
-                          <StudentCard
-                            student={item.student}
-                            qr={item.qr}
-                            classNameLabel={item.classNameLabel}
-                            template={template}
-                            schoolName={schoolName}
-                            logoUrl={logoUrl}
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-            {printItems.length > 3 && (
-              <p className="mt-2 text-xs text-slate-500">
-                Menampilkan 3 kartu pertama. {printItems.length - 3} kartu lain tetap ikut dicetak.
-              </p>
-            )}
-            <p className="mt-2 text-xs text-slate-500">
-              Lembar cetak otomatis memakai {template.pageFormat} {template.pageOrientation} · {grid.count}{' '}
-              kartu/halaman ({grid.columns} kolom × {grid.rows} baris). Ukuran kartu {card.widthMm.toFixed(1)} ×{' '}
-              {card.heightMm.toFixed(1)} mm; kertas {page.widthMm} × {page.heightMm} mm.
-            </p>
-            <Button
-              variant="secondary"
-              className="mt-3 w-full"
-              disabled={!sampleItem}
-              onClick={() => setEditorOpen(true)}
-            >
-              <PenTool className="h-4 w-4" aria-hidden /> Buka editor visual
-            </Button>
-            <Button className="mt-3 w-full" onClick={() => window.print()} disabled={!printItems.length}>
-              <Printer className="h-4 w-4" aria-hidden /> Cetak {printItems.length} kartu
-            </Button>
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[11px] font-medium text-slate-500">
-              <span className="font-mono">
-                {card.widthMm.toFixed(2)} × {card.heightMm.toFixed(2)} mm
-              </span>
-              <span aria-hidden>·</span>
-              <span>Halaman 1/1</span>
-              <span aria-hidden>·</span>
-              <span>{Math.round(zoom * 100)}%</span>
-              <span aria-hidden>·</span>
-              <span className="inline-flex items-center gap-1 text-emerald-700">
-                <Check className="h-3 w-3" aria-hidden /> {savedAt ? `Tersimpan otomatis ${savedAt}` : 'Tersimpan otomatis'}
-              </span>
-            </div>
-          </Card>
-
-          
-
-          <Card className={`xl:col-start-1 ${previewOnly ? 'hidden' : ''}`}>
+  const studentListSlot = data ? (
+      <Card className="min-w-0">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="font-semibold text-slate-900">Daftar siswa</h2>
@@ -2788,28 +2518,7 @@ export function QrCodesPage() {
                   tidak pernah dihapus dari halaman ini.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    reload();
-                    setStudioPick(readStudioPick());
-                    setNotice('Data ditarik ulang dari database.');
-                  }}
-                >
-                  <Database className="h-4 w-4" aria-hidden /> Tarik data
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setImportOpen(true);
-                    setImportError(null);
-                    setImportResult(null);
-                  }}
-                >
-                  <Upload className="h-4 w-4" aria-hidden /> Impor siswa
-                </Button>
-              </div>
+
             </div>
 
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -3075,6 +2784,303 @@ export function QrCodesPage() {
               </>
             )}
           </Card>
+  ) : null;
+
+  return (
+    <>
+      <DocTabs />
+      <PageHeader
+        title="Kartu QR Code"
+        subtitle="Kartu QR unik per siswa. Template bisa diatur, lalu dicetak langsung dari browser."
+        action={
+          <Button onClick={() => window.print()} disabled={!printItems.length}>
+            Cetak {printItems.length} kartu
+          </Button>
+        }
+      />
+      <ErrorBanner message={error ?? actionError ?? imageError ?? fontError ?? groupError} />
+      {notice && (
+        <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice(null)} className="shrink-0 text-xs font-bold hover:underline">
+            Tutup
+          </button>
+        </div>
+      )}
+      {loading && <LoadingState />}
+      {!loading && data && (
+        <div
+          className={`grid items-start gap-5 ${
+            wideEditor ? 'xl:grid-cols-[minmax(0,1fr)_400px]' : 'grid-cols-1'
+          }`}
+        >
+          <Card className={`xl:col-span-2 ${previewOnly ? 'hidden' : ''}`}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-heading font-semibold text-slate-900">Ringkasan QR Code</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Data langsung dari database: {activeStudentTotal} siswa aktif, {data.teachers.length} guru/tenaga
+                  kependidikan, {data.codes.length} token QR tercatat.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => setHistoryOpen(true)}>
+                  <History className="h-4 w-4" aria-hidden /> Riwayat QR
+                </Button>
+                <Button variant="secondary" onClick={() => openQrPrint(filteredStudents.map((student) => student.id))}>
+                  <Printer className="h-4 w-4" aria-hidden /> Cetak QR
+                </Button>
+                <Button
+                  variant="secondary"
+                  loading={zipBusy}
+                  onClick={() => void downloadQrZip(filteredStudents.map((student) => student.id))}
+                >
+                  <Download className="h-4 w-4" aria-hidden /> Unduh ZIP
+                </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    reload();
+                    setStudioPick(readStudioPick());
+                    setNotice('Data ditarik ulang dari database.');
+                  }}
+                >
+                  <Database className="h-4 w-4" aria-hidden /> Tarik data
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setImportOpen(true);
+                    setImportError(null);
+                    setImportResult(null);
+                  }}
+                >
+                  <Upload className="h-4 w-4" aria-hidden /> Impor siswa
+                </Button>
+              </div>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+              {(
+                [
+                  { label: 'Siswa aktif', value: activeStudentTotal, note: 'data siswa', icon: Users, tone: 'text-brand-700 bg-brand-50' },
+                  { label: 'Guru & tendik', value: data.teachers.length, note: 'akun guru', icon: GraduationCap, tone: 'text-indigo-700 bg-indigo-50' },
+                  { label: 'QR aktif', value: activeQrCount, note: 'siap dipindai', icon: QrCode, tone: 'text-emerald-700 bg-emerald-50' },
+                  { label: 'QR nonaktif', value: inactiveQrCount, note: 'sudah dicabut', icon: EyeOff, tone: 'text-slate-600 bg-slate-100' },
+                  { label: 'Belum punya QR', value: withoutQrCount, note: 'perlu diterbitkan', icon: AlertTriangle, tone: 'text-amber-700 bg-amber-50' },
+                  { label: 'Perlu diperbarui', value: staleQrCount, note: 'QR aktif > 1 tahun', icon: RefreshCw, tone: 'text-rose-700 bg-rose-50' }
+                ] as const
+              ).map((stat) => {
+                const Icon = stat.icon;
+                return (
+                  <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white/80 p-3">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[10px] font-bold tracking-wide text-slate-500 uppercase">{stat.label}</p>
+                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${stat.tone}`}>
+                        <Icon className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                    </div>
+                    <p className="mt-1.5 font-heading text-2xl font-extrabold text-brand-950">{stat.value}</p>
+                    <p className="text-[11px] text-slate-400">{stat.note}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+          
+
+          
+
+          <Card
+            className={`order-first shadow-xl xl:order-none ${previewOnly ? 'xl:col-span-2 xl:row-span-1' : 'xl:row-span-4'} ${
+              wideEditor && !previewOnly ? 'sticky top-14 z-20 xl:col-start-2 xl:top-24' : 'top-auto'
+            }`}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-semibold text-slate-900">Kanvas pratinjau</h2>
+                <p className="mt-1 hidden text-sm text-slate-500 sm:block">
+                  Perubahan template langsung terlihat di sini dan dipakai saat mencetak.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Alat kanvas">
+                <button type="button" onClick={undo} disabled={!canUndo} aria-label="Urungkan" title="Urungkan" className={canvasTool}>
+                  <Undo2 className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={redo} disabled={!canRedo} aria-label="Ulangi" title="Ulangi" className={canvasTool}>
+                  <Redo2 className="h-4 w-4" />
+                </button>
+                <span aria-hidden className="mx-0.5 h-5 w-px bg-slate-200" />
+                <button
+                  type="button"
+                  aria-label="Perkecil kanvas"
+                  onClick={() => setZoom((z) => Math.max(0.2, +(z - 0.25).toFixed(2)))}
+                  className={canvasTool}
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="w-11 text-center text-xs font-semibold text-slate-600">{Math.round(zoom * 100)}%</span>
+                <button
+                  type="button"
+                  aria-label="Perbesar kanvas"
+                  onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))}
+                  className={canvasTool}
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={fitCanvas} aria-label="Fit canvas" title="Fit canvas" className={canvasTool}>
+                  <Maximize className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={toggleCanvasFullscreen} aria-label="Layar penuh" title="Layar penuh" className={canvasTool}>
+                  <Expand className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={togglePreviewOnly}
+                  aria-label={previewOnly ? 'Keluar mode pratinjau' : 'Mode pratinjau'}
+                  title={previewOnly ? 'Keluar mode pratinjau' : 'Mode pratinjau (sembunyikan panel lain)'}
+                  aria-pressed={previewOnly}
+                  className={`${canvasTool} ${previewOnly ? 'bg-brand-600 text-white ring-brand-600 hover:text-white' : ''}`}
+                >
+                  <Eye className="h-4 w-4" />
+                </button>
+                <span aria-hidden className="mx-0.5 h-5 w-px bg-slate-200" />
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  disabled={printItems.length === 0}
+                  aria-label="Cetak kartu"
+                  title="Cetak"
+                  className={canvasTool}
+                >
+                  <Printer className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void exportCardImage('png')}
+                  disabled={printItems.length === 0}
+                  aria-label="Ekspor kartu PNG"
+                  title="Ekspor PNG"
+                  className={canvasTool}
+                >
+                  <Download className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void exportCardImage('jpeg')}
+                  disabled={printItems.length === 0}
+                  aria-label="Ekspor kartu JPG"
+                  title="Ekspor JPG"
+                  className={canvasTool}
+                >
+                  <span className="text-[9px] font-bold">JPG</span>
+                </button>
+                <span
+                  className="ml-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700"
+                  title="Template tersimpan otomatis di perangkat"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden /> {savedAt ? `Tersimpan ${savedAt}` : 'Autosave'}
+                </span>
+              </div>
+            </div>
+            {printItems.length > 0 && (
+              <div className="mt-3 flex gap-1 rounded-full bg-slate-100 p-1" role="tablist" aria-label="Sisi kartu">
+                {(['depan', 'belakang'] as const).map((side) => (
+                  <button
+                    key={side}
+                    type="button"
+                    role="tab"
+                    aria-selected={previewSide === side}
+                    onClick={() => setPreviewSide(side)}
+                    className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition ${
+                      previewSide === side ? 'bg-white text-brand-800 shadow' : 'text-slate-500 hover:text-brand-700'
+                    }`}
+                  >
+                    {side}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-900 bg-blueprint p-4 ring-1 ring-white/10">
+              {printItems.length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-300">Pilih minimal satu kartu untuk pratinjau.</p>
+              ) : (
+                <div className="relative" style={{ height: `${(card.heightMm * 3.7795 + 8) * zoom}px` }}>
+                  <div
+                    className="flex w-max gap-4"
+                    style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}
+                  >
+                    {printItems.slice(0, 3).map((item, index) => (
+                      <div
+                        key={`${item.qr.id}-${previewSide}`}
+                        ref={index === 0 ? cardExportRef : undefined}
+                        className="shrink-0 shadow-md"
+                      >
+                        {previewSide === 'belakang' ? (
+                          <StudentCardBack
+                            student={item.student}
+                            qr={item.qr}
+                            classNameLabel={item.classNameLabel}
+                            template={template}
+                            schoolName={schoolName}
+                            logoUrl={logoUrl}
+                          />
+                        ) : (
+                          <StudentCard
+                            student={item.student}
+                            qr={item.qr}
+                            classNameLabel={item.classNameLabel}
+                            template={template}
+                            schoolName={schoolName}
+                            logoUrl={logoUrl}
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            {printItems.length > 3 && (
+              <p className="mt-2 text-xs text-slate-500">
+                Menampilkan 3 kartu pertama. {printItems.length - 3} kartu lain tetap ikut dicetak.
+              </p>
+            )}
+            <p className="mt-2 text-xs text-slate-500">
+              Lembar cetak otomatis memakai {template.pageFormat} {template.pageOrientation} · {grid.count}{' '}
+              kartu/halaman ({grid.columns} kolom × {grid.rows} baris). Ukuran kartu {card.widthMm.toFixed(1)} ×{' '}
+              {card.heightMm.toFixed(1)} mm; kertas {page.widthMm} × {page.heightMm} mm.
+            </p>
+            <Button
+              variant="secondary"
+              className="mt-3 w-full"
+              disabled={!sampleItem}
+              onClick={() => setEditorOpen(true)}
+            >
+              <PenTool className="h-4 w-4" aria-hidden /> Buka editor visual
+            </Button>
+            <Button className="mt-3 w-full" onClick={() => window.print()} disabled={!printItems.length}>
+              <Printer className="h-4 w-4" aria-hidden /> Cetak {printItems.length} kartu
+            </Button>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[11px] font-medium text-slate-500">
+              <span className="font-mono">
+                {card.widthMm.toFixed(2)} × {card.heightMm.toFixed(2)} mm
+              </span>
+              <span aria-hidden>·</span>
+              <span>Halaman 1/1</span>
+              <span aria-hidden>·</span>
+              <span>{Math.round(zoom * 100)}%</span>
+              <span aria-hidden>·</span>
+              <span className="inline-flex items-center gap-1 text-emerald-700">
+                <Check className="h-3 w-3" aria-hidden /> {savedAt ? `Tersimpan otomatis ${savedAt}` : 'Tersimpan otomatis'}
+              </span>
+            </div>
+          </Card>
+
+          
+
+          
         </div>
       )}
 
@@ -3394,6 +3400,7 @@ export function QrCodesPage() {
             template: templatePanelSlot,
             models: modelLibrarySlot,
             students: studentPickerSlot,
+            studentList: studentListSlot,
             groups: groupSlot,
             print: printSettingsSlot
           }}

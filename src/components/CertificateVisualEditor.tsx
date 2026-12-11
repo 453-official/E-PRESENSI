@@ -240,6 +240,22 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
     fitView();
   }, [fitView]);
 
+  /** Jaga piagam tetap terlihat: minimal 48 px bagian dokumen selalu di dalam viewport. */
+  const clampPan = useCallback(
+    (next: { x: number; y: number }, z: number) => {
+      const vp = viewportRef.current;
+      if (!vp) return next;
+      const margin = 48;
+      const width = cardW * z;
+      const height = cardH * z;
+      return {
+        x: clamp(next.x, margin - width, vp.clientWidth - margin),
+        y: clamp(next.y, margin - height, vp.clientHeight - margin)
+      };
+    },
+    [cardW, cardH]
+  );
+
   // Rotasi HP / perubahan ukuran layar: perkecil bila piagam jadi terpotong.
   useEffect(() => {
     const vp = viewportRef.current;
@@ -263,10 +279,18 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
       const wx = (px - pan.x) / zoom;
       const wy = (py - pan.y) / zoom;
       setZoom(nz);
-      setPan({ x: px - wx * nz, y: py - wy * nz });
+      setPan(clampPan({ x: px - wx * nz, y: py - wy * nz }, nz));
     },
-    [pan, zoom]
+    [clampPan, pan, zoom]
   );
+
+  /** Zoom di sekitar tengah viewport (dipakai tombol kanvas). */
+  const zoomCenter = (factor: number) => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const rect = vp.getBoundingClientRect();
+    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, zoom * factor);
+  };
 
   const startDrag = (event: ReactPointerEvent, id: CertBlockId, mode: 'move' | 'resize' | 'rotate') => {
     if (locked.includes(id)) return;
@@ -774,9 +798,30 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
                 })()}
             </div>
           </div>
-          <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-200">
-            {Math.round(zoom * 100)}%
-          </span>
+          <div
+            className="absolute right-3 bottom-3 z-30 flex items-center gap-0.5 rounded-full bg-brand-900/95 px-1.5 py-1 shadow-lg ring-1 ring-white/15 backdrop-blur"
+            aria-label="Kontrol kanvas"
+          >
+            <button type="button" onClick={() => zoomCenter(1 / 1.2)} aria-label="Perkecil kanvas" title="Perkecil" className={toolBtn}>
+              <Minus className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => zoomCenter(1 / zoom)}
+              aria-label="Zoom 100%"
+              title="Klik untuk 100%"
+              className="min-w-10 rounded-md px-1 text-center text-[11px] font-semibold text-slate-200 hover:bg-white/10"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <button type="button" onClick={() => zoomCenter(1.2)} aria-label="Perbesar kanvas" title="Perbesar" className={toolBtn}>
+              <Plus className="h-4 w-4" />
+            </button>
+            <span aria-hidden className="mx-0.5 h-4 w-px bg-white/15" />
+            <button type="button" onClick={fitView} aria-label="Pas ke layar" title="Pas ke layar" className={toolBtn}>
+              <Maximize className="h-4 w-4" />
+            </button>
+          </div>
         </section>
 
         <div className="order-2 flex gap-1 border-t border-slate-200 bg-white px-3 py-2 lg:hidden" role="tablist" aria-label="Panel editor sertifikat">

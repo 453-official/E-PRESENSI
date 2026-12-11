@@ -145,6 +145,7 @@ interface CardVisualEditorProps {
     template?: ReactNode;
     models?: ReactNode;
     students?: ReactNode;
+    studentList?: ReactNode;
     groups?: ReactNode;
     print?: ReactNode;
   };
@@ -372,6 +373,22 @@ export function CardVisualEditor({
     fitView();
   }, [fitView]);
 
+  /** Jaga kartu tetap terlihat: minimal 48 px bagian kartu selalu di dalam viewport. */
+  const clampPan = useCallback(
+    (next: { x: number; y: number }, z: number) => {
+      const vp = viewportRef.current;
+      if (!vp) return next;
+      const margin = 48;
+      const width = cardW * z;
+      const height = cardH * z;
+      return {
+        x: clamp(next.x, margin - width, vp.clientWidth - margin),
+        y: clamp(next.y, margin - height, vp.clientHeight - margin)
+      };
+    },
+    [cardW, cardH]
+  );
+
   // Saat ukuran layar berubah (rotasi HP / bilah alamat / keyboard), perkecil lagi
   // bila kartu jadi terpotong. Zoom manual yang masih muat tidak diubah.
   useEffect(() => {
@@ -396,10 +413,18 @@ export function CardVisualEditor({
       const wx = (px - pan.x) / zoom;
       const wy = (py - pan.y) / zoom;
       setZoom(nz);
-      setPan({ x: px - wx * nz, y: py - wy * nz });
+      setPan(clampPan({ x: px - wx * nz, y: py - wy * nz }, nz));
     },
-    [pan, zoom]
+    [clampPan, pan, zoom]
   );
+
+  /** Zoom di sekitar tengah viewport (dipakai tombol kanvas). */
+  const zoomCenter = (factor: number) => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const rect = vp.getBoundingClientRect();
+    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, zoom * factor);
+  };
 
   const kindOf = (id: string): ObjKind =>
     id === 'code'
@@ -862,10 +887,15 @@ export function CardVisualEditor({
       const rect = vp?.getBoundingClientRect();
       if (!rect) return;
       setZoom(nz);
-      setPan({
-        x: mid.x - rect.left - pinchRef.current.worldX * nz,
-        y: mid.y - rect.top - pinchRef.current.worldY * nz
-      });
+      setPan(
+        clampPan(
+          {
+            x: mid.x - rect.left - pinchRef.current.worldX * nz,
+            y: mid.y - rect.top - pinchRef.current.worldY * nz
+          },
+          nz
+        )
+      );
       return;
     }
     if (drawingRef.current) {
@@ -902,10 +932,15 @@ export function CardVisualEditor({
       return;
     }
     if (panDragRef.current) {
-      setPan({
-        x: panDragRef.current.origX + (event.clientX - panDragRef.current.startX),
-        y: panDragRef.current.origY + (event.clientY - panDragRef.current.startY)
-      });
+      setPan(
+        clampPan(
+          {
+            x: panDragRef.current.origX + (event.clientX - panDragRef.current.startX),
+            y: panDragRef.current.origY + (event.clientY - panDragRef.current.startY)
+          },
+          zoom
+        )
+      );
     }
   };
 
@@ -2472,7 +2507,11 @@ export function CardVisualEditor({
 
       <div
         className={`flex min-h-0 flex-1 flex-col lg:grid ${
-          tab === 'aset' ? 'lg:grid-cols-[340px_minmax(0,1fr)_320px]' : 'lg:grid-cols-[240px_minmax(0,1fr)_320px]'
+          tab === 'aset'
+            ? assetTab === 'siswa'
+              ? 'lg:grid-cols-[440px_minmax(0,1fr)_320px]'
+              : 'lg:grid-cols-[340px_minmax(0,1fr)_320px]'
+            : 'lg:grid-cols-[240px_minmax(0,1fr)_320px]'
         }`}
       >
         <section
@@ -2624,9 +2663,9 @@ export function CardVisualEditor({
                               aria-label={`Putar ${def.label}`}
                               title="Putar (seret)"
                               onPointerDown={(event) => startDrag(event, def.id, 'rotate')}
-                              className="absolute -top-8 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-white text-brand-700 shadow-md ring-1 ring-cyan-soft"
+                              className="absolute -top-9 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-white text-brand-700 shadow-md ring-1 ring-cyan-soft"
                             >
-                              <RotateCw className="h-3.5 w-3.5" />
+                              <RotateCw className="h-4 w-4" />
                             </button>
                             <span aria-hidden className="absolute -top-2 left-1/2 h-2 w-px -translate-x-1/2 bg-cyan-soft" />
                           </>
@@ -2636,7 +2675,7 @@ export function CardVisualEditor({
                           aria-label={`Ubah ukuran ${def.label}`}
                           title="Ubah ukuran (seret)"
                           onPointerDown={(event) => startDrag(event, def.id, 'resize')}
-                          className="absolute -right-2 -bottom-2 h-4 w-4 cursor-nwse-resize rounded-sm border-2 border-cyan-soft bg-white shadow"
+                          className="absolute -right-2.5 -bottom-2.5 h-5 w-5 cursor-nwse-resize rounded-sm border-2 border-cyan-soft bg-white shadow"
                         />
                       </>
                     )}
@@ -2700,11 +2739,32 @@ export function CardVisualEditor({
                 })()}
             </div>
           </div>
-          <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-200">
-            {Math.round(zoom * 100)}%
-          </span>
-          <span className="pointer-events-none absolute bottom-3 left-3 hidden rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-slate-300 sm:block">
-            Seret area kosong untuk menggeser kanvas · cubit/scroll untuk zoom
+          <div
+            className="absolute right-3 bottom-3 z-30 flex items-center gap-0.5 rounded-full bg-brand-900/95 px-1.5 py-1 shadow-lg ring-1 ring-white/15 backdrop-blur"
+            aria-label="Kontrol kanvas"
+          >
+            <button type="button" onClick={() => zoomCenter(1 / 1.2)} aria-label="Perkecil kanvas" title="Perkecil" className={toolBtn}>
+              <Minus className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => zoomCenter(1 / zoom)}
+              aria-label="Zoom 100%"
+              title="Klik untuk 100%"
+              className="min-w-10 rounded-md px-1 text-center text-[11px] font-semibold text-slate-200 hover:bg-white/10"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <button type="button" onClick={() => zoomCenter(1.2)} aria-label="Perbesar kanvas" title="Perbesar" className={toolBtn}>
+              <Plus className="h-4 w-4" />
+            </button>
+            <span aria-hidden className="mx-0.5 h-4 w-px bg-white/15" />
+            <button type="button" onClick={fitView} aria-label="Pas ke layar" title="Pas ke layar" className={toolBtn}>
+              <Maximize className="h-4 w-4" />
+            </button>
+          </div>
+          <span className="pointer-events-none absolute top-6 left-3 rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-slate-300 sm:text-[11px]">
+            Geser area kosong · cubit/scroll untuk zoom
           </span>
         </section>
 
@@ -2755,7 +2815,12 @@ export function CardVisualEditor({
               <div className="min-w-0">
                 {assetTab === 'template' && (workspace?.template ?? <p className="text-xs text-slate-500">Belum ada panel template.</p>)}
                 {assetTab === 'model' && (workspace?.models ?? <p className="text-xs text-slate-500">Belum ada model.</p>)}
-                {assetTab === 'siswa' && (workspace?.students ?? <p className="text-xs text-slate-500">Belum ada daftar siswa.</p>)}
+                {assetTab === 'siswa' && (
+                  <>
+                    {workspace?.students ?? <p className="text-xs text-slate-500">Belum ada daftar siswa.</p>}
+                    {workspace?.studentList}
+                  </>
+                )}
                 {assetTab === 'kelompok' && (workspace?.groups ?? <p className="text-xs text-slate-500">Belum ada kelompok.</p>)}
                 {assetTab === 'cetak' && (workspace?.print ?? <p className="text-xs text-slate-500">Pengaturan cetak ada di halaman.</p>)}
               </div>
