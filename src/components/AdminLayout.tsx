@@ -1,20 +1,16 @@
 import { useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  
   BarChart3,
-  PartyPopper,
-  BookOpen,
   Bell,
-  CalendarDays,
+  BookOpen,
   ChevronDown,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  ClipboardCheck,
   Clock3,
+  Database,
   FileText,
-  GraduationCap,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -23,8 +19,6 @@ import {
   QrCode,
   RotateCcw,
   Settings,
-  
-  Users,
   X
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -36,23 +30,18 @@ import { readText, writeText, STORAGE_KEYS } from '../lib/storage';
 
 const nav = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/admin/students', label: 'Data Siswa', icon: Users },
-  { to: '/admin/teachers', label: 'Data Guru', icon: GraduationCap },
-  { to: '/admin/classes', label: 'Data Kelas', icon: ClipboardCheck },
-  { to: '/admin/academic-years', label: 'Tahun Pelajaran', icon: CalendarDays },
+  { to: '/admin/data', label: 'Data Induk', icon: Database },
   { to: '/admin/academic', label: 'Akademik', icon: BookOpen },
   { to: '/admin/studio', label: 'Studio Desain', icon: Palette },
-  { to: '/admin/exams', label: 'Ujian', icon: FileText },
-  { to: '/admin/activities', label: 'Kegiatan', icon: PartyPopper },
-  { to: '/admin/check-in', label: 'Presensi Masuk', icon: Clock3 },
-  { to: '/admin/check-out', label: 'Presensi Pulang', icon: Clock3 },
+  { to: '/admin/presensi', label: 'Presensi', icon: Clock3 },
+  { to: '/admin/kegiatan-ujian', label: 'Ujian & Kegiatan', icon: FileText },
   { to: '/admin/recap', label: 'Rekap Kehadiran', icon: BarChart3 },
   { to: '/admin/settings', label: 'Pengaturan', icon: Settings }
 ];
 
 const bottomNav = [
   { to: '/admin', label: 'Beranda', icon: LayoutDashboard, end: true },
-  { to: '/admin/check-in', label: 'Presensi', icon: Clock3, end: false },
+  { to: '/admin/presensi', label: 'Presensi', icon: Clock3, end: false },
   { to: '/admin/studio/kartu', label: 'Kartu QR', icon: QrCode, end: false },
   { to: '/admin/recap', label: 'Laporan', icon: BarChart3, end: false }
 ];

@@ -12,15 +12,17 @@ import { LoginPage } from './pages/LoginPage';
 import { SetupPage } from './pages/SetupPage';
 import { AcademicYearsPage } from './pages/admin/AcademicYearsPage';
 import { ActivitiesPage } from './pages/admin/ActivitiesPage';
+import { AttendanceSessionPage } from './pages/admin/AttendanceSessionPage';
 import { AcademicPage } from './pages/admin/AcademicPage';
-import { CheckInPage } from './pages/admin/CheckInPage';
-import { CheckOutPage } from './pages/admin/CheckOutPage';
 import { ClassesPage } from './pages/admin/ClassesPage';
 import { DashboardPage } from './pages/admin/DashboardPage';
 import { QrCodesPage } from './pages/admin/QrCodesPage';
 import { CertificatesPage } from './pages/admin/CertificatesPage';
 import { DesignStudioPage } from './pages/admin/DesignStudioPage';
 import { StudioLayout } from './pages/admin/StudioLayout';
+import { DataIndukLayout } from './pages/admin/DataIndukLayout';
+import { PresensiLayout } from './pages/admin/PresensiLayout';
+import { KegiatanUjianLayout } from './pages/admin/KegiatanUjianLayout';
 import { ExamsPage } from './pages/admin/ExamsPage';
 import { RecapPage } from './pages/admin/RecapPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
@@ -103,10 +105,17 @@ export default function App() {
             <Route element={<ProtectedRoute roles={['administrator']} />}>
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<DashboardPage />} />
-                <Route path="students" element={<StudentsPage />} />
-                <Route path="teachers" element={<TeachersPage />} />
-                <Route path="classes" element={<ClassesPage />} />
-                <Route path="academic-years" element={<AcademicYearsPage />} />
+                <Route path="data" element={<DataIndukLayout />}>
+                  <Route index element={<Navigate to="siswa" replace />} />
+                  <Route path="siswa" element={<StudentsPage />} />
+                  <Route path="guru" element={<TeachersPage />} />
+                  <Route path="kelas" element={<ClassesPage />} />
+                  <Route path="tahun" element={<AcademicYearsPage />} />
+                </Route>
+                <Route path="students" element={<Navigate to="/admin/data/siswa" replace />} />
+                <Route path="teachers" element={<Navigate to="/admin/data/guru" replace />} />
+                <Route path="classes" element={<Navigate to="/admin/data/kelas" replace />} />
+                <Route path="academic-years" element={<Navigate to="/admin/data/tahun" replace />} />
                 <Route path="academic" element={<AcademicPage />} />
                 <Route path="studio" element={<StudioLayout />}>
                   <Route index element={<Navigate to="kartu" replace />} />
@@ -117,10 +126,20 @@ export default function App() {
                 <Route path="qr-codes" element={<Navigate to="/admin/studio/kartu" replace />} />
                 <Route path="certificates" element={<Navigate to="/admin/studio/sertifikat" replace />} />
                 <Route path="design-studio" element={<Navigate to="/admin/studio/pustaka" replace />} />
-                <Route path="exams" element={<ExamsPage />} />
-                <Route path="activities" element={<ActivitiesPage />} />
-                <Route path="check-in" element={<CheckInPage />} />
-                <Route path="check-out" element={<CheckOutPage />} />
+                <Route path="kegiatan-ujian" element={<KegiatanUjianLayout />}>
+                  <Route index element={<Navigate to="ujian" replace />} />
+                  <Route path="ujian" element={<ExamsPage />} />
+                  <Route path="kegiatan" element={<ActivitiesPage />} />
+                </Route>
+                <Route path="exams" element={<Navigate to="/admin/kegiatan-ujian/ujian" replace />} />
+                <Route path="activities" element={<Navigate to="/admin/kegiatan-ujian/kegiatan" replace />} />
+                <Route path="presensi" element={<PresensiLayout />}>
+                  <Route index element={<Navigate to="masuk" replace />} />
+                  <Route path="masuk" element={<AttendanceSessionPage sessionType="check_in" />} />
+                  <Route path="pulang" element={<AttendanceSessionPage sessionType="check_out" />} />
+                </Route>
+                <Route path="check-in" element={<Navigate to="/admin/presensi/masuk" replace />} />
+                <Route path="check-out" element={<Navigate to="/admin/presensi/pulang" replace />} />
                 <Route path="recap" element={<RecapPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="profile" element={<Navigate to="/admin/settings?tab=akun" replace />} />
