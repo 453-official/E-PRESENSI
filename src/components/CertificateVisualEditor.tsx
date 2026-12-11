@@ -240,6 +240,18 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
     fitView();
   }, [fitView]);
 
+  // Rotasi HP / perubahan ukuran layar: perkecil bila piagam jadi terpotong.
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const observer = new ResizeObserver(() => {
+      const needed = Math.min((vp.clientWidth - 32) / cardW, (vp.clientHeight - 32) / cardH);
+      if (needed > 0 && needed < zoom) fitView();
+    });
+    observer.observe(vp);
+    return () => observer.disconnect();
+  }, [fitView, zoom, cardW, cardH]);
+
   const zoomAt = useCallback(
     (clientX: number, clientY: number, nextZoomRaw: number) => {
       const vp = viewportRef.current;
