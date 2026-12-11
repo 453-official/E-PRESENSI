@@ -264,7 +264,7 @@ export function TeacherLayout() {
         </div>
       )}
 
-      <div className="mx-auto flex w-full max-w-[1400px]">
+      <div className="flex w-full">
         <aside
           className={`sticky top-[57px] hidden h-[calc(100vh-57px)] shrink-0 flex-col border-r border-brand-800 bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-3 transition-all duration-300 md:flex ${
             collapsed ? 'w-20' : 'lg:w-60 w-20'
