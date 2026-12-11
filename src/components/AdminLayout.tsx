@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Award,
   BarChart3,
+  BookOpen,
   Bell,
   CalendarDays,
   ChevronDown,
@@ -37,6 +38,7 @@ const nav = [
   { to: '/admin/teachers', label: 'Data Guru', icon: GraduationCap },
   { to: '/admin/classes', label: 'Data Kelas', icon: ClipboardCheck },
   { to: '/admin/academic-years', label: 'Tahun Pelajaran', icon: CalendarDays },
+  { to: '/admin/academic', label: 'Akademik', icon: BookOpen },
   { to: '/admin/qr-codes', label: 'Kartu QR Code', icon: QrCode },
   { to: '/admin/certificates', label: 'Sertifikat', icon: Award },
   { to: '/admin/design-studio', label: 'Design Studio', icon: Palette },

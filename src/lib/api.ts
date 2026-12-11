@@ -2,6 +2,9 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { errorMessage, requireSupabase } from './supabase';
 import type {
   AcademicYear,
+  Assessment,
+  AssessmentKind,
+  AssessmentScore,
   AttendanceRecord,
   AttendanceSchedule,
   AttendanceSource,
@@ -17,7 +20,9 @@ import type {
   Student,
   StudentAchievementRow,
   StudentGroupMemberRow,
-  StudentGroupRow
+  StudentGroupRow,
+  Subject,
+  TeachingAssignment
 } from './types';
 
 async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
@@ -383,4 +388,131 @@ export async function saveSchoolSettings(input: SchoolSettingsInput): Promise<Sc
       .select()
       .single()
   );
+}
+
+// ---------------------------------------------------------------------------
+// Akademik & penilaian
+// ---------------------------------------------------------------------------
+
+export async function getSubjects(): Promise<Subject[]> {
+  return unwrap<Subject[]>(requireSupabase().from('subjects').select('*').order('name', { ascending: true }));
+}
+
+export async function createSubject(input: { name: string; code?: string }): Promise<Subject> {
+  return unwrap<Subject>(
+    requireSupabase()
+      .from('subjects')
+      .insert({ name: input.name.trim(), code: (input.code ?? '').trim() })
+      .select()
+      .single()
+  );
+}
+
+export async function updateSubject(id: string, input: { name: string; code?: string }): Promise<Subject> {
+  return unwrap<Subject>(
+    requireSupabase()
+      .from('subjects')
+      .update({ name: input.name.trim(), code: (input.code ?? '').trim() })
+      .eq('id', id)
+      .select()
+      .single()
+  );
+}
+
+export async function deleteSubject(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('subjects').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getTeachingAssignments(): Promise<TeachingAssignment[]> {
+  return unwrap<TeachingAssignment[]>(
+    requireSupabase().from('teaching_assignments').select('*').order('created_at', { ascending: true })
+  );
+}
+
+export async function saveTeachingAssignment(input: {
+  id?: string;
+  subject_id: string;
+  class_id: string;
+  academic_year_id: string;
+  teacher_id: string | null;
+}): Promise<TeachingAssignment> {
+  const payload = {
+    subject_id: input.subject_id,
+    class_id: input.class_id,
+    academic_year_id: input.academic_year_id,
+    teacher_id: input.teacher_id
+  };
+  const query = input.id
+    ? requireSupabase().from('teaching_assignments').update(payload).eq('id', input.id)
+    : requireSupabase().from('teaching_assignments').insert(payload);
+  return unwrap<TeachingAssignment>(query.select().single());
+}
+
+export async function deleteTeachingAssignment(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('teaching_assignments').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getAssessments(filter: {
+  classId?: string;
+  subjectId?: string;
+  academicYearId?: string;
+} = {}): Promise<Assessment[]> {
+  let query = requireSupabase().from('assessments').select('*').order('assessed_on', { ascending: false });
+  if (filter.classId) query = query.eq('class_id', filter.classId);
+  if (filter.subjectId) query = query.eq('subject_id', filter.subjectId);
+  if (filter.academicYearId) query = query.eq('academic_year_id', filter.academicYearId);
+  return unwrap<Assessment[]>(query);
+}
+
+export async function createAssessment(input: {
+  subject_id: string;
+  class_id: string;
+  academic_year_id: string;
+  title: string;
+  kind: AssessmentKind;
+  weight: number;
+  max_score: number;
+  assessed_on: string;
+}): Promise<Assessment> {
+  return unwrap<Assessment>(requireSupabase().from('assessments').insert(input).select().single());
+}
+
+export async function deleteAssessment(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('assessments').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getAssessmentScores(assessmentIds: string[]): Promise<AssessmentScore[]> {
+  if (assessmentIds.length === 0) return [];
+  return unwrap<AssessmentScore[]>(
+    requireSupabase().from('assessment_scores').select('*').in('assessment_id', assessmentIds)
+  );
+}
+
+/** Simpan banyak nilai sekaligus (kosong = hapus nilai siswa tersebut). */
+export async function saveAssessmentScores(
+  assessmentId: string,
+  rows: Array<{ student_id: string; score: number | null }>
+): Promise<void> {
+  const filled = rows.filter((row) => row.score !== null);
+  const empty = rows.filter((row) => row.score === null).map((row) => row.student_id);
+  if (empty.length > 0) {
+    const { error } = await requireSupabase()
+      .from('assessment_scores')
+      .delete()
+      .eq('assessment_id', assessmentId)
+      .in('student_id', empty);
+    if (error) throw new Error(errorMessage(error));
+  }
+  if (filled.length > 0) {
+    const { error } = await requireSupabase()
+      .from('assessment_scores')
+      .upsert(
+        filled.map((row) => ({ assessment_id: assessmentId, student_id: row.student_id, score: row.score })),
+        { onConflict: 'assessment_id,student_id' }
+      );
+    if (error) throw new Error(errorMessage(error));
+  }
 }

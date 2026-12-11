@@ -43,6 +43,47 @@ export interface Student {
   photo_path: string | null;
 }
 
+export type AssessmentKind = 'tugas' | 'praktik' | 'proyek' | 'formatif' | 'sumatif' | 'pts' | 'pas';
+
+export interface Subject {
+  id: string;
+  name: string;
+  code: string;
+  created_at: string;
+}
+
+export interface TeachingAssignment {
+  id: string;
+  subject_id: string;
+  class_id: string;
+  teacher_id: string | null;
+  academic_year_id: string;
+  created_at: string;
+}
+
+export interface Assessment {
+  id: string;
+  subject_id: string;
+  class_id: string;
+  academic_year_id: string;
+  title: string;
+  kind: AssessmentKind;
+  weight: number;
+  max_score: number;
+  assessed_on: string;
+  created_at: string;
+}
+
+export interface AssessmentScore {
+  id: string;
+  assessment_id: string;
+  student_id: string;
+  score: number | null;
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface CertificateRow {
   id: string;
   student_id: string;

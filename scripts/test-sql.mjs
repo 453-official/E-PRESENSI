@@ -69,6 +69,7 @@ async function createDatabase() {
   await instance.exec(read('supabase/migrations/20261210000004_student_achievements.sql'));
   await instance.exec(read('supabase/migrations/20261210000005_student_groups.sql'));
   await instance.exec(read('supabase/migrations/20261211000006_security_hardening.sql'));
+  await instance.exec(read('supabase/migrations/20261211000007_academic.sql'));
   return instance;
 }
 
@@ -232,6 +233,47 @@ for (const table of ['certificates', 'student_achievements', 'student_groups']) 
   assert.ok(asAdmin.rows[0].n >= 1, `administrator tidak dapat membaca ${table}`);
 }
 console.log('  ok  guru hanya membaca profilnya sendiri; data khusus admin tertutup untuk guru');
+
+// Akademik: baca untuk pengguna aktif, tulis hanya administrator, nilai unik per siswa.
+const academicClass = (await db.query("select id from classes where name = '7A'")).rows[0].id;
+const academicStudent = (await db.query("select id from students where nis = 'UJI001'")).rows[0].id;
+const subjectId = await claim(adminId, async () => {
+  const row = await db.query("insert into public.subjects (name, code) values ('Matematika', 'MTK') returning id");
+  return row.rows[0].id;
+});
+const assessmentId = await claim(adminId, async () => {
+  const row = await db.query(
+    `insert into public.assessments (subject_id, class_id, academic_year_id, title, kind, weight)
+     values ('${subjectId}', '${academicClass}', '${yearId}', 'Ulangan 1', 'sumatif', 2) returning id`
+  );
+  return row.rows[0].id;
+});
+await claim(adminId, () =>
+  db.query(
+    `insert into public.assessment_scores (assessment_id, student_id, score) values ('${assessmentId}', '${academicStudent}', 90)`
+  )
+);
+await fails('satu nilai per siswa per penilaian', () =>
+  db.query(
+    `insert into public.assessment_scores (assessment_id, student_id, score) values ('${assessmentId}', '${academicStudent}', 80)`
+  )
+);
+const teacherSubjectRead = await claim(teacherId, () => db.query('select count(*)::int as n from public.subjects'));
+assert.ok(teacherSubjectRead.rows[0].n >= 1);
+await claim(teacherId, () =>
+  fails('guru tidak dapat mengisi nilai', () =>
+    db.query(
+      `insert into public.assessment_scores (assessment_id, student_id, score) values ('${assessmentId}', '${academicStudent}', 70)`
+    )
+  )
+);
+const cascade = await claim(adminId, async () => {
+  await db.query(`delete from public.subjects where id = '${subjectId}'`);
+  const row = await db.query(`select count(*)::int as n from public.assessments where id = '${assessmentId}'`);
+  return row.rows[0].n;
+});
+assert.equal(cascade, 0);
+console.log('  ok  akademik: nilai unik per siswa, guru hanya membaca, hapus mapel ikut menghapus penilaian');
 await claim(teacherId, () =>
   fails('guru tidak dapat membuat akun guru', () =>
     db.query("select public.create_teacher_account('baru@uji.example', 'Guru Baru', '$2b$12$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZabcd12')")
