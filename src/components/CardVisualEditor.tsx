@@ -140,6 +140,13 @@ interface CardVisualEditorProps {
   logoUrl: string | null;
   /** Dipanggil setelah pas foto siswa diunggah/diganti di editor. */
   onPhotoUploaded?: () => void;
+  /** Panel aset desain yang dipindahkan dari halaman ke dalam editor. */
+  workspace?: {
+    models?: ReactNode;
+    students?: ReactNode;
+    groups?: ReactNode;
+    print?: ReactNode;
+  };
 }
 
 const ELEMENT_TEXT_FIELD: Partial<Record<CardTextElement, keyof CardTemplate>> = {
@@ -224,7 +231,8 @@ export function CardVisualEditor({
   sample,
   schoolName,
   logoUrl,
-  onPhotoUploaded
+  onPhotoUploaded,
+  workspace
 }: CardVisualEditorProps) {
   const dims = cardDimensions(template);
   const cardW = dims.widthMm * BASE;
@@ -253,7 +261,8 @@ export function CardVisualEditor({
     committed: boolean;
   }>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState<'properti' | 'layer' | 'tambah'>('properti');
+  const [tab, setTab] = useState<'properti' | 'layer' | 'tambah' | 'aset'>('properti');
+  const [assetTab, setAssetTab] = useState<'model' | 'siswa' | 'kelompok' | 'cetak'>('model');
   const [showGrid, setShowGrid] = useState(true);
   const [snapOn, setSnapOn] = useState(true);
   const [locked, setLocked] = useState<string[]>([]);
@@ -2371,7 +2380,7 @@ export function CardVisualEditor({
     </div>
   );
 
-  const tabButton = (id: 'properti' | 'layer' | 'tambah', label: string, Icon: typeof Layers) => (
+  const tabButton = (id: 'properti' | 'layer' | 'tambah' | 'aset', label: string, Icon: typeof Layers) => (
     <button
       key={id}
       type="button"
@@ -2445,7 +2454,11 @@ export function CardVisualEditor({
         </button>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[240px_minmax(0,1fr)_320px]">
+      <div
+        className={`flex min-h-0 flex-1 flex-col lg:grid ${
+          tab === 'aset' ? 'lg:grid-cols-[340px_minmax(0,1fr)_320px]' : 'lg:grid-cols-[240px_minmax(0,1fr)_320px]'
+        }`}
+      >
         <section
           ref={viewportRef}
           data-canvas-bg="1"
@@ -2682,22 +2695,64 @@ export function CardVisualEditor({
         <div className="order-2 flex gap-1 border-t border-slate-200 bg-white px-3 py-2 lg:hidden" role="tablist" aria-label="Panel editor">
           {tabButton('properti', 'Properti', SlidersHorizontal)}
           {tabButton('layer', 'Layer', Layers)}
+          {tabButton('aset', 'Aset', LayoutGrid)}
           {tabButton('tambah', 'Tambah', Plus)}
         </div>
 
         <aside
           className={`order-3 h-[38vh] shrink-0 flex-col gap-2 overflow-y-auto border-t border-slate-200 bg-white p-3 text-slate-800 lg:order-1 lg:h-auto lg:border-r lg:border-t-0 ${
-            tab === 'layer' ? 'flex' : 'hidden'
+            tab === 'layer' || tab === 'aset' ? 'flex' : 'hidden'
           } lg:flex`}
-          aria-label="Layers"
+          aria-label={tab === 'aset' ? 'Aset desain' : 'Layers'}
         >
-          <p className="font-heading text-sm font-bold">Layer</p>
-          {layersContent}
+          <div className="hidden gap-1 lg:flex">
+            {tabButton('layer', 'Layer', Layers)}
+            {tabButton('aset', 'Aset', LayoutGrid)}
+          </div>
+          {tab === 'aset' ? (
+            <>
+              <p className="font-heading text-sm font-bold">Aset Desain</p>
+              <div className="flex flex-wrap gap-1" role="tablist" aria-label="Jenis aset">
+                {(
+                  [
+                    ['model', 'Model'],
+                    ['siswa', 'Siswa'],
+                    ['kelompok', 'Kelompok'],
+                    ['cetak', 'Cetak']
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={assetTab === id}
+                    onClick={() => setAssetTab(id)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      assetTab === id ? 'bg-brand-600 text-white shadow' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-brand-800'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="min-w-0">
+                {assetTab === 'model' && (workspace?.models ?? <p className="text-xs text-slate-500">Belum ada model.</p>)}
+                {assetTab === 'siswa' && (workspace?.students ?? <p className="text-xs text-slate-500">Belum ada daftar siswa.</p>)}
+                {assetTab === 'kelompok' && (workspace?.groups ?? <p className="text-xs text-slate-500">Belum ada kelompok.</p>)}
+                {assetTab === 'cetak' && (workspace?.print ?? <p className="text-xs text-slate-500">Pengaturan cetak ada di halaman.</p>)}
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="font-heading text-sm font-bold">Layer</p>
+              {layersContent}
+            </>
+          )}
         </aside>
 
         <aside
           className={`order-3 h-[38vh] shrink-0 flex-col overflow-y-auto border-t border-slate-200 bg-white lg:order-3 lg:h-auto lg:border-l lg:border-t-0 ${
-            tab === 'layer' ? 'hidden' : 'flex'
+            tab === 'layer' || tab === 'aset' ? 'hidden' : 'flex'
           } lg:flex`}
           aria-label="Properti"
         >

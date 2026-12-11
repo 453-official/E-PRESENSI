@@ -1152,87 +1152,204 @@ export function QrCodesPage() {
     if (openEditor) setEditorOpen(true);
   };
 
-  return (
+
+  const modelLibrarySlot = (
     <>
-      <DocTabs />
-      <PageHeader
-        title="Kartu QR Code"
-        subtitle="Kartu QR unik per siswa. Template bisa diatur, lalu dicetak langsung dari browser."
-        action={
-          <Button onClick={() => window.print()} disabled={!printItems.length}>
-            Cetak {printItems.length} kartu
-          </Button>
-        }
-      />
-      <ErrorBanner message={error ?? actionError ?? imageError ?? fontError ?? groupError} />
-      {notice && (
-        <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} className="shrink-0 text-xs font-bold hover:underline">
-            Tutup
-          </button>
-        </div>
-      )}
-      {loading && <LoadingState />}
-      {!loading && data && (
-        <div
-          className={`grid items-start gap-5 ${
-            wideEditor ? 'xl:grid-cols-[minmax(0,1fr)_400px]' : 'grid-cols-1'
-          }`}
-        >
-          <Card className={`xl:col-span-2 ${previewOnly ? 'hidden' : ''}`}>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="font-heading font-semibold text-slate-900">Ringkasan QR Code</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Data langsung dari database: {activeStudentTotal} siswa aktif, {data.teachers.length} guru/tenaga
-                  kependidikan, {data.codes.length} token QR tercatat.
-                </p>
+      <div className="mt-4">
+              <h3 className="font-heading text-sm font-bold text-slate-800">Model kartu</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Pilih model — ukuran kartu baku dan desainnya langsung diterapkan. Semua model berbasis data (tanpa
+                gambar berat) dan tetap bisa diubah lagi di bawah.
+              </p>
+              <div className="mt-2 flex gap-1 rounded-full bg-slate-100 p-1" role="tablist" aria-label="Jenis template">
+                {([['kartu', 'Model Kartu'], ['studio', 'Pustaka Studio']] as const).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={libraryTab === id}
+                    onClick={() => setLibraryTab(id)}
+                    className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      libraryTab === id
+                        ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/25'
+                        : 'text-slate-600 hover:text-brand-800'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" onClick={() => setHistoryOpen(true)}>
-                  <History className="h-4 w-4" aria-hidden /> Riwayat QR
-                </Button>
-                <Button variant="secondary" onClick={() => openQrPrint(filteredStudents.map((student) => student.id))}>
-                  <Printer className="h-4 w-4" aria-hidden /> Cetak QR
-                </Button>
-                <Button
-                  variant="secondary"
-                  loading={zipBusy}
-                  onClick={() => void downloadQrZip(filteredStudents.map((student) => student.id))}
-                >
-                  <Download className="h-4 w-4" aria-hidden /> Unduh ZIP
-                </Button>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[180px] flex-1">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    aria-hidden
+                  />
+                  <TextInput
+                    value={templateSearch}
+                    onChange={(event) => setTemplateSearch(event.target.value)}
+                    placeholder="Cari template kartu…"
+                    className="pl-10"
+                    aria-label="Cari template kartu"
+                  />
+                </div>
+                {presetPick.startsWith('mine:') && (
+                  <Button variant="secondary" onClick={deleteSelectedMyPreset}>
+                    Hapus model
+                  </Button>
+                )}
               </div>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-              {(
-                [
-                  { label: 'Siswa aktif', value: activeStudentTotal, note: 'data siswa', icon: Users, tone: 'text-brand-700 bg-brand-50' },
-                  { label: 'Guru & tendik', value: data.teachers.length, note: 'akun guru', icon: GraduationCap, tone: 'text-indigo-700 bg-indigo-50' },
-                  { label: 'QR aktif', value: activeQrCount, note: 'siap dipindai', icon: QrCode, tone: 'text-emerald-700 bg-emerald-50' },
-                  { label: 'QR nonaktif', value: inactiveQrCount, note: 'sudah dicabut', icon: EyeOff, tone: 'text-slate-600 bg-slate-100' },
-                  { label: 'Belum punya QR', value: withoutQrCount, note: 'perlu diterbitkan', icon: AlertTriangle, tone: 'text-amber-700 bg-amber-50' },
-                  { label: 'Perlu diperbarui', value: staleQrCount, note: 'QR aktif > 1 tahun', icon: RefreshCw, tone: 'text-rose-700 bg-rose-50' }
-                ] as const
-              ).map((stat) => {
-                const Icon = stat.icon;
-                return (
-                  <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white/80 p-3">
-                    <div className="flex items-center justify-between gap-1">
-                      <p className="text-[10px] font-bold tracking-wide text-slate-500 uppercase">{stat.label}</p>
-                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${stat.tone}`}>
-                        <Icon className="h-3.5 w-3.5" aria-hidden />
-                      </span>
-                    </div>
-                    <p className="mt-1.5 font-heading text-2xl font-extrabold text-brand-950">{stat.value}</p>
-                    <p className="text-[11px] text-slate-400">{stat.note}</p>
+              {selectedPreset && <p className="mt-1.5 text-xs text-slate-500">{selectedPreset.description}</p>}
+              {libraryTab === 'kartu' && (
+              <div className="mt-2 grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
+                {(() => {
+                  const term = templateSearch.trim().toLowerCase();
+                  const builtins = CARD_TEMPLATE_PRESETS.filter(
+                    (preset) => !term || `${preset.label} ${preset.description}`.toLowerCase().includes(term)
+                  );
+                  const mines = myPresets.filter((preset) => !term || preset.name.toLowerCase().includes(term));
+                  const tiles: Array<{ id: string; label: string; sub: string; merged: CardTemplate }> = [
+                    ...builtins.map((preset) => ({
+                      id: `preset:${preset.id}`,
+                      label: preset.label,
+                      sub: presetSizeLabel(preset),
+                      merged: { ...template, ...preset.patch }
+                    })),
+                    ...mines.map((preset) => ({
+                      id: `mine:${preset.id}`,
+                      label: preset.name,
+                      sub: 'Model saya',
+                      merged: { ...template, ...preset.patch }
+                    }))
+                  ];
+                  if (tiles.length === 0) {
+                    return <p className="col-span-full py-3 text-center text-xs text-slate-500">Tidak ada template yang cocok.</p>;
+                  }
+                  return tiles.map((tile) => {
+                    const dims = cardDimensions(tile.merged);
+                    const scale = Math.min(132 / (dims.widthMm * 3.7795), 80 / (dims.heightMm * 3.7795));
+                    const active = presetPick === tile.id;
+                    return (
+                      <button
+                        key={tile.id}
+                        type="button"
+                        onClick={() => applyPresetValue(tile.id)}
+                        title={tile.label}
+                        aria-pressed={active}
+                        className={`rounded-2xl border p-1.5 text-left transition hover:shadow-card ${
+                          active ? 'border-brand-500 bg-brand-50/60 ring-2 ring-brand-500/40' : 'border-slate-200 bg-white/80'
+                        }`}
+                      >
+                        <span className="relative block overflow-hidden rounded-lg bg-slate-100" style={{ height: 84 }}>
+                          {sampleItem ? (
+                            <span
+                              className="absolute top-1/2 left-1/2 origin-center"
+                              style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
+                            >
+                              <StudentCard
+                                {...sampleItem}
+                                template={tile.merged}
+                                schoolName={schoolName}
+                                logoUrl={logoUrl}
+                              />
+                            </span>
+                          ) : (
+                            <span className="flex h-full items-center justify-center text-[10px] text-slate-400">
+                              Belum ada siswa
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-1 block truncate text-[11px] font-bold text-slate-800">{tile.label}</span>
+                        <span className="block truncate text-[10px] text-slate-400">{tile.sub}</span>
+                      </button>
+                    );
+                  });
+                })()}
+              </div>
+              )}
+
+
+
+              {libraryTab === 'studio' && (
+                <div className="mt-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {STUDIO_CATEGORIES.filter((cat) => cat.id !== 'semua').map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setStudioCategory(cat.id as StudioCategory)}
+                        aria-pressed={studioCategory === cat.id}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                          studioCategory === cat.id
+                            ? 'bg-brand-600 text-white shadow'
+                            : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-brand-800'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
                   </div>
-                );
-              })}
+                  <div className="mt-2 grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
+                    {STUDIO_TEMPLATES.filter(
+                      (item) =>
+                        item.category === studioCategory &&
+                        (!templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase()))
+                    ).map((item) => {
+                      const scale = Math.min(132 / (item.widthMm * 3.7795), 80 / (item.heightMm * 3.7795));
+                      const previewData = { ...DEFAULT_STUDIO_DATA, org: schoolName };
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => applyStudioSpec(item, previewData)}
+                          title={item.name}
+                          className="rounded-2xl border border-slate-200 bg-white/80 p-1.5 text-left transition hover:shadow-card"
+                        >
+                          <span className="relative block overflow-hidden rounded-lg bg-slate-100" style={{ height: 84 }}>
+                            <span
+                              className="absolute top-1/2 left-1/2 origin-center"
+                              style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
+                            >
+                              <StudioTemplatePreview spec={item} data={previewData} theme={studioTheme(item)} />
+                            </span>
+                          </span>
+                          <span className="mt-1 block truncate text-[11px] font-bold text-slate-800">{item.name}</span>
+                          <span className="block truncate text-[10px] text-slate-400">
+                            {item.widthMm}×{item.heightMm} mm · {studioTheme(item).label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <h3 className="mt-5 font-heading text-sm font-bold text-slate-800">Model saya</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Simpan desain saat ini (tanpa gambar latar & font unggahan) untuk dipakai lagi di perangkat ini.
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <div className="min-w-[180px] flex-1">
+                  <TextInput
+                    value={presetName}
+                    onChange={(event) => setPresetName(event.target.value)}
+                    placeholder="Nama model, mis. Kelas 7A"
+                    aria-label="Nama model saya"
+                    maxLength={40}
+                  />
+                </div>
+                <Button variant="secondary" onClick={saveMyPreset} disabled={!presetName.trim()}>
+                  Simpan model
+                </Button>
+              </div>
             </div>
-          </Card>
-          <Card className="xl:col-start-1">
+
+            
+    </>
+  );
+  const studentPickerSlot = data ? (
+    <>
+      <Card className="xl:col-start-1">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="font-semibold text-slate-900">Pilih kartu siswa</h2>
@@ -1339,8 +1456,11 @@ export function QrCodesPage() {
               </>
             )}
           </Card>
-
-          <Card className={`xl:col-start-1 ${previewOnly ? 'hidden' : ''}`}>
+    </>
+  ) : null;
+  const groupSlot = data ? (
+    <>
+      <Card className={`xl:col-start-1 ${previewOnly ? 'hidden' : ''}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="font-heading font-semibold text-slate-900">Kelompok Siswa</h2>
@@ -1450,6 +1570,193 @@ export function QrCodesPage() {
               </div>
             )}
           </Card>
+    </>
+  ) : null;
+  const printSettingsSlot = (
+    <div className="space-y-2">
+      <TemplateSection
+                  title="Format cetak"
+                  open={openSection === 'cetak'}
+                  onToggle={() => setOpenSection(openSection === 'cetak' ? '' : 'cetak')}
+                >
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <Field
+                    label="Sisi yang dicetak"
+                    hint="Bolak-balik: halaman belakang menyusul setiap halaman depan."
+                  >
+                    <SelectInput
+                      value={template.printMode}
+                      onChange={(event) => update({ printMode: event.target.value as typeof template.printMode })}
+                    >
+                      <option value="front">Satu sisi (depan saja)</option>
+                      <option value="front-back">Bolak-balik (depan + belakang)</option>
+                    </SelectInput>
+                  </Field>
+                  <Field label="Ukuran kertas">
+                    <SelectInput
+                      value={template.pageFormat}
+                      onChange={(event) => update({ pageFormat: event.target.value as typeof template.pageFormat })}
+                    >
+                      {Object.entries(PAGE_FORMATS).map(([key, format]) => (
+                        <option key={key} value={key}>
+                          {format.label}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                  <Field label="Orientasi kertas">
+                    <SelectInput
+                      value={template.pageOrientation}
+                      onChange={(event) =>
+                        update({ pageOrientation: event.target.value as typeof template.pageOrientation })
+                      }
+                    >
+                      <option value="portrait">Potret</option>
+                      <option value="landscape">Lanskap</option>
+                    </SelectInput>
+                  </Field>
+                  <Field
+                    label="Jumlah kartu per halaman"
+                    hint={
+                      template.cardsPerPageAuto
+                        ? `Otomatis: ${grid.count} kartu (${grid.columns} × ${grid.rows}) mengikuti kertas dan ukuran kartu.`
+                        : undefined
+                    }
+                  >
+                    <SelectInput
+                      value={template.cardsPerPageAuto ? 'auto' : String(template.cardsPerPage)}
+                      onChange={(event) => {
+                        if (event.target.value === 'auto') update({ cardsPerPageAuto: true });
+                        else update({ cardsPerPageAuto: false, cardsPerPage: Number(event.target.value) });
+                      }}
+                    >
+                      <option value="auto">Otomatis (penuh satu halaman)</option>
+                      {CARD_PER_PAGE_OPTIONS.map((count) => (
+                        <option key={count} value={count}>
+                          {count} kartu ({gridForCount(count).columns} × {gridForCount(count).rows})
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                  <NumberField
+                    label="Margin halaman"
+                    unit="mm"
+                    min={0}
+                    max={25}
+                    step={0.5}
+                    value={template.pageMarginMm}
+                    onChange={(pageMarginMm) => update({ pageMarginMm })}
+                  />
+                  <NumberField
+                    label="Jarak antar kartu"
+                    unit="mm"
+                    min={0}
+                    max={20}
+                    step={0.5}
+                    value={template.gapMm}
+                    onChange={(gapMm) => update({ gapMm })}
+                  />
+                  <ToggleField
+                    label="Tampilkan garis potong"
+                    checked={template.cutMarks}
+                    onChange={(cutMarks) => update({ cutMarks })}
+                  />
+                </div>
+                <InfoBanner>
+                  Klik <strong>Cetak</strong> pada dialog browser dan pilih kertas sesuai template. Kartu yang tidak muat
+                  otomatis diperkecil agar tetap berada dalam halaman. Nonaktifkan “Headers and footers” pada dialog cetak
+                  bila ingin hasil tanpa header browser.
+                </InfoBanner>
+              </TemplateSection>
+      <Button className="w-full" onClick={() => window.print()} disabled={!printItems.length}>
+        <Printer className="h-4 w-4" aria-hidden /> Cetak {printItems.length} kartu
+      </Button>
+    </div>
+  );
+
+  return (
+    <>
+      <DocTabs />
+      <PageHeader
+        title="Kartu QR Code"
+        subtitle="Kartu QR unik per siswa. Template bisa diatur, lalu dicetak langsung dari browser."
+        action={
+          <Button onClick={() => window.print()} disabled={!printItems.length}>
+            Cetak {printItems.length} kartu
+          </Button>
+        }
+      />
+      <ErrorBanner message={error ?? actionError ?? imageError ?? fontError ?? groupError} />
+      {notice && (
+        <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice(null)} className="shrink-0 text-xs font-bold hover:underline">
+            Tutup
+          </button>
+        </div>
+      )}
+      {loading && <LoadingState />}
+      {!loading && data && (
+        <div
+          className={`grid items-start gap-5 ${
+            wideEditor ? 'xl:grid-cols-[minmax(0,1fr)_400px]' : 'grid-cols-1'
+          }`}
+        >
+          <Card className={`xl:col-span-2 ${previewOnly ? 'hidden' : ''}`}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-heading font-semibold text-slate-900">Ringkasan QR Code</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Data langsung dari database: {activeStudentTotal} siswa aktif, {data.teachers.length} guru/tenaga
+                  kependidikan, {data.codes.length} token QR tercatat.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => setHistoryOpen(true)}>
+                  <History className="h-4 w-4" aria-hidden /> Riwayat QR
+                </Button>
+                <Button variant="secondary" onClick={() => openQrPrint(filteredStudents.map((student) => student.id))}>
+                  <Printer className="h-4 w-4" aria-hidden /> Cetak QR
+                </Button>
+                <Button
+                  variant="secondary"
+                  loading={zipBusy}
+                  onClick={() => void downloadQrZip(filteredStudents.map((student) => student.id))}
+                >
+                  <Download className="h-4 w-4" aria-hidden /> Unduh ZIP
+                </Button>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+              {(
+                [
+                  { label: 'Siswa aktif', value: activeStudentTotal, note: 'data siswa', icon: Users, tone: 'text-brand-700 bg-brand-50' },
+                  { label: 'Guru & tendik', value: data.teachers.length, note: 'akun guru', icon: GraduationCap, tone: 'text-indigo-700 bg-indigo-50' },
+                  { label: 'QR aktif', value: activeQrCount, note: 'siap dipindai', icon: QrCode, tone: 'text-emerald-700 bg-emerald-50' },
+                  { label: 'QR nonaktif', value: inactiveQrCount, note: 'sudah dicabut', icon: EyeOff, tone: 'text-slate-600 bg-slate-100' },
+                  { label: 'Belum punya QR', value: withoutQrCount, note: 'perlu diterbitkan', icon: AlertTriangle, tone: 'text-amber-700 bg-amber-50' },
+                  { label: 'Perlu diperbarui', value: staleQrCount, note: 'QR aktif > 1 tahun', icon: RefreshCw, tone: 'text-rose-700 bg-rose-50' }
+                ] as const
+              ).map((stat) => {
+                const Icon = stat.icon;
+                return (
+                  <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white/80 p-3">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[10px] font-bold tracking-wide text-slate-500 uppercase">{stat.label}</p>
+                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${stat.tone}`}>
+                        <Icon className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                    </div>
+                    <p className="mt-1.5 font-heading text-2xl font-extrabold text-brand-950">{stat.value}</p>
+                    <p className="text-[11px] text-slate-400">{stat.note}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+          
+
+          
 
           <Card
             className={`order-first shadow-xl xl:order-none ${previewOnly ? 'xl:col-span-2 xl:row-span-1' : 'xl:row-span-4'} ${
@@ -1692,195 +1999,6 @@ export function QrCodesPage() {
                 </div>
               </div>
             )}
-
-            <div className="mt-4">
-              <h3 className="font-heading text-sm font-bold text-slate-800">Model kartu</h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Pilih model — ukuran kartu baku dan desainnya langsung diterapkan. Semua model berbasis data (tanpa
-                gambar berat) dan tetap bisa diubah lagi di bawah.
-              </p>
-              <div className="mt-2 flex gap-1 rounded-full bg-slate-100 p-1" role="tablist" aria-label="Jenis template">
-                {([['kartu', 'Model Kartu'], ['studio', 'Pustaka Studio']] as const).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={libraryTab === id}
-                    onClick={() => setLibraryTab(id)}
-                    className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                      libraryTab === id
-                        ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/25'
-                        : 'text-slate-600 hover:text-brand-800'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <div className="relative min-w-[180px] flex-1">
-                  <Search
-                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                    aria-hidden
-                  />
-                  <TextInput
-                    value={templateSearch}
-                    onChange={(event) => setTemplateSearch(event.target.value)}
-                    placeholder="Cari template kartu…"
-                    className="pl-10"
-                    aria-label="Cari template kartu"
-                  />
-                </div>
-                {presetPick.startsWith('mine:') && (
-                  <Button variant="secondary" onClick={deleteSelectedMyPreset}>
-                    Hapus model
-                  </Button>
-                )}
-              </div>
-              {selectedPreset && <p className="mt-1.5 text-xs text-slate-500">{selectedPreset.description}</p>}
-              {libraryTab === 'kartu' && (
-              <div className="mt-2 grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
-                {(() => {
-                  const term = templateSearch.trim().toLowerCase();
-                  const builtins = CARD_TEMPLATE_PRESETS.filter(
-                    (preset) => !term || `${preset.label} ${preset.description}`.toLowerCase().includes(term)
-                  );
-                  const mines = myPresets.filter((preset) => !term || preset.name.toLowerCase().includes(term));
-                  const tiles: Array<{ id: string; label: string; sub: string; merged: CardTemplate }> = [
-                    ...builtins.map((preset) => ({
-                      id: `preset:${preset.id}`,
-                      label: preset.label,
-                      sub: presetSizeLabel(preset),
-                      merged: { ...template, ...preset.patch }
-                    })),
-                    ...mines.map((preset) => ({
-                      id: `mine:${preset.id}`,
-                      label: preset.name,
-                      sub: 'Model saya',
-                      merged: { ...template, ...preset.patch }
-                    }))
-                  ];
-                  if (tiles.length === 0) {
-                    return <p className="col-span-full py-3 text-center text-xs text-slate-500">Tidak ada template yang cocok.</p>;
-                  }
-                  return tiles.map((tile) => {
-                    const dims = cardDimensions(tile.merged);
-                    const scale = Math.min(132 / (dims.widthMm * 3.7795), 80 / (dims.heightMm * 3.7795));
-                    const active = presetPick === tile.id;
-                    return (
-                      <button
-                        key={tile.id}
-                        type="button"
-                        onClick={() => applyPresetValue(tile.id)}
-                        title={tile.label}
-                        aria-pressed={active}
-                        className={`rounded-2xl border p-1.5 text-left transition hover:shadow-card ${
-                          active ? 'border-brand-500 bg-brand-50/60 ring-2 ring-brand-500/40' : 'border-slate-200 bg-white/80'
-                        }`}
-                      >
-                        <span className="relative block overflow-hidden rounded-lg bg-slate-100" style={{ height: 84 }}>
-                          {sampleItem ? (
-                            <span
-                              className="absolute top-1/2 left-1/2 origin-center"
-                              style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
-                            >
-                              <StudentCard
-                                {...sampleItem}
-                                template={tile.merged}
-                                schoolName={schoolName}
-                                logoUrl={logoUrl}
-                              />
-                            </span>
-                          ) : (
-                            <span className="flex h-full items-center justify-center text-[10px] text-slate-400">
-                              Belum ada siswa
-                            </span>
-                          )}
-                        </span>
-                        <span className="mt-1 block truncate text-[11px] font-bold text-slate-800">{tile.label}</span>
-                        <span className="block truncate text-[10px] text-slate-400">{tile.sub}</span>
-                      </button>
-                    );
-                  });
-                })()}
-              </div>
-              )}
-
-
-
-              {libraryTab === 'studio' && (
-                <div className="mt-2">
-                  <div className="flex flex-wrap gap-1.5">
-                    {STUDIO_CATEGORIES.filter((cat) => cat.id !== 'semua').map((cat) => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setStudioCategory(cat.id as StudioCategory)}
-                        aria-pressed={studioCategory === cat.id}
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                          studioCategory === cat.id
-                            ? 'bg-brand-600 text-white shadow'
-                            : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-brand-800'
-                        }`}
-                      >
-                        {cat.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="mt-2 grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
-                    {STUDIO_TEMPLATES.filter(
-                      (item) =>
-                        item.category === studioCategory &&
-                        (!templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase()))
-                    ).map((item) => {
-                      const scale = Math.min(132 / (item.widthMm * 3.7795), 80 / (item.heightMm * 3.7795));
-                      const previewData = { ...DEFAULT_STUDIO_DATA, org: schoolName };
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => applyStudioSpec(item, previewData)}
-                          title={item.name}
-                          className="rounded-2xl border border-slate-200 bg-white/80 p-1.5 text-left transition hover:shadow-card"
-                        >
-                          <span className="relative block overflow-hidden rounded-lg bg-slate-100" style={{ height: 84 }}>
-                            <span
-                              className="absolute top-1/2 left-1/2 origin-center"
-                              style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
-                            >
-                              <StudioTemplatePreview spec={item} data={previewData} theme={studioTheme(item)} />
-                            </span>
-                          </span>
-                          <span className="mt-1 block truncate text-[11px] font-bold text-slate-800">{item.name}</span>
-                          <span className="block truncate text-[10px] text-slate-400">
-                            {item.widthMm}×{item.heightMm} mm · {studioTheme(item).label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <h3 className="mt-5 font-heading text-sm font-bold text-slate-800">Model saya</h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Simpan desain saat ini (tanpa gambar latar & font unggahan) untuk dipakai lagi di perangkat ini.
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <div className="min-w-[180px] flex-1">
-                  <TextInput
-                    value={presetName}
-                    onChange={(event) => setPresetName(event.target.value)}
-                    placeholder="Nama model, mis. Kelas 7A"
-                    aria-label="Nama model saya"
-                    maxLength={40}
-                  />
-                </div>
-                <Button variant="secondary" onClick={saveMyPreset} disabled={!presetName.trim()}>
-                  Simpan model
-                </Button>
-              </div>
-            </div>
 
             <div id="editor-panel" className="mt-4 scroll-mt-[320px] lg:scroll-mt-6">
               <div className="flex flex-col gap-2 xl:flex-row xl:items-start xl:gap-3">
@@ -2709,100 +2827,7 @@ export function QrCodesPage() {
                   </InfoBanner>
                 </TemplateSection>
 
-                <TemplateSection
-                  title="Format cetak"
-                  open={openSection === 'cetak'}
-                  onToggle={() => setOpenSection(openSection === 'cetak' ? '' : 'cetak')}
-                >
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <Field
-                    label="Sisi yang dicetak"
-                    hint="Bolak-balik: halaman belakang menyusul setiap halaman depan."
-                  >
-                    <SelectInput
-                      value={template.printMode}
-                      onChange={(event) => update({ printMode: event.target.value as typeof template.printMode })}
-                    >
-                      <option value="front">Satu sisi (depan saja)</option>
-                      <option value="front-back">Bolak-balik (depan + belakang)</option>
-                    </SelectInput>
-                  </Field>
-                  <Field label="Ukuran kertas">
-                    <SelectInput
-                      value={template.pageFormat}
-                      onChange={(event) => update({ pageFormat: event.target.value as typeof template.pageFormat })}
-                    >
-                      {Object.entries(PAGE_FORMATS).map(([key, format]) => (
-                        <option key={key} value={key}>
-                          {format.label}
-                        </option>
-                      ))}
-                    </SelectInput>
-                  </Field>
-                  <Field label="Orientasi kertas">
-                    <SelectInput
-                      value={template.pageOrientation}
-                      onChange={(event) =>
-                        update({ pageOrientation: event.target.value as typeof template.pageOrientation })
-                      }
-                    >
-                      <option value="portrait">Potret</option>
-                      <option value="landscape">Lanskap</option>
-                    </SelectInput>
-                  </Field>
-                  <Field
-                    label="Jumlah kartu per halaman"
-                    hint={
-                      template.cardsPerPageAuto
-                        ? `Otomatis: ${grid.count} kartu (${grid.columns} × ${grid.rows}) mengikuti kertas dan ukuran kartu.`
-                        : undefined
-                    }
-                  >
-                    <SelectInput
-                      value={template.cardsPerPageAuto ? 'auto' : String(template.cardsPerPage)}
-                      onChange={(event) => {
-                        if (event.target.value === 'auto') update({ cardsPerPageAuto: true });
-                        else update({ cardsPerPageAuto: false, cardsPerPage: Number(event.target.value) });
-                      }}
-                    >
-                      <option value="auto">Otomatis (penuh satu halaman)</option>
-                      {CARD_PER_PAGE_OPTIONS.map((count) => (
-                        <option key={count} value={count}>
-                          {count} kartu ({gridForCount(count).columns} × {gridForCount(count).rows})
-                        </option>
-                      ))}
-                    </SelectInput>
-                  </Field>
-                  <NumberField
-                    label="Margin halaman"
-                    unit="mm"
-                    min={0}
-                    max={25}
-                    step={0.5}
-                    value={template.pageMarginMm}
-                    onChange={(pageMarginMm) => update({ pageMarginMm })}
-                  />
-                  <NumberField
-                    label="Jarak antar kartu"
-                    unit="mm"
-                    min={0}
-                    max={20}
-                    step={0.5}
-                    value={template.gapMm}
-                    onChange={(gapMm) => update({ gapMm })}
-                  />
-                  <ToggleField
-                    label="Tampilkan garis potong"
-                    checked={template.cutMarks}
-                    onChange={(cutMarks) => update({ cutMarks })}
-                  />
-                </div>
-                <InfoBanner>
-                  Klik <strong>Cetak</strong> pada dialog browser dan pilih kertas sesuai template. Kartu yang tidak muat
-                  otomatis diperkecil agar tetap berada dalam halaman. Nonaktifkan “Headers and footers” pada dialog cetak
-                  bila ingin hasil tanpa header browser.
-                </InfoBanner>
-              </TemplateSection>
+                
               </div>
               </div>
             </div>
@@ -3419,6 +3444,12 @@ export function QrCodesPage() {
           schoolName={schoolName}
           logoUrl={logoUrl}
           onPhotoUploaded={reload}
+          workspace={{
+            models: modelLibrarySlot,
+            students: studentPickerSlot,
+            groups: groupSlot,
+            print: printSettingsSlot
+          }}
         />
       )}
       {template.customFontFace && (
