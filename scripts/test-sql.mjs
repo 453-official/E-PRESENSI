@@ -71,6 +71,7 @@ async function createDatabase() {
   await instance.exec(read('supabase/migrations/20261211000006_security_hardening.sql'));
   await instance.exec(read('supabase/migrations/20261211000007_academic.sql'));
   await instance.exec(read('supabase/migrations/20261211000008_exams.sql'));
+  await instance.exec(read('supabase/migrations/20261211000009_activities.sql'));
   return instance;
 }
 
@@ -306,6 +307,50 @@ await claim(teacherId, () =>
   )
 );
 console.log('  ok  ujian: nomor peserta otomatis berurutan, guru tidak dapat mengelola peserta');
+
+// Kegiatan: peserta otomatis & eksternal bernomor, presensi unik per tanggal, guru tidak mengelola.
+const activityId = await claim(adminId, async () => {
+  const row = await db.query(
+    `insert into public.activities (name, code, kind, academic_year_id, location)
+     values ('MPLS Uji', 'MPLS', 'mpls', '${yearId}', 'Aula') returning id`
+  );
+  return row.rows[0].id;
+});
+const activityGenerated = await claim(adminId, () =>
+  db.query(`select public.generate_activity_participants('${activityId}') as n`)
+);
+assert.ok(activityGenerated.rows[0].n >= 1);
+const externalNumber = await claim(adminId, () =>
+  db.query(`select public.add_activity_participant('${activityId}', null, 'Peserta Luar', 'Sekolah Lain', 'Kelompok A') as n`)
+);
+assert.equal(externalNumber.rows[0].n, 'MPLS-002');
+await claim(adminId, () =>
+  fails('siswa yang sama tidak didaftarkan dua kali', () =>
+    db.query(`select public.add_activity_participant('${activityId}', '${academicStudent}')`)
+  )
+);
+const externalId = (await db.query(
+  "select id from activity_participants where activity_id = $1 and external_name = 'Peserta Luar'",
+  [activityId]
+)).rows[0].id;
+await claim(adminId, () =>
+  db.query(
+    `insert into public.activity_attendance (activity_id, participant_id, attendance_date, status)
+     values ('${activityId}', '${externalId}', '2026-03-01', 'present')`
+  )
+);
+await fails('satu presensi per peserta per tanggal', () =>
+  db.query(
+    `insert into public.activity_attendance (activity_id, participant_id, attendance_date, status)
+     values ('${activityId}', '${externalId}', '2026-03-01', 'late')`
+  )
+);
+await claim(teacherId, () =>
+  fails('guru tidak dapat menambah peserta kegiatan', () =>
+    db.query(`select public.add_activity_participant('${activityId}', null, 'Tidak Boleh')`)
+  )
+);
+console.log('  ok  kegiatan: nomor peserta otomatis, presensi unik per tanggal, guru tidak mengelola');
 await claim(teacherId, () =>
   fails('guru tidak dapat membuat akun guru', () =>
     db.query("select public.create_teacher_account('baru@uji.example', 'Guru Baru', '$2b$12$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZabcd12')")

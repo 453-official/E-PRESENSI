@@ -11,6 +11,7 @@ import { supabaseConfig } from './lib/env';
 import { LoginPage } from './pages/LoginPage';
 import { SetupPage } from './pages/SetupPage';
 import { AcademicYearsPage } from './pages/admin/AcademicYearsPage';
+import { ActivitiesPage } from './pages/admin/ActivitiesPage';
 import { AcademicPage } from './pages/admin/AcademicPage';
 import { AdminProfilePage } from './pages/admin/AdminProfilePage';
 import { CheckInPage } from './pages/admin/CheckInPage';
@@ -111,6 +112,7 @@ export default function App() {
                 <Route path="certificates" element={<CertificatesPage />} />
                 <Route path="design-studio" element={<DesignStudioPage />} />
                 <Route path="exams" element={<ExamsPage />} />
+                <Route path="activities" element={<ActivitiesPage />} />
                 <Route path="check-in" element={<CheckInPage />} />
                 <Route path="check-out" element={<CheckOutPage />} />
                 <Route path="recap" element={<RecapPage />} />

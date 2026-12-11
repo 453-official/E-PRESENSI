@@ -2,6 +2,11 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { errorMessage, requireSupabase } from './supabase';
 import type {
   AcademicYear,
+  Activity,
+  ActivityAttendance,
+  ActivityAttendanceStatus,
+  ActivityKind,
+  ActivityParticipant,
   Assessment,
   AssessmentKind,
   AssessmentScore,
@@ -605,5 +610,122 @@ export async function updateExamParticipant(
 
 export async function deleteExamParticipant(id: string): Promise<void> {
   const { error } = await requireSupabase().from('exam_participants').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+// ---------------------------------------------------------------------------
+// Manajemen kegiatan sekolah
+// ---------------------------------------------------------------------------
+
+export async function getActivities(): Promise<Activity[]> {
+  return unwrap<Activity[]>(
+    requireSupabase().from('activities').select('*').order('created_at', { ascending: false })
+  );
+}
+
+export async function createActivity(input: {
+  name: string;
+  code: string;
+  kind: ActivityKind;
+  academic_year_id: string;
+  start_date: string | null;
+  end_date: string | null;
+  location: string;
+  description: string;
+}): Promise<Activity> {
+  return unwrap<Activity>(requireSupabase().from('activities').insert(input).select().single());
+}
+
+export async function updateActivity(
+  id: string,
+  input: Partial<Pick<Activity, 'name' | 'code' | 'kind' | 'academic_year_id' | 'start_date' | 'end_date' | 'location' | 'description' | 'is_active'>>
+): Promise<Activity> {
+  return unwrap<Activity>(requireSupabase().from('activities').update(input).eq('id', id).select().single());
+}
+
+export async function deleteActivity(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('activities').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getActivityParticipants(activityId: string): Promise<ActivityParticipant[]> {
+  return unwrap<ActivityParticipant[]>(
+    requireSupabase()
+      .from('activity_participants')
+      .select('*')
+      .eq('activity_id', activityId)
+      .order('participant_number', { ascending: true })
+  );
+}
+
+export async function generateActivityParticipants(activityId: string): Promise<number> {
+  const { data, error } = await requireSupabase().rpc('generate_activity_participants', { p_activity_id: activityId });
+  if (error) throw new Error(errorMessage(error));
+  return (data as number) ?? 0;
+}
+
+export async function addActivityParticipant(input: {
+  activityId: string;
+  studentId?: string | null;
+  externalName?: string | null;
+  externalOrigin?: string;
+  group?: string;
+}): Promise<string> {
+  const { data, error } = await requireSupabase().rpc('add_activity_participant', {
+    p_activity_id: input.activityId,
+    p_student_id: input.studentId ?? null,
+    p_external_name: input.externalName ?? null,
+    p_external_origin: input.externalOrigin ?? '',
+    p_group: input.group ?? ''
+  });
+  if (error) throw new Error(errorMessage(error));
+  return data as string;
+}
+
+export async function updateActivityParticipant(
+  id: string,
+  input: Partial<Pick<ActivityParticipant, 'group_name' | 'participant_number'>>
+): Promise<ActivityParticipant> {
+  return unwrap<ActivityParticipant>(
+    requireSupabase().from('activity_participants').update(input).eq('id', id).select().single()
+  );
+}
+
+export async function deleteActivityParticipant(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('activity_participants').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getActivityAttendance(activityId: string, date: string): Promise<ActivityAttendance[]> {
+  return unwrap<ActivityAttendance[]>(
+    requireSupabase()
+      .from('activity_attendance')
+      .select('*')
+      .eq('activity_id', activityId)
+      .eq('attendance_date', date)
+  );
+}
+
+export async function saveActivityAttendance(input: {
+  activityId: string;
+  participantId: string;
+  date: string;
+  status: ActivityAttendanceStatus;
+  note?: string;
+  recordedBy: string | null;
+}): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('activity_attendance')
+    .upsert(
+      {
+        activity_id: input.activityId,
+        participant_id: input.participantId,
+        attendance_date: input.date,
+        status: input.status,
+        note: input.note ?? '',
+        recorded_by: input.recordedBy
+      },
+      { onConflict: 'participant_id,attendance_date' }
+    );
   if (error) throw new Error(errorMessage(error));
 }

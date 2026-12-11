@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Award,
   BarChart3,
+  PartyPopper,
   BookOpen,
   Bell,
   CalendarDays,
@@ -44,6 +45,7 @@ const nav = [
   { to: '/admin/certificates', label: 'Sertifikat', icon: Award },
   { to: '/admin/design-studio', label: 'Design Studio', icon: Palette },
   { to: '/admin/exams', label: 'Ujian', icon: FileText },
+  { to: '/admin/activities', label: 'Kegiatan', icon: PartyPopper },
   { to: '/admin/check-in', label: 'Presensi Masuk', icon: Clock3 },
   { to: '/admin/check-out', label: 'Presensi Pulang', icon: Clock3 },
   { to: '/admin/recap', label: 'Rekap Kehadiran', icon: BarChart3 },

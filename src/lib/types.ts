@@ -121,6 +121,46 @@ export interface ExamParticipant {
   created_at: string;
 }
 
+export type ActivityKind = 'mpls' | 'ldks' | 'pramuka' | 'ramadhan' | 'lomba' | 'class_meeting' | 'lainnya';
+
+export interface Activity {
+  id: string;
+  name: string;
+  code: string;
+  kind: ActivityKind;
+  academic_year_id: string;
+  start_date: string | null;
+  end_date: string | null;
+  location: string;
+  description: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface ActivityParticipant {
+  id: string;
+  activity_id: string;
+  student_id: string | null;
+  external_name: string | null;
+  external_origin: string;
+  participant_number: string;
+  group_name: string;
+  created_at: string;
+}
+
+export type ActivityAttendanceStatus = 'present' | 'late' | 'absent' | 'sick' | 'excused';
+
+export interface ActivityAttendance {
+  id: string;
+  activity_id: string;
+  participant_id: string;
+  attendance_date: string;
+  status: ActivityAttendanceStatus;
+  note: string;
+  recorded_at: string;
+  recorded_by: string | null;
+}
+
 export interface CertificateRow {
   id: string;
   student_id: string;
