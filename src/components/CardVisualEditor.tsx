@@ -40,8 +40,9 @@ import {
   Type,
   Undo2
 } from 'lucide-react';
-import { imageFileToDataUrl } from '../lib/cardImage';
-import { errorMessage } from '../lib/supabase';
+import { imageFileToDataUrl, portraitFileToBlob } from '../lib/cardImage';
+import { SCHOOL_ASSETS_BUCKET } from '../lib/school';
+import { errorMessage, requireSupabase } from '../lib/supabase';
 import { StudentCard, type CardPrintItem } from './StudentCard';
 import { Button, Field, SelectInput, TextInput } from './ui';
 import {
@@ -137,6 +138,8 @@ interface CardVisualEditorProps {
   sample: CardPrintItem;
   schoolName: string;
   logoUrl: string | null;
+  /** Dipanggil setelah pas foto siswa diunggah/diganti di editor. */
+  onPhotoUploaded?: () => void;
 }
 
 const ELEMENT_TEXT_FIELD: Partial<Record<CardTextElement, keyof CardTemplate>> = {
@@ -214,7 +217,15 @@ function visibilityPatch(id: string, visible: boolean): Partial<CardTemplate> {
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const normalizeAngle = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
 
-export function CardVisualEditor({ template, update, onClose, sample, schoolName, logoUrl }: CardVisualEditorProps) {
+export function CardVisualEditor({
+  template,
+  update,
+  onClose,
+  sample,
+  schoolName,
+  logoUrl,
+  onPhotoUploaded
+}: CardVisualEditorProps) {
   const dims = cardDimensions(template);
   const cardW = dims.widthMm * BASE;
   const cardH = dims.heightMm * BASE;
@@ -230,6 +241,8 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
   const [brushWidth, setBrushWidth] = useState(1.5);
   const [livePoints, setLivePoints] = useState<Array<{ x: number; y: number }>>([]);
   const [editorError, setEditorError] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const drawingRef = useRef<null | { points: Array<{ x: number; y: number }>; anchor: string }>(null);
   const strokeDragRef = useRef<null | {
     id: string;
@@ -1307,6 +1320,33 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
     </div>
   );
 
+  const handlePhotoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setPhotoError(null);
+    setPhotoBusy(true);
+    try {
+      const blob = await portraitFileToBlob(file);
+      const client = requireSupabase();
+      const path = `students/${sample.student.id}.jpg`;
+      const { error: uploadError } = await client.storage
+        .from(SCHOOL_ASSETS_BUCKET)
+        .upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+      if (uploadError) throw new Error(errorMessage(uploadError));
+      const { error: updateError } = await client
+        .from('students')
+        .update({ photo_path: path })
+        .eq('id', sample.student.id);
+      if (updateError) throw new Error(errorMessage(updateError));
+      onPhotoUploaded?.();
+    } catch (caught) {
+      setPhotoError(errorMessage(caught));
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
   const renderPhotoProps = () => (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
@@ -1328,7 +1368,22 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
       <label className="flex items-center gap-2 text-sm text-slate-700">
         <input type="checkbox" checked={template.photoBorder} onChange={(e) => commitUpdate({ photoBorder: e.target.checked })} className="h-4 w-4 accent-brand-700" /> Tampilkan bingkai foto
       </label>
-      <p className="text-xs text-slate-500">Foto berasal dari Data Siswa. Seret foto di kanvas untuk memindah, seret sudut kanan bawah untuk ukuran, lingkaran atas untuk rotasi.</p>
+      <Field
+        label={`Input foto siswa${sample.student.full_name ? ` — ${sample.student.full_name}` : ''}`}
+        hint="Unggah/ganti pas foto langsung dari sini (otomatis dikompres & tersimpan ke data siswa)."
+      >
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          aria-label="Unggah pas foto siswa"
+          onChange={(event) => void handlePhotoUpload(event)}
+          disabled={photoBusy}
+          className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white disabled:opacity-50"
+        />
+        {photoBusy && <span className="mt-1 block text-xs text-slate-500">Mengunggah foto…</span>}
+        {photoError && <span className="mt-1 block text-xs font-medium text-rose-600">{photoError}</span>}
+      </Field>
+      <p className="text-xs text-slate-500">Seret foto di kanvas untuk memindah, seret sudut kanan bawah untuk ukuran, lingkaran atas untuk rotasi.</p>
       <div className="space-y-2 border-t border-slate-100 pt-3">
         <p className="text-xs font-semibold text-slate-700">Geser isi foto (crop)</p>
         {(

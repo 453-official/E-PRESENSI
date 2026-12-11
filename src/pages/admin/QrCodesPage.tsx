@@ -2503,6 +2503,7 @@ export function QrCodesPage() {
           sample={sampleItem}
           schoolName={schoolName}
           logoUrl={logoUrl}
+          onPhotoUploaded={reload}
         />
       )}
       {template.customFontFace && (
