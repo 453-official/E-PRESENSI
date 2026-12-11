@@ -72,6 +72,7 @@ async function createDatabase() {
   await instance.exec(read('supabase/migrations/20261211000007_academic.sql'));
   await instance.exec(read('supabase/migrations/20261211000008_exams.sql'));
   await instance.exec(read('supabase/migrations/20261211000009_activities.sql'));
+  await instance.exec(read('supabase/migrations/20261211000010_activity_attendance_custom.sql'));
   return instance;
 }
 
@@ -351,6 +352,33 @@ await claim(teacherId, () =>
   )
 );
 console.log('  ok  kegiatan: nomor peserta otomatis, presensi unik per tanggal, guru tidak mengelola');
+
+// Presensi kegiatan kustom: jenis bebas, status & kolom tambahan tersimpan.
+await claim(adminId, () =>
+  db.query(
+    `update public.activities
+       set kind = 'LDKS Gabungan',
+           attendance_config = '{"statuses":[{"value":"present","label":"Hadir"},{"value":"menginap","label":"Menginap"}],"fields":[{"id":"kondisi","label":"Kondisi","type":"text"}],"layout":"detail"}'::jsonb
+     where id = '${activityId}'`
+  )
+);
+const customConfig = await db.query('select kind, attendance_config from activities where id = $1', [activityId]);
+assert.equal(customConfig.rows[0].kind, 'LDKS Gabungan');
+assert.equal(customConfig.rows[0].attendance_config.fields[0].id, 'kondisi');
+await claim(adminId, () =>
+  db.query(
+    `update public.activity_attendance
+       set status = 'menginap', meta = '{"kondisi":"Sehat"}'::jsonb
+     where participant_id = '${externalId}' and attendance_date = '2026-03-01'`
+  )
+);
+const customAttendance = await db.query(
+  'select status, meta from activity_attendance where participant_id = $1',
+  [externalId]
+);
+assert.equal(customAttendance.rows[0].status, 'menginap');
+assert.equal(customAttendance.rows[0].meta.kondisi, 'Sehat');
+console.log('  ok  kegiatan: jenis bebas, status kustom & kolom tambahan tersimpan');
 await claim(teacherId, () =>
   fails('guru tidak dapat membuat akun guru', () =>
     db.query("select public.create_teacher_account('baru@uji.example', 'Guru Baru', '$2b$12$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZabcd12')")

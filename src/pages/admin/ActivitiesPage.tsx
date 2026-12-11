@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CalendarDays, IdCard, ListChecks, Plus, Printer, QrCode, Trash2, Users } from 'lucide-react';
+import { CalendarDays, IdCard, ListChecks, Plus, Printer, Trash2, Users } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -15,9 +15,7 @@ import {
 } from '../../components/ui';
 import { ActivityAttendanceSheet } from '../../components/ActivityAttendanceSheet';
 import { ExamCardSheet } from '../../components/ExamCardSheet';
-import { QrScanner } from '../../components/QrScanner';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { useAuth } from '../../hooks/useAuth';
 import {
   addActivityParticipant,
   createActivity,
@@ -25,13 +23,11 @@ import {
   deleteActivityParticipant,
   generateActivityParticipants,
   getActivities,
-  getActivityAttendance,
   getActivityParticipants,
   getAcademicYears,
   getClasses,
   getSchoolSettings,
   getStudents,
-  saveActivityAttendance,
   updateActivity,
   updateActivityParticipant
 } from '../../lib/api';
@@ -40,37 +36,26 @@ import { errorMessage } from '../../lib/supabase';
 import { todayInJakarta } from '../../lib/time';
 import type {
   Activity,
-  ActivityAttendance,
-  ActivityAttendanceStatus,
   ActivityKind,
   ActivityParticipant,
   Student
 } from '../../lib/types';
 
-type Tab = 'kegiatan' | 'peserta' | 'presensi' | 'cetak';
+type Tab = 'kegiatan' | 'peserta' | 'cetak';
 
-const ACTIVITY_KINDS: Array<{ value: ActivityKind; label: string }> = [
-  { value: 'mpls', label: 'MPLS' },
-  { value: 'ldks', label: 'LDKS' },
-  { value: 'pramuka', label: 'Pramuka' },
-  { value: 'ramadhan', label: 'Pondok Ramadhan' },
-  { value: 'lomba', label: 'Lomba' },
-  { value: 'class_meeting', label: 'Class Meeting' },
-  { value: 'lainnya', label: 'Lainnya' }
-];
-
-const STATUS_OPTIONS: Array<{ value: ActivityAttendanceStatus; label: string }> = [
-  { value: 'present', label: 'Hadir' },
-  { value: 'late', label: 'Terlambat' },
-  { value: 'absent', label: 'Tidak hadir' },
-  { value: 'sick', label: 'Sakit' },
-  { value: 'excused', label: 'Izin' }
+const ACTIVITY_KIND_SUGGESTIONS = [
+  'MPLS',
+  'LDKS',
+  'Pramuka',
+  'Pondok Ramadhan',
+  'Lomba',
+  'Class Meeting',
+  'Lainnya'
 ];
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof CalendarDays }> = [
   { id: 'kegiatan', label: 'Kegiatan', icon: CalendarDays },
   { id: 'peserta', label: 'Peserta', icon: Users },
-  { id: 'presensi', label: 'Presensi', icon: ListChecks },
   { id: 'cetak', label: 'Cetak', icon: Printer }
 ];
 
@@ -87,7 +72,6 @@ interface ActivityForm {
 }
 
 export function ActivitiesPage() {
-  const { profile } = useAuth();
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [activities, years, students, classes, settings] = await Promise.all([
       getActivities(),
@@ -316,97 +300,11 @@ export function ActivitiesPage() {
   };
 
   // ------------------------------------------------------------------
-  // Presensi
-  // ------------------------------------------------------------------
-  const [attendanceDate, setAttendanceDate] = useState(todayInJakarta());
-  const [attendance, setAttendance] = useState<ActivityAttendance[]>([]);
-  const [attendanceLoading, setAttendanceLoading] = useState(false);
-  const [scanning, setScanning] = useState(false);
-  const [scanMessage, setScanMessage] = useState<string | null>(null);
-  const [attendanceTick, setAttendanceTick] = useState(0);
-
-  useEffect(() => {
-    if (!activity) {
-      setAttendance([]);
-      return;
-    }
-    let cancelled = false;
-    setAttendanceLoading(true);
-    getActivityAttendance(activity.id, attendanceDate)
-      .then((rows) => {
-        if (!cancelled) setAttendance(rows);
-      })
-      .catch((caught) => {
-        if (!cancelled) setDetailError(errorMessage(caught));
-      })
-      .finally(() => {
-        if (!cancelled) setAttendanceLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activity, attendanceDate, attendanceTick]);
-
-  const attendanceByParticipant = useMemo(() => {
-    const map = new Map<string, ActivityAttendance>();
-    attendance.forEach((row) => map.set(row.participant_id, row));
-    return map;
-  }, [attendance]);
-
-  const setStatus = async (participant: ActivityParticipant, status: ActivityAttendanceStatus) => {
-    if (!activity) return;
-    try {
-      await saveActivityAttendance({
-        activityId: activity.id,
-        participantId: participant.id,
-        date: attendanceDate,
-        status,
-        recordedBy: profile?.id ?? null
-      });
-      setAttendanceTick((value) => value + 1);
-    } catch (caught) {
-      window.alert(errorMessage(caught));
-    }
-  };
-
-  const handleScan = async (payload: string) => {
-    if (!activity) return;
-    const code = payload.trim().toUpperCase();
-    const participant = participants.find((item) => item.participant_number.toUpperCase() === code);
-    if (!participant) {
-      setScanMessage(`"${payload}" bukan nomor peserta kegiatan ini.`);
-      return;
-    }
-    try {
-      await saveActivityAttendance({
-        activityId: activity.id,
-        participantId: participant.id,
-        date: attendanceDate,
-        status: 'present',
-        recordedBy: profile?.id ?? null
-      });
-      setScanMessage(`Hadir: ${participantName(participant)} (${participant.participant_number}).`);
-      setAttendanceTick((value) => value + 1);
-    } catch (caught) {
-      setScanMessage(errorMessage(caught));
-    }
-  };
-
-  const attendanceSummary = useMemo(() => {
-    const counts: Record<string, number> = { present: 0, late: 0, absent: 0, sick: 0, excused: 0, none: 0 };
-    participants.forEach((item) => {
-      const status = attendanceByParticipant.get(item.id)?.status;
-      if (status) counts[status] = (counts[status] ?? 0) + 1;
-      else counts.none += 1;
-    });
-    return counts;
-  }, [participants, attendanceByParticipant]);
-
-  // ------------------------------------------------------------------
   // Cetak
   // ------------------------------------------------------------------
   const [printMode, setPrintMode] = useState<'none' | 'cards' | 'attendance'>('none');
   const [groupFilter, setGroupFilter] = useState('');
+  const [printDate, setPrintDate] = useState(todayInJakarta());
 
   useEffect(() => {
     const clear = () => setPrintMode('none');
@@ -438,8 +336,7 @@ export function ActivitiesPage() {
   const attendanceRows = filteredParticipants.map((item) => ({
     participantNumber: item.participant_number,
     fullName: participantName(item),
-    origin: participantOrigin(item),
-    status: attendanceByParticipant.get(item.id)?.status
+    origin: participantOrigin(item)
   }));
 
   const detail = activity && (
@@ -448,7 +345,7 @@ export function ActivitiesPage() {
         <div>
           <h2 className="text-base font-bold text-slate-800">{activity.name}</h2>
           <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-            <Badge tone="info">{ACTIVITY_KINDS.find((kind) => kind.value === activity.kind)?.label ?? activity.kind}</Badge>
+            <Badge tone="info">{activity.kind}</Badge>
             <span>kode {activity.code}</span>
             <span>· {data?.years.find((year) => year.id === activity.academic_year_id)?.name ?? '–'}</span>
             {activity.start_date && (
@@ -523,7 +420,7 @@ export function ActivitiesPage() {
                     {data.activities.map((item) => (
                       <tr key={item.id} className={item.id === selectedId ? 'bg-brand-50/50' : ''}>
                         <td className="py-2 font-medium">{item.name}</td>
-                        <td className="py-2">{ACTIVITY_KINDS.find((kind) => kind.value === item.kind)?.label ?? item.kind}</td>
+                        <td className="py-2">{item.kind}</td>
                         <td className="py-2 text-slate-500">{item.start_date ?? '–'}</td>
                         <td className="py-2 text-slate-500">
                           {data.years.find((year) => year.id === item.academic_year_id)?.name ?? '–'}
@@ -612,85 +509,6 @@ export function ActivitiesPage() {
             </Card>
           )}
 
-          {activity && tab === 'presensi' && (
-            <Card>
-              <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-                <Field label="Tanggal presensi">
-                  <TextInput type="date" value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} />
-                </Field>
-                <Button variant={scanning ? 'secondary' : 'primary'} onClick={() => { setScanMessage(null); setScanning((value) => !value); }}>
-                  <QrCode className="h-4 w-4" /> {scanning ? 'Tutup kamera' : 'Pindai QR peserta'}
-                </Button>
-              </div>
-              {scanning && (
-                <div className="mb-3 overflow-hidden rounded-2xl border border-slate-200">
-                  <QrScanner onPayload={handleScan} disabled={!scanning} />
-                </div>
-              )}
-              {scanMessage && (
-                <p className={`mb-3 rounded-xl px-3 py-2 text-sm ${scanMessage.startsWith('Hadir') ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
-                  {scanMessage}
-                </p>
-              )}
-              <div className="mb-3 flex flex-wrap gap-2 text-xs">
-                {[
-                  ['Hadir', attendanceSummary.present],
-                  ['Terlambat', attendanceSummary.late],
-                  ['Tidak hadir', attendanceSummary.absent],
-                  ['Sakit', attendanceSummary.sick],
-                  ['Izin', attendanceSummary.excused],
-                  ['Belum tercatat', attendanceSummary.none]
-                ].map(([label, value]) => (
-                  <Badge key={label as string} tone={label === 'Belum tercatat' ? 'neutral' : 'info'}>
-                    {label}: {value}
-                  </Badge>
-                ))}
-              </div>
-              {attendanceLoading ? (
-                <LoadingState label="Memuat presensi…" />
-              ) : participants.length === 0 ? (
-                <EmptyState title="Belum ada peserta" description="Tambahkan peserta terlebih dahulu." />
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[640px] text-left text-sm">
-                    <thead className="text-xs uppercase text-slate-500">
-                      <tr>
-                        <th className="py-2">No. peserta</th>
-                        <th className="py-2">Nama</th>
-                        <th className="py-2">Asal</th>
-                        <th className="py-2">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {participants.map((item) => (
-                        <tr key={item.id}>
-                          <td className="py-2 font-mono text-xs font-semibold">{item.participant_number}</td>
-                          <td className="py-2 font-medium">{participantName(item)}</td>
-                          <td className="py-2">{participantOrigin(item) || '–'}</td>
-                          <td className="py-2">
-                            <SelectInput
-                              value={attendanceByParticipant.get(item.id)?.status ?? ''}
-                              onChange={(event) => {
-                                const value = event.target.value;
-                                if (value) setStatus(item, value as ActivityAttendanceStatus);
-                              }}
-                              className="max-w-36"
-                            >
-                              <option value="">– Belum –</option>
-                              {STATUS_OPTIONS.map((status) => (
-                                <option key={status.value} value={status.value}>{status.label}</option>
-                              ))}
-                            </SelectInput>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Card>
-          )}
-
           {activity && tab === 'cetak' && (
             <Card>
               <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">Cetak</h2>
@@ -716,8 +534,11 @@ export function ActivitiesPage() {
                   <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <ListChecks className="h-4 w-4" /> Daftar hadir
                   </p>
-                  <Button className="w-full" disabled={filteredParticipants.length === 0} onClick={() => printNow('attendance')}>
-                    <Printer className="h-4 w-4" /> Cetak daftar hadir {attendanceDate}
+                  <Field label="Tanggal daftar hadir">
+                    <TextInput type="date" value={printDate} onChange={(event) => setPrintDate(event.target.value)} />
+                  </Field>
+                  <Button className="mt-2 w-full" disabled={filteredParticipants.length === 0} onClick={() => printNow('attendance')}>
+                    <Printer className="h-4 w-4" /> Cetak daftar hadir
                   </Button>
                 </div>
               </div>
@@ -736,12 +557,19 @@ export function ActivitiesPage() {
               <Field label="Kode (nomor peserta)">
                 <TextInput value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })} placeholder="MPLS" maxLength={10} />
               </Field>
-              <Field label="Jenis">
-                <SelectInput value={form.kind} onChange={(event) => setForm({ ...form, kind: event.target.value as ActivityKind })}>
-                  {ACTIVITY_KINDS.map((kind) => (
-                    <option key={kind.value} value={kind.value}>{kind.label}</option>
+              <Field label="Jenis kegiatan">
+                <TextInput
+                  list="activity-kind-suggestions"
+                  value={form.kind}
+                  onChange={(event) => setForm({ ...form, kind: event.target.value })}
+                  placeholder="MPLS, LDKS, Pramuka…"
+                  maxLength={60}
+                />
+                <datalist id="activity-kind-suggestions">
+                  {ACTIVITY_KIND_SUGGESTIONS.map((kind) => (
+                    <option key={kind} value={kind} />
                   ))}
-                </SelectInput>
+                </datalist>
               </Field>
             </div>
             <Field label="Tahun pelajaran">
@@ -807,10 +635,9 @@ export function ActivitiesPage() {
         open={printMode === 'attendance'}
         schoolName={data?.schoolName ?? ''}
         activityName={activity?.name ?? ''}
-        date={attendanceDate}
+        date={printDate}
         location={activity?.location ?? ''}
         rows={attendanceRows}
-        withStatus
       />
     </>
   );

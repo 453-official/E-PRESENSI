@@ -1,16 +1,17 @@
 import { Outlet } from 'react-router-dom';
+import { ClipboardCheck, QrCode } from 'lucide-react';
 import { SectionTabs } from '../../components/SectionTabs';
 
 const TABS = [
-  { to: '/admin/presensi/masuk', label: 'Presensi Masuk' },
-  { to: '/admin/presensi/pulang', label: 'Presensi Pulang' }
+  { to: '/admin/presensi/kelas', label: 'Presensi Kelas', icon: ClipboardCheck },
+  { to: '/admin/presensi/kegiatan', label: 'Presensi Kegiatan', icon: QrCode }
 ];
 
-/** Satu halaman presensi dengan pilihan sesi masuk/pulang. */
+/** Hub presensi: presensi kelas dan presensi kegiatan. */
 export function PresensiLayout() {
   return (
     <>
-      <SectionTabs items={TABS} ariaLabel="Sesi presensi" />
+      <SectionTabs items={TABS} ariaLabel="Jenis presensi" />
       <Outlet />
     </>
   );

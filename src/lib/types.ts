@@ -121,7 +121,27 @@ export interface ExamParticipant {
   created_at: string;
 }
 
-export type ActivityKind = 'mpls' | 'ldks' | 'pramuka' | 'ramadhan' | 'lomba' | 'class_meeting' | 'lainnya';
+/** Jenis kegiatan bebas diketik (saran bawaan disediakan di UI). */
+export type ActivityKind = string;
+
+export interface ActivityStatusOption {
+  value: string;
+  label: string;
+}
+
+export interface ActivityAttendanceField {
+  id: string;
+  label: string;
+  type: 'text' | 'number' | 'select';
+  options?: string[];
+}
+
+/** Pengaturan presensi per kegiatan (disimpan di activities.attendance_config). */
+export interface ActivityAttendanceConfig {
+  statuses?: ActivityStatusOption[];
+  fields?: ActivityAttendanceField[];
+  layout?: 'ringkas' | 'detail';
+}
 
 export interface Activity {
   id: string;
@@ -134,6 +154,7 @@ export interface Activity {
   location: string;
   description: string;
   is_active: boolean;
+  attendance_config: ActivityAttendanceConfig;
   created_at: string;
 }
 
@@ -148,7 +169,8 @@ export interface ActivityParticipant {
   created_at: string;
 }
 
-export type ActivityAttendanceStatus = 'present' | 'late' | 'absent' | 'sick' | 'excused';
+/** Nilai status bisa kustom per kegiatan; bawaan: present, late, absent, sick, excused. */
+export type ActivityAttendanceStatus = string;
 
 export interface ActivityAttendance {
   id: string;
@@ -157,6 +179,7 @@ export interface ActivityAttendance {
   attendance_date: string;
   status: ActivityAttendanceStatus;
   note: string;
+  meta: Record<string, string>;
   recorded_at: string;
   recorded_by: string | null;
 }

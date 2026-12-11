@@ -638,7 +638,21 @@ export async function createActivity(input: {
 
 export async function updateActivity(
   id: string,
-  input: Partial<Pick<Activity, 'name' | 'code' | 'kind' | 'academic_year_id' | 'start_date' | 'end_date' | 'location' | 'description' | 'is_active'>>
+  input: Partial<
+    Pick<
+      Activity,
+      | 'name'
+      | 'code'
+      | 'kind'
+      | 'academic_year_id'
+      | 'start_date'
+      | 'end_date'
+      | 'location'
+      | 'description'
+      | 'is_active'
+      | 'attendance_config'
+    >
+  >
 ): Promise<Activity> {
   return unwrap<Activity>(requireSupabase().from('activities').update(input).eq('id', id).select().single());
 }
@@ -712,6 +726,7 @@ export async function saveActivityAttendance(input: {
   date: string;
   status: ActivityAttendanceStatus;
   note?: string;
+  meta?: Record<string, string>;
   recordedBy: string | null;
 }): Promise<void> {
   const { error } = await requireSupabase()
@@ -723,6 +738,7 @@ export async function saveActivityAttendance(input: {
         attendance_date: input.date,
         status: input.status,
         note: input.note ?? '',
+        meta: input.meta ?? {},
         recorded_by: input.recordedBy
       },
       { onConflict: 'participant_id,attendance_date' }

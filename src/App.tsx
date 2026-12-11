@@ -28,7 +28,8 @@ function lazyPage<T>(loader: () => Promise<T>, name: keyof T & string) {
 
 const AcademicYearsPage = lazyPage(() => import('./pages/admin/AcademicYearsPage'), 'AcademicYearsPage');
 const ActivitiesPage = lazyPage(() => import('./pages/admin/ActivitiesPage'), 'ActivitiesPage');
-const AttendanceSessionPage = lazyPage(() => import('./pages/admin/AttendanceSessionPage'), 'AttendanceSessionPage');
+const PresensiKelasPage = lazyPage(() => import('./pages/admin/PresensiKelasPage'), 'PresensiKelasPage');
+const PresensiKegiatanPage = lazyPage(() => import('./pages/admin/PresensiKegiatanPage'), 'PresensiKegiatanPage');
 const AcademicPage = lazyPage(() => import('./pages/admin/AcademicPage'), 'AcademicPage');
 const ClassesPage = lazyPage(() => import('./pages/admin/ClassesPage'), 'ClassesPage');
 const DashboardPage = lazyPage(() => import('./pages/admin/DashboardPage'), 'DashboardPage');
@@ -147,12 +148,14 @@ export default function App() {
                 <Route path="exams" element={<Navigate to="/admin/kegiatan-ujian/ujian" replace />} />
                 <Route path="activities" element={<Navigate to="/admin/kegiatan-ujian/kegiatan" replace />} />
                 <Route path="presensi" element={<PresensiLayout />}>
-                  <Route index element={<Navigate to="masuk" replace />} />
-                  <Route path="masuk" element={<AttendanceSessionPage sessionType="check_in" />} />
-                  <Route path="pulang" element={<AttendanceSessionPage sessionType="check_out" />} />
+                  <Route index element={<Navigate to="kelas" replace />} />
+                  <Route path="kelas" element={<PresensiKelasPage />} />
+                  <Route path="kegiatan" element={<PresensiKegiatanPage />} />
+                  <Route path="masuk" element={<Navigate to="kelas" replace />} />
+                  <Route path="pulang" element={<Navigate to="kelas" replace />} />
                 </Route>
-                <Route path="check-in" element={<Navigate to="/admin/presensi/masuk" replace />} />
-                <Route path="check-out" element={<Navigate to="/admin/presensi/pulang" replace />} />
+                <Route path="check-in" element={<Navigate to="/admin/presensi/kelas" replace />} />
+                <Route path="check-out" element={<Navigate to="/admin/presensi/kelas" replace />} />
                 <Route path="recap" element={<RecapPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="profile" element={<Navigate to="/admin/settings?tab=akun" replace />} />
