@@ -122,14 +122,14 @@ export function useEffectiveMode(): EffectiveMode {
  * lebar tata letak dipaksa sesuai mode sehingga SEMUA breakpoint halaman mengikuti,
  * bukan hanya navigasi. Di browser desktop meta viewport diabaikan.
  */
-export function applyViewportEmulation(device: DeviceMode) {
+export function applyViewportEmulation(_device: DeviceMode) {
   if (typeof document === 'undefined') return;
   const meta = document.querySelector('meta[name="viewport"]');
   if (!meta) return;
-  if (!window.matchMedia('(pointer: coarse)').matches) return;
-  const width = device === 'mobile' ? 'device-width' : device === 'tablet' ? '820' : device === 'desktop' ? '1280' : 'device-width';
-  const next = `width=${width}, initial-scale=1.0, viewport-fit=cover`;
-  if (meta.getAttribute('content') !== next) meta.setAttribute('content', next);
+  // Selalu pakai lebar perangkat asli: memaksa lebar desktop di HP membuat
+  // seluruh aplikasi mengecil (tampak kosong). Mode manual hanya mengatur layout.
+  const natural = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+  if (meta.getAttribute('content') !== natural) meta.setAttribute('content', natural);
 }
 
 /** Orientasi efektif: pilihan manual menang; 'auto' mengikuti orientasi perangkat saat ini. */
