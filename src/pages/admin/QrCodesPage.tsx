@@ -113,7 +113,10 @@ import { StudioTemplatePreview } from '../../components/StudioTemplatePreview';
 import { QrTokenPrintSheet, type QrTokenItem } from '../../components/QrTokenPrintSheet';
 import {
   DEFAULT_STUDIO_DATA,
+  STUDIO_CATEGORIES,
+  STUDIO_TEMPLATES,
   studioTheme,
+  type StudioCategory,
   type StudioData,
   type StudioTemplateSpec
 } from '../../lib/designStudio';
@@ -413,6 +416,8 @@ export function QrCodesPage() {
   const [qrPrintCols, setQrPrintCols] = useState(4);
   const [qrPrintSize, setQrPrintSize] = useState(30);
   const [templateSearch, setTemplateSearch] = useState('');
+  const [libraryTab, setLibraryTab] = useState<'kartu' | 'studio'>('kartu');
+  const [studioCategory, setStudioCategory] = useState<StudioCategory>('kartu');
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [historyTick, setHistoryTick] = useState(0);
   const cardExportRef = useRef<HTMLDivElement>(null);
@@ -1094,14 +1099,18 @@ export function QrCodesPage() {
 
   const applyStudioPick = (openEditor = false) => {
     if (!studioPick) return;
-    const theme = studioTheme(studioPick.spec);
-    const widthMm = Math.min(150, Math.max(30, Math.round(studioPick.spec.widthMm * 10) / 10));
-    const heightMm = Math.min(120, Math.max(25, Math.round(studioPick.spec.heightMm * 10) / 10));
+    applyStudioSpec(studioPick.spec, studioPick.data, openEditor);
+  };
+
+  const applyStudioSpec = (specToApply: StudioTemplateSpec, dataToApply: StudioData, openEditor = false) => {
+    const theme = studioTheme(specToApply);
+    const widthMm = Math.min(150, Math.max(30, Math.round(specToApply.widthMm * 10) / 10));
+    const heightMm = Math.min(120, Math.max(25, Math.round(specToApply.heightMm * 10) / 10));
     const textFonts = Object.fromEntries(
       CARD_TEXT_ELEMENTS.map((element) => [element.key, element.key === 'payload' ? 'mono' : theme.font])
     ) as CardTemplate['textFonts'];
-    const isCard = studioPick.spec.category === 'kartu';
-    const title = studioPick.data.title.trim();
+    const isCard = specToApply.category === 'kartu';
+    const title = dataToApply.title.trim();
     update({
       sizePreset: 'custom',
       widthMm,
@@ -1124,10 +1133,10 @@ export function QrCodesPage() {
       qrColor: '#0a1533',
       qrBackgroundColor: '#ffffff',
       ...(title ? { titleText: title.toUpperCase() } : {}),
-      ...(studioPick.data.footer.trim() ? { footerText: studioPick.data.footer } : {})
+      ...(dataToApply.footer.trim() ? { footerText: dataToApply.footer } : {})
     });
     setNotice(
-      `Template Studio "${studioPick.spec.name}" diterapkan ke kartu (${widthMm} × ${heightMm} mm). Semua pengaturan tetap bisa diedit di bawah atau lewat editor visual.`
+      `Template Studio "${specToApply.name}" diterapkan ke kartu (${widthMm} × ${heightMm} mm). Semua pengaturan tetap bisa diedit di bawah atau lewat editor visual.`
     );
     if (openEditor) setEditorOpen(true);
   };
@@ -1572,6 +1581,19 @@ export function QrCodesPage() {
             <Button className="mt-3 w-full" onClick={() => window.print()} disabled={!printItems.length}>
               <Printer className="h-4 w-4" aria-hidden /> Cetak {printItems.length} kartu
             </Button>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[11px] font-medium text-slate-500">
+              <span className="font-mono">
+                {card.widthMm.toFixed(2)} × {card.heightMm.toFixed(2)} mm
+              </span>
+              <span aria-hidden>·</span>
+              <span>Halaman 1/1</span>
+              <span aria-hidden>·</span>
+              <span>{Math.round(zoom * 100)}%</span>
+              <span aria-hidden>·</span>
+              <span className="inline-flex items-center gap-1 text-emerald-700">
+                <Check className="h-3 w-3" aria-hidden /> {savedAt ? `Tersimpan otomatis ${savedAt}` : 'Tersimpan otomatis'}
+              </span>
+            </div>
           </Card>
 
           <Card className="xl:col-start-1">
@@ -1636,6 +1658,24 @@ export function QrCodesPage() {
                 Pilih model — ukuran kartu baku dan desainnya langsung diterapkan. Semua model berbasis data (tanpa
                 gambar berat) dan tetap bisa diubah lagi di bawah.
               </p>
+              <div className="mt-2 flex gap-1 rounded-full bg-slate-100 p-1" role="tablist" aria-label="Jenis template">
+                {([['kartu', 'Model Kartu'], ['studio', 'Pustaka Studio']] as const).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={libraryTab === id}
+                    onClick={() => setLibraryTab(id)}
+                    className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      libraryTab === id
+                        ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/25'
+                        : 'text-slate-600 hover:text-brand-800'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[180px] flex-1">
                   <Search
@@ -1657,6 +1697,7 @@ export function QrCodesPage() {
                 )}
               </div>
               {selectedPreset && <p className="mt-1.5 text-xs text-slate-500">{selectedPreset.description}</p>}
+              {libraryTab === 'kartu' && (
               <div className="mt-2 grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
                 {(() => {
                   const term = templateSearch.trim().toLowerCase();
@@ -1722,6 +1763,63 @@ export function QrCodesPage() {
                   });
                 })()}
               </div>
+              )}
+
+
+
+              {libraryTab === 'studio' && (
+                <div className="mt-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {STUDIO_CATEGORIES.filter((cat) => cat.id !== 'semua').map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setStudioCategory(cat.id as StudioCategory)}
+                        aria-pressed={studioCategory === cat.id}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                          studioCategory === cat.id
+                            ? 'bg-brand-600 text-white shadow'
+                            : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-brand-800'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-2 grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
+                    {STUDIO_TEMPLATES.filter(
+                      (item) =>
+                        item.category === studioCategory &&
+                        (!templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase()))
+                    ).map((item) => {
+                      const scale = Math.min(132 / (item.widthMm * 3.7795), 80 / (item.heightMm * 3.7795));
+                      const previewData = { ...DEFAULT_STUDIO_DATA, org: schoolName };
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => applyStudioSpec(item, previewData)}
+                          title={item.name}
+                          className="rounded-2xl border border-slate-200 bg-white/80 p-1.5 text-left transition hover:shadow-card"
+                        >
+                          <span className="relative block overflow-hidden rounded-lg bg-slate-100" style={{ height: 84 }}>
+                            <span
+                              className="absolute top-1/2 left-1/2 origin-center"
+                              style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
+                            >
+                              <StudioTemplatePreview spec={item} data={previewData} theme={studioTheme(item)} />
+                            </span>
+                          </span>
+                          <span className="mt-1 block truncate text-[11px] font-bold text-slate-800">{item.name}</span>
+                          <span className="block truncate text-[10px] text-slate-400">
+                            {item.widthMm}×{item.heightMm} mm · {studioTheme(item).label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <h3 className="mt-5 font-heading text-sm font-bold text-slate-800">Model saya</h3>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -1744,8 +1842,9 @@ export function QrCodesPage() {
             </div>
 
             <div id="editor-panel" className="mt-4 scroll-mt-[320px] lg:scroll-mt-6">
+              <div className="flex flex-col gap-2 xl:flex-row xl:items-start xl:gap-3">
               <div
-                className={`grid grid-cols-5 gap-2 ${wideEditor ? 'lg:grid-cols-9' : ''}`}
+                className="flex gap-1 overflow-x-auto pb-1 xl:w-20 xl:shrink-0 xl:flex-col xl:overflow-visible xl:pb-0"
                 role="tablist"
                 aria-label="Menu editor kartu"
               >
@@ -1761,7 +1860,7 @@ export function QrCodesPage() {
                       aria-label={tool.label}
                       title={tool.label}
                       onClick={() => pickTool(tool.id)}
-                      className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-[11px] font-semibold transition-all duration-200 ${
+                      className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-[11px] font-semibold transition-all duration-200 xl:w-full xl:px-1 xl:py-2.5 ${
                         active
                           ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30'
                           : 'bg-white/85 text-slate-600 ring-1 ring-slate-200 hover:-translate-y-0.5 hover:text-brand-800 hover:shadow-card hover:ring-brand-300'
@@ -1773,7 +1872,7 @@ export function QrCodesPage() {
                   );
                 })}
               </div>
-              <div className="mt-3 space-y-3">
+              <div className="mt-3 space-y-3 xl:mt-0 xl:min-w-0 xl:flex-1">
               <TemplateSection
                   title="Ukuran & orientasi kartu"
                   open={openSection === 'ukuran'}
@@ -2663,6 +2762,7 @@ export function QrCodesPage() {
                   bila ingin hasil tanpa header browser.
                 </InfoBanner>
               </TemplateSection>
+              </div>
               </div>
             </div>
           </Card>

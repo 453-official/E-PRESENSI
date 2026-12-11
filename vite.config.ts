@@ -1,7 +1,12 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+// Build ESM @zxing/library berisi impor tanpa ekstensi yang gagal di-resolve
+// bundler pada sebagian sistem; versi CJS-nya setara dan stabil untuk scanner.
+const zxingCjs = fileURLToPath(new URL('./node_modules/@zxing/library/cjs/index.js', import.meta.url));
 
 // GitHub Pages menyajikan proyek di /nama-repo/, bukan di akar domain.
 const base = process.env.PAGES_BASE
@@ -10,6 +15,11 @@ const base = process.env.PAGES_BASE
 
 export default defineConfig({
   base,
+  resolve: {
+    alias: {
+      '@zxing/library': zxingCjs
+    }
+  },
   // Akses dari HP di jaringan yang sama dan dari tunnel HTTPS (trycloudflare.com).
   server: {
     host: '0.0.0.0',
