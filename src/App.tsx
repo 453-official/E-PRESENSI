@@ -21,6 +21,7 @@ import { DashboardPage } from './pages/admin/DashboardPage';
 import { QrCodesPage } from './pages/admin/QrCodesPage';
 import { CertificatesPage } from './pages/admin/CertificatesPage';
 import { DesignStudioPage } from './pages/admin/DesignStudioPage';
+import { StudioLayout } from './pages/admin/StudioLayout';
 import { ExamsPage } from './pages/admin/ExamsPage';
 import { RecapPage } from './pages/admin/RecapPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
@@ -108,9 +109,15 @@ export default function App() {
                 <Route path="classes" element={<ClassesPage />} />
                 <Route path="academic-years" element={<AcademicYearsPage />} />
                 <Route path="academic" element={<AcademicPage />} />
-                <Route path="qr-codes" element={<QrCodesPage />} />
-                <Route path="certificates" element={<CertificatesPage />} />
-                <Route path="design-studio" element={<DesignStudioPage />} />
+                <Route path="studio" element={<StudioLayout />}>
+                  <Route index element={<Navigate to="kartu" replace />} />
+                  <Route path="kartu" element={<QrCodesPage />} />
+                  <Route path="sertifikat" element={<CertificatesPage />} />
+                  <Route path="pustaka" element={<DesignStudioPage />} />
+                </Route>
+                <Route path="qr-codes" element={<Navigate to="/admin/studio/kartu" replace />} />
+                <Route path="certificates" element={<Navigate to="/admin/studio/sertifikat" replace />} />
+                <Route path="design-studio" element={<Navigate to="/admin/studio/pustaka" replace />} />
                 <Route path="exams" element={<ExamsPage />} />
                 <Route path="activities" element={<ActivitiesPage />} />
                 <Route path="check-in" element={<CheckInPage />} />

@@ -41,7 +41,6 @@ import { QRCodeCanvas } from 'qrcode.react';
 import QRCode from 'qrcode';
 import JSZip from 'jszip';
 import { CardPrintSheet } from '../../components/CardPrintSheet';
-import { DocTabs } from '../../components/DocTabs';
 import { StudentCard, type CardPrintItem } from '../../components/StudentCard';
 import { StudentCardBack } from '../../components/StudentCardBack';
 import { CardVisualEditor } from '../../components/CardVisualEditor';
@@ -2788,7 +2787,6 @@ export function QrCodesPage() {
 
   return (
     <>
-      <DocTabs />
       <PageHeader
         title="Kartu QR Code"
         subtitle="Kartu QR unik per siswa. Template bisa diatur, lalu dicetak langsung dari browser."

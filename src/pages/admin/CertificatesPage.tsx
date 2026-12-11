@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } f
 import { createPortal } from 'react-dom';
 import { FolderOpen, Minus, Palette, PenTool, Plus, Printer, RotateCcw, Save, Type, UserRound } from 'lucide-react';
 import { CertificateVisualEditor } from '../../components/CertificateVisualEditor';
-import { DocTabs } from '../../components/DocTabs';
 import { CertificateSheet, type CertificateSheetProps } from '../../components/CertificateSheet';
 import {
   Button,
@@ -348,7 +347,6 @@ export function CertificatesPage() {
 
   return (
     <>
-      <DocTabs />
       <PageHeader
         title="Sertifikat & Piagam"
         subtitle="Buat piagam penghargaan A4 lanskap per siswa lengkap dengan logo sekolah dan tanda tangan."

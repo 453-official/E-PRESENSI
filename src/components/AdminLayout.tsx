@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Award,
+  
   BarChart3,
   PartyPopper,
   BookOpen,
@@ -41,9 +41,7 @@ const nav = [
   { to: '/admin/classes', label: 'Data Kelas', icon: ClipboardCheck },
   { to: '/admin/academic-years', label: 'Tahun Pelajaran', icon: CalendarDays },
   { to: '/admin/academic', label: 'Akademik', icon: BookOpen },
-  { to: '/admin/qr-codes', label: 'Kartu QR Code', icon: QrCode },
-  { to: '/admin/certificates', label: 'Sertifikat', icon: Award },
-  { to: '/admin/design-studio', label: 'Design Studio', icon: Palette },
+  { to: '/admin/studio', label: 'Studio Desain', icon: Palette },
   { to: '/admin/exams', label: 'Ujian', icon: FileText },
   { to: '/admin/activities', label: 'Kegiatan', icon: PartyPopper },
   { to: '/admin/check-in', label: 'Presensi Masuk', icon: Clock3 },
@@ -56,7 +54,7 @@ const nav = [
 const bottomNav = [
   { to: '/admin', label: 'Beranda', icon: LayoutDashboard, end: true },
   { to: '/admin/check-in', label: 'Presensi', icon: Clock3, end: false },
-  { to: '/admin/qr-codes', label: 'Kartu QR', icon: QrCode, end: false },
+  { to: '/admin/studio/kartu', label: 'Kartu QR', icon: QrCode, end: false },
   { to: '/admin/recap', label: 'Laporan', icon: BarChart3, end: false }
 ];
 
