@@ -319,6 +319,18 @@ export function DesignStudioPage() {
     return next;
   }, [studioData, mode, selectedStudent, selectedTeacher, data, activeStudents, schoolName, spec.category]);
 
+  // Template yang sedang dipilih dibagikan ke halaman lain (mis. Kartu QR Code).
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'presensi-studio-current-v1',
+        JSON.stringify({ spec, data: effectiveData, savedAt: Date.now() })
+      );
+    } catch {
+      // penyimpanan penuh diabaikan
+    }
+  }, [spec, effectiveData]);
+
   const selectTemplate = (item: StudioTemplateSpec) => {
     setSpec(item);
     setMsg(`Template "${item.name}" ditampilkan di pratinjau.`);

@@ -1,5 +1,13 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
+  CheckCheck,
+  Database,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
   FlipHorizontal2,
   Image as ImageIcon,
   Minus,
@@ -15,6 +23,7 @@ import {
   SlidersHorizontal,
   Trash2,
   Type,
+  Upload,
   Users
 } from 'lucide-react';
 import { CardPrintSheet } from '../../components/CardPrintSheet';
@@ -31,6 +40,7 @@ import {
   Field,
   InfoBanner,
   LoadingState,
+  Modal,
   PageHeader,
   SelectInput,
   TextInput
@@ -75,6 +85,21 @@ import {
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { formatDateTimeJakarta } from '../../lib/time';
 import { useEffectiveMode } from '../../lib/displayMode';
+import {
+  STUDENT_IMPORT_MAX_BYTES,
+  STUDENT_IMPORT_SAMPLE_CSV,
+  parseDelimited,
+  parseStudentRows,
+  studentWriteRows,
+  type StudentImportPreview
+} from '../../lib/studentImport';
+import { StudioTemplatePreview } from '../../components/StudioTemplatePreview';
+import {
+  DEFAULT_STUDIO_DATA,
+  studioTheme,
+  type StudioData,
+  type StudioTemplateSpec
+} from '../../lib/designStudio';
 import type { QrCodeRow, StudentGroupMemberRow, StudentGroupRow } from '../../lib/types';
 
 function presetSizeLabel(preset: CardTemplatePreset): string {
@@ -100,6 +125,28 @@ const EDITOR_TOOLS = [
 ] as const;
 
 const MY_PRESETS_KEY = 'presensi-card-model-saya-v1';
+const STUDIO_PICK_KEY = 'presensi-studio-current-v1';
+
+interface StudioPick {
+  spec: StudioTemplateSpec;
+  data: StudioData;
+}
+
+/** Template Design Studio terakhir yang dipilih (dibagikan lewat localStorage). */
+function readStudioPick(): StudioPick | null {
+  try {
+    const raw = window.localStorage.getItem(STUDIO_PICK_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StudioPick>;
+    if (!parsed.spec || typeof parsed.spec.widthMm !== 'number' || typeof parsed.spec.name !== 'string') return null;
+    return {
+      spec: parsed.spec,
+      data: { ...DEFAULT_STUDIO_DATA, ...(parsed.data ?? {}) }
+    };
+  } catch {
+    return null;
+  }
+}
 
 interface MyPreset {
   id: string;
@@ -307,6 +354,22 @@ export function QrCodesPage() {
   const [groupError, setGroupError] = useState<string | null>(null);
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [fontError, setFontError] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const [pickedStudents, setPickedStudents] = useState<Set<string>>(new Set());
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const [classFilter, setClassFilter] = useState('');
+  const [studentSort, setStudentSort] = useState<'nama' | 'kelas' | 'nis'>('nama');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [studioPick, setStudioPick] = useState<StudioPick | null>(() => readStudioPick());
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [updateExisting, setUpdateExisting] = useState(true);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importResult, setImportResult] = useState<string | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const importFileRef = useRef<HTMLInputElement>(null);
   const [myPresets, setMyPresets] = useState<MyPreset[]>(() => {
     try {
       const parsed = JSON.parse(window.localStorage.getItem(MY_PRESETS_KEY) ?? '[]') as unknown;
@@ -376,10 +439,58 @@ export function QrCodesPage() {
       (student.nisn ?? '').toLowerCase().includes(keyword)
     );
   };
-  const filteredCodes = activeCodes.filter((code) => studentMatches(code.student_id));
-  const filteredStudents = (data?.students ?? []).filter(
-    (student) => student.is_active && studentMatches(student.id)
-  );
+  const filteredCodes = activeCodes.filter((code) => studentMatches(code.student_id) && !removedIds.includes(code.student_id));
+  const filteredStudents = (data?.students ?? [])
+    .filter(
+      (student) =>
+        student.is_active &&
+        studentMatches(student.id) &&
+        !removedIds.includes(student.id) &&
+        (!classFilter || student.class_id === classFilter)
+    )
+    .sort((a, b) => {
+      if (studentSort === 'kelas') {
+        const ca = data?.classes.find((item) => item.id === a.class_id)?.name ?? '';
+        const cb = data?.classes.find((item) => item.id === b.class_id)?.name ?? '';
+        return ca.localeCompare(cb) || a.full_name.localeCompare(b.full_name);
+      }
+      if (studentSort === 'nis') return (a.nisn ?? a.nis ?? '').localeCompare(b.nisn ?? b.nis ?? '');
+      return a.full_name.localeCompare(b.full_name);
+    });
+  const removedStudents = (data?.students ?? []).filter((student) => removedIds.includes(student.id));
+  const allFilteredPicked =
+    filteredStudents.length > 0 && filteredStudents.every((student) => pickedStudents.has(student.id));
+
+  const togglePick = (id: string) =>
+    setPickedStudents((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const togglePickAll = () =>
+    setPickedStudents((prev) => {
+      const next = new Set(prev);
+      if (allFilteredPicked) filteredStudents.forEach((student) => next.delete(student.id));
+      else filteredStudents.forEach((student) => next.add(student.id));
+      return next;
+    });
+
+  const importMemo = useMemo<{ preview: StudentImportPreview | null; error: string | null }>(() => {
+    if (!data || !importText.trim()) return { preview: null, error: null };
+    try {
+      return {
+        preview: parseStudentRows(parseDelimited(importText), {
+          classes: data.classes,
+          existing: data.students,
+          updateExisting
+        }),
+        error: null
+      };
+    } catch (caught) {
+      return { preview: null, error: caught instanceof Error ? caught.message : 'Berkas impor tidak valid.' };
+    }
+  }, [importText, data, updateExisting]);
 
   const card = cardDimensions(template);
   const page = pageDimensions(template);
@@ -590,6 +701,156 @@ export function QrCodesPage() {
     }
   };
 
+  // Deteksi ulang data & template Studio saat kembali ke tab ini.
+  useEffect(() => {
+    const onFocus = () => {
+      setStudioPick(readStudioPick());
+      reload();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [reload]);
+
+  const issueMany = async (ids: string[]) => {
+    if (ids.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    setActionError(null);
+    setNotice(null);
+    let done = 0;
+    let failed = 0;
+    try {
+      const client = requireSupabase();
+      for (const id of ids) {
+        const { error: rpcError } = await client.rpc('issue_student_qr_code', { p_student_id: id });
+        if (rpcError) failed += 1;
+        else done += 1;
+      }
+      reload();
+      setNotice(`${done} kartu diterbitkan${failed ? `, ${failed} gagal` : ''}.`);
+      setPickedStudents(new Set());
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const removePicked = () => {
+    setRemovedIds((prev) => [...new Set([...prev, ...pickedStudents])]);
+    setPickedStudents(new Set());
+    setNotice('Siswa dikeluarkan dari daftar editor ini (data tetap aman di database).');
+  };
+
+  const restoreAll = () => {
+    setRemovedIds([]);
+  };
+
+  const focusPickedForPrint = () => {
+    const ids = new Set(pickedStudents);
+    setExcluded(activeCodes.filter((code) => !ids.has(code.student_id)).map((code) => code.id));
+    setActiveGroupId(null);
+    requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  };
+
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setImportError(null);
+    setImportResult(null);
+    if (file.size > STUDENT_IMPORT_MAX_BYTES) {
+      setImportError('Berkas terlalu besar (maksimal 2 MB).');
+      return;
+    }
+    try {
+      setImportText(await file.text());
+      setImportFileName(file.name);
+    } catch (caught) {
+      setImportError(`Gagal membaca berkas: ${errorMessage(caught)}`);
+    }
+  };
+
+  const downloadImportSample = () => {
+    const blob = new Blob(['\uFEFF', STUDENT_IMPORT_SAMPLE_CSV], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'contoh-import-siswa.csv';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const saveImport = async () => {
+    const preview = importMemo.preview;
+    if (!preview || importBusy) return;
+    const rows = studentWriteRows(preview);
+    if (rows.length === 0) return;
+
+    setImportBusy(true);
+    setImportError(null);
+    setImportResult(null);
+    const client = requireSupabase();
+    let inserted = 0;
+    let updated = 0;
+    const failures: string[] = [];
+
+    for (const row of rows.filter((item) => item.matchId)) {
+      const { error: updateError } = await client.from('students').update(row.payload).eq('id', row.matchId);
+      if (updateError) failures.push(`Baris ${row.rowNumber}: ${updateError.message}`);
+      else updated += 1;
+    }
+
+    const inserts = rows.filter((item) => !item.matchId);
+    for (let index = 0; index < inserts.length; index += 100) {
+      const batch = inserts.slice(index, index + 100);
+      const { error: batchError } = await client.from('students').insert(batch.map((row) => row.payload));
+      if (!batchError) {
+        inserted += batch.length;
+        continue;
+      }
+      for (const row of batch) {
+        const { error: rowError } = await client.from('students').insert(row.payload);
+        if (rowError) failures.push(`Baris ${row.rowNumber}: ${rowError.message}`);
+        else inserted += 1;
+      }
+    }
+
+    reload();
+    setImportBusy(false);
+    setImportResult(
+      `${inserted} siswa ditambahkan, ${updated} diperbarui${failures.length ? `, ${failures.length} gagal` : ''}.`
+    );
+    if (failures.length > 0) setImportError(failures.slice(0, 4).join('\n'));
+  };
+
+  const applyStudioPick = () => {
+    if (!studioPick) return;
+    const theme = studioTheme(studioPick.spec);
+    const widthMm = Math.min(150, Math.max(30, Math.round(studioPick.spec.widthMm * 10) / 10));
+    const heightMm = Math.min(120, Math.max(25, Math.round(studioPick.spec.heightMm * 10) / 10));
+    const textFonts = Object.fromEntries(
+      CARD_TEXT_ELEMENTS.map((element) => [element.key, element.key === 'payload' ? 'mono' : theme.font])
+    ) as CardTemplate['textFonts'];
+    update({
+      sizePreset: 'custom',
+      widthMm,
+      heightMm,
+      orientation: widthMm >= heightMm ? 'landscape' : 'portrait',
+      backgroundStyle: 'gradient',
+      backgroundColor: theme.background,
+      backgroundGradientTo: theme.secondary,
+      accentColor: theme.primary,
+      borderColor: theme.accent,
+      textColor: theme.text,
+      mutedTextColor: theme.muted,
+      fontFamily: theme.font,
+      textFonts
+    });
+    setNotice(`Template Studio "${studioPick.spec.name}" diterapkan ke kartu (${widthMm} × ${heightMm} mm).`);
+  };
+
   return (
     <>
       <DocTabs />
@@ -603,6 +864,14 @@ export function QrCodesPage() {
         }
       />
       <ErrorBanner message={error ?? actionError ?? imageError ?? fontError ?? groupError} />
+      {notice && (
+        <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice(null)} className="shrink-0 text-xs font-bold hover:underline">
+            Tutup
+          </button>
+        </div>
+      )}
       {loading && <LoadingState />}
       {!loading && data && (
         <div
@@ -944,6 +1213,46 @@ export function QrCodesPage() {
                 Kembalikan bawaan
               </Button>
             </div>
+
+            {studioPick && (
+              <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50/60 p-3">
+                <div
+                  className="shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-brand-200"
+                  style={{
+                    width: 104,
+                    height: Math.min(140, 104 * (studioPick.spec.heightMm / Math.max(1, studioPick.spec.widthMm)))
+                  }}
+                >
+                  <div
+                    style={{
+                      transform: `scale(${104 / (studioPick.spec.widthMm * 3.7795)})`,
+                      transformOrigin: 'top left'
+                    }}
+                  >
+                    <StudioTemplatePreview
+                      spec={studioPick.spec}
+                      data={studioPick.data}
+                      theme={studioTheme(studioPick.spec)}
+                    />
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-bold tracking-wider text-brand-700 uppercase">Dari Design Studio</p>
+                  <p className="truncate text-sm font-bold text-slate-800">{studioPick.spec.name}</p>
+                  <p className="text-xs text-slate-500">
+                    {studioPick.spec.widthMm} × {studioPick.spec.heightMm} mm · tema {studioTheme(studioPick.spec).label}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" onClick={applyStudioPick}>
+                    <CheckCheck className="h-4 w-4" aria-hidden /> Terapkan ke kartu
+                  </Button>
+                  <Button variant="ghost" onClick={() => navigate('/admin/design-studio')}>
+                    <ExternalLink className="h-4 w-4" aria-hidden /> Buka Studio
+                  </Button>
+                </div>
+              </div>
+            )}
 
             <div className="mt-4">
               <h3 className="font-heading text-sm font-bold text-slate-800">Model kartu</h3>
@@ -1926,20 +2235,115 @@ export function QrCodesPage() {
           </Card>
 
           <Card className="xl:col-start-1">
-            <h2 className="mb-3 font-semibold text-slate-900">Daftar siswa</h2>
-            <p className="mb-3 text-sm text-slate-500">
-              Terbitkan atau terbitkan ulang kartu per siswa. Kotak pencarian di atas juga menyaring daftar ini.
-            </p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-semibold text-slate-900">Daftar siswa</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Pilih beberapa siswa sekaligus untuk diterbitkan, dicetak, atau dikeluarkan dari editor. Data asli
+                  tidak pernah dihapus dari halaman ini.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    reload();
+                    setStudioPick(readStudioPick());
+                    setNotice('Data ditarik ulang dari database.');
+                  }}
+                >
+                  <Database className="h-4 w-4" aria-hidden /> Tarik data
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setImportOpen(true);
+                    setImportError(null);
+                    setImportResult(null);
+                  }}
+                >
+                  <Upload className="h-4 w-4" aria-hidden /> Impor siswa
+                </Button>
+              </div>
+            </div>
+
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <Field label="Filter kelas">
+                <SelectInput value={classFilter} onChange={(event) => setClassFilter(event.target.value)}>
+                  <option value="">Semua kelas</option>
+                  {data.classes.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Urutkan">
+                <SelectInput
+                  value={studentSort}
+                  onChange={(event) => setStudentSort(event.target.value as typeof studentSort)}
+                >
+                  <option value="nama">Nama (A–Z)</option>
+                  <option value="kelas">Kelas</option>
+                  <option value="nis">NIS/NISN</option>
+                </SelectInput>
+              </Field>
+            </div>
+
+            {removedStudents.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-2.5">
+                <span className="text-xs font-semibold text-slate-600">Dikeluarkan dari editor:</span>
+                {removedStudents.slice(0, 5).map((student) => (
+                  <span key={student.id} className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
+                    {student.full_name}
+                  </span>
+                ))}
+                {removedStudents.length > 5 && <span className="text-[11px] text-slate-500">+{removedStudents.length - 5}</span>}
+                <Button variant="ghost" onClick={restoreAll}>
+                  <Eye className="h-4 w-4" aria-hidden /> Tampilkan lagi
+                </Button>
+              </div>
+            )}
+
+            {pickedStudents.size > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-brand-200 bg-brand-50 px-3 py-2">
+                <span className="text-sm font-bold text-brand-800">{pickedStudents.size} siswa dipilih</span>
+                <Button variant="primary" loading={bulkBusy} onClick={() => void issueMany([...pickedStudents])}>
+                  <CheckCheck className="h-4 w-4" aria-hidden /> Terbitkan
+                </Button>
+                <Button variant="secondary" onClick={focusPickedForPrint}>
+                  <Printer className="h-4 w-4" aria-hidden /> Cetak hanya terpilih
+                </Button>
+                <Button variant="ghost" className="text-rose-700 hover:bg-rose-50" onClick={removePicked}>
+                  <EyeOff className="h-4 w-4" aria-hidden /> Keluarkan
+                </Button>
+                <Button variant="ghost" onClick={() => setPickedStudents(new Set())}>
+                  Batal
+                </Button>
+              </div>
+            )}
+
             {filteredStudents.length === 0 ? (
-              <EmptyState
-                title={keyword ? 'Tidak ada siswa yang cocok' : 'Belum ada siswa aktif'}
-                description={keyword ? 'Coba kata kunci lain.' : 'Tambahkan siswa di menu Data Siswa.'}
-              />
+              <div className="mt-3">
+                <EmptyState
+                  title={keyword || classFilter ? 'Tidak ada siswa yang cocok' : 'Belum ada siswa aktif'}
+                  description={keyword || classFilter ? 'Coba kata kunci atau filter lain.' : 'Tambahkan siswa di menu Data Siswa.'}
+                />
+              </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[560px] text-left text-sm">
                   <thead className="text-xs uppercase text-slate-500">
                     <tr>
+                      <th className="w-10 py-2">
+                        <input
+                          type="checkbox"
+                          checked={allFilteredPicked}
+                          onChange={togglePickAll}
+                          aria-label="Pilih semua siswa"
+                          className="h-4 w-4 accent-brand-700"
+                        />
+                      </th>
                       <th className="py-2">Siswa</th>
                       <th className="py-2">Kelas</th>
                       <th className="py-2">Kartu</th>
@@ -1948,32 +2352,42 @@ export function QrCodesPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredStudents.map((student) => {
-                        const active = data.codes.find((code) => code.student_id === student.id && code.is_active);
-                        return (
-                          <tr key={student.id}>
-                            <td className="py-2 font-medium">
-                              {student.full_name}
-                              <span className="block text-xs text-slate-500">{student.nis}</span>
-                            </td>
-                            <td className="py-2 text-slate-600">
-                              {data.classes.find((item) => item.id === student.class_id)?.name ?? '-'}
-                            </td>
-                            <td className="py-2">
-                              {active ? <Badge tone="success">Aktif</Badge> : <Badge>Belum ada</Badge>}
-                            </td>
-                            <td className="py-2 text-right">
-                              <Button
-                                variant={active ? 'secondary' : 'primary'}
-                                loading={busyId === student.id}
-                                onClick={() => issue(student.id)}
-                              >
-                                <RefreshCw className="h-4 w-4" />
-                                {active ? 'Terbitkan ulang' : 'Terbitkan'}
-                              </Button>
-                            </td>
-                          </tr>
-                        );
-                      })}
+                      const active = data.codes.find((code) => code.student_id === student.id && code.is_active);
+                      const picked = pickedStudents.has(student.id);
+                      return (
+                        <tr key={student.id} className={picked ? 'bg-brand-50/50' : undefined}>
+                          <td className="py-2">
+                            <input
+                              type="checkbox"
+                              checked={picked}
+                              onChange={() => togglePick(student.id)}
+                              aria-label={`Pilih ${student.full_name}`}
+                              className="h-4 w-4 accent-brand-700"
+                            />
+                          </td>
+                          <td className="py-2 font-medium">
+                            {student.full_name}
+                            <span className="block text-xs text-slate-500">{student.nisn ?? student.nis ?? '-'}</span>
+                          </td>
+                          <td className="py-2 text-slate-600">
+                            {data.classes.find((item) => item.id === student.class_id)?.name ?? '-'}
+                          </td>
+                          <td className="py-2">
+                            {active ? <Badge tone="success">Aktif</Badge> : <Badge>Belum ada</Badge>}
+                          </td>
+                          <td className="py-2 text-right">
+                            <Button
+                              variant={active ? 'secondary' : 'primary'}
+                              loading={busyId === student.id}
+                              onClick={() => issue(student.id)}
+                            >
+                              <RefreshCw className="h-4 w-4" />
+                              {active ? 'Terbitkan ulang' : 'Terbitkan'}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1981,6 +2395,88 @@ export function QrCodesPage() {
           </Card>
         </div>
       )}
+
+      <Modal open={importOpen} title="Impor data siswa" onClose={() => setImportOpen(false)}>
+        <div className="space-y-3">
+          <ErrorBanner message={importError ?? importMemo.error} />
+          {importResult && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              {importResult}
+            </div>
+          )}
+          <p className="text-sm text-slate-500">
+            Impor CSV/TSV dari perangkat atau tempel teksnya. NISN wajib, NIS opsional; baris dengan NISN/NIS yang
+            sudah ada dapat diperbarui.
+          </p>
+          <input
+            ref={importFileRef}
+            type="file"
+            accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+            className="hidden"
+            onChange={(event) => void handleImportFile(event)}
+            aria-label="Pilih berkas impor siswa"
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => importFileRef.current?.click()}>
+              <FileSpreadsheet className="h-4 w-4" aria-hidden /> Pilih berkas
+            </Button>
+            <Button variant="ghost" onClick={downloadImportSample}>
+              <Download className="h-4 w-4" aria-hidden /> Contoh CSV
+            </Button>
+            {importFileName && <span className="self-center text-xs font-semibold text-slate-500">{importFileName}</span>}
+          </div>
+          <Field label="Atau tempel isi berkas (CSV/TSV)">
+            <textarea
+              value={importText}
+              onChange={(event) => {
+                setImportText(event.target.value);
+                setImportFileName(null);
+              }}
+              rows={6}
+              placeholder={'nisn,nis,nama,kelas\n1234567890,1001,Nama Siswa,7A'}
+              className="w-full rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2 font-mono text-xs text-slate-900 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-600/15"
+            />
+          </Field>
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={updateExisting}
+              onChange={(event) => setUpdateExisting(event.target.checked)}
+              className="h-4 w-4 accent-brand-700"
+            />
+            Perbarui siswa yang sudah ada bila NISN/NIS cocok
+          </label>
+          {importMemo.preview && (
+            <div className="grid grid-cols-3 gap-2 text-center text-xs">
+              {(
+                [
+                  ['Baru', importMemo.preview.insertCount, 'bg-emerald-50 text-emerald-800'],
+                  ['Diperbarui', importMemo.preview.updateCount, 'bg-brand-50 text-brand-800'],
+                  ['Dilewati', importMemo.preview.skipCount, 'bg-slate-100 text-slate-600']
+                ] as Array<[string, number, string]>
+              ).map(([label, count, tone]) => (
+                <div key={label} className={`rounded-xl px-2 py-2 ring-1 ring-black/5 ${tone}`}>
+                  <span className="block text-lg font-bold">{count}</span>
+                  {label}
+                </div>
+              ))}
+            </div>
+          )}
+          {importMemo.preview?.message && <p className="text-xs text-slate-500">{importMemo.preview.message}</p>}
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="secondary" onClick={() => setImportOpen(false)}>
+              Tutup
+            </Button>
+            <Button
+              loading={importBusy}
+              disabled={!importMemo.preview || importMemo.preview.insertCount + importMemo.preview.updateCount === 0}
+              onClick={() => void saveImport()}
+            >
+              <Upload className="h-4 w-4" aria-hidden /> Impor sekarang
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {editorOpen && sampleItem && (
         <CardVisualEditor
