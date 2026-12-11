@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode 
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  Check,
   CheckCheck,
   ChevronLeft,
   ChevronRight,
   Database,
   Download,
+  Expand,
   ExternalLink,
   Eye,
   EyeOff,
@@ -23,14 +25,18 @@ import {
   Printer,
   QrCode,
   RefreshCw,
+  Maximize,
+  Redo2,
   Ruler,
   Search,
   SlidersHorizontal,
   Trash2,
   Type,
+  Undo2,
   Upload,
   Users
 } from 'lucide-react';
+import { toPng } from 'html-to-image';
 import { QRCodeCanvas } from 'qrcode.react';
 import QRCode from 'qrcode';
 import JSZip from 'jszip';
@@ -363,6 +369,8 @@ export function QrCodesPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const effectiveMode = useEffectiveMode();
   const wideEditor = effectiveMode === 'desktop';
+  const canvasTool =
+    'rounded-lg bg-white/80 p-1.5 text-slate-600 ring-1 ring-slate-200 transition hover:text-brand-800 disabled:cursor-not-allowed disabled:opacity-40';
   const [groupName, setGroupName] = useState('');
   const [groupDesc, setGroupDesc] = useState('');
   const [managingGroupId, setManagingGroupId] = useState<string | null>(null);
@@ -404,6 +412,13 @@ export function QrCodesPage() {
   const [qrPrintIds, setQrPrintIds] = useState<string[]>([]);
   const [qrPrintCols, setQrPrintCols] = useState(4);
   const [qrPrintSize, setQrPrintSize] = useState(30);
+  const [templateSearch, setTemplateSearch] = useState('');
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [historyTick, setHistoryTick] = useState(0);
+  const cardExportRef = useRef<HTMLDivElement>(null);
+  const historyRef = useRef<{ past: CardTemplate[]; future: CardTemplate[] }>({ past: [], future: [] });
+  const historyLastRef = useRef<CardTemplate>(template);
+  const historySkipRef = useRef(false);
   const [myPresets, setMyPresets] = useState<MyPreset[]>(() => {
     try {
       const parsed = JSON.parse(window.localStorage.getItem(MY_PRESETS_KEY) ?? '[]') as unknown;
@@ -687,8 +702,7 @@ export function QrCodesPage() {
     setPresetName('');
   };
 
-  const applyPresetPick = (event: ChangeEvent<HTMLSelectElement>) => {
-    const value = event.target.value;
+  const applyPresetValue = (value: string) => {
     setPresetPick(value);
     const builtin = value.startsWith('preset:')
       ? CARD_TEMPLATE_PRESETS.find((preset) => `preset:${preset.id}` === value)
@@ -823,6 +837,80 @@ export function QrCodesPage() {
       setActionError(errorMessage(caught));
     } finally {
       setBulkBusy(false);
+    }
+  };
+
+  // Riwayat template untuk Undo/Redo: satu entri per jeda pengeditan (bukan per gerakan).
+  useEffect(() => {
+    if (historySkipRef.current) {
+      historySkipRef.current = false;
+      historyLastRef.current = template;
+      return;
+    }
+    const timeout = window.setTimeout(() => {
+      const last = historyLastRef.current;
+      if (JSON.stringify(last) === JSON.stringify(template)) return;
+      historyRef.current.past.push(last);
+      if (historyRef.current.past.length > 30) historyRef.current.past.shift();
+      historyRef.current.future = [];
+      historyLastRef.current = template;
+      setSavedAt(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }));
+      setHistoryTick((tick) => tick + 1);
+    }, 600);
+    return () => window.clearTimeout(timeout);
+  }, [template]);
+
+  const canUndo = historyTick >= 0 && historyRef.current.past.length > 0;
+  const canRedo = historyTick >= 0 && historyRef.current.future.length > 0;
+
+  const undo = () => {
+    const prev = historyRef.current.past.pop();
+    if (!prev) return;
+    historyRef.current.future.push(template);
+    historySkipRef.current = true;
+    historyLastRef.current = prev;
+    update(prev);
+    setHistoryTick((tick) => tick + 1);
+  };
+
+  const redo = () => {
+    const next = historyRef.current.future.pop();
+    if (!next) return;
+    historyRef.current.past.push(template);
+    historySkipRef.current = true;
+    historyLastRef.current = next;
+    update(next);
+    setHistoryTick((tick) => tick + 1);
+  };
+
+  const fitCanvas = () => {
+    const width = previewRef.current?.clientWidth ?? 0;
+    const cardPx = card.widthMm * 3.7795;
+    if (!width || cardPx <= 0) {
+      setZoom(1);
+      return;
+    }
+    setZoom(Math.max(0.2, Math.min(2, (width - 48) / cardPx)));
+  };
+
+  const toggleCanvasFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void previewRef.current?.requestFullscreen?.().catch(() => setZoom(1));
+  };
+
+  const exportCardPng = async () => {
+    const node = cardExportRef.current;
+    if (!node) return;
+    try {
+      const url = await toPng(node, { pixelRatio: 3, cacheBust: true });
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      const name = printItems[0]?.student.full_name ?? 'kartu';
+      anchor.download = `kartu-${name.replace(/[^\w.-]+/g, '_')}.png`;
+      anchor.click();
+      pushToast('Kartu diekspor sebagai PNG.');
+    } catch {
+      pushToast('Ekspor PNG gagal di perangkat ini. Gunakan Cetak → Simpan sebagai PDF.', 'error');
     }
   };
 
@@ -1344,7 +1432,7 @@ export function QrCodesPage() {
           </Card>
 
           <Card
-            className={`shadow-xl xl:row-span-4 ${
+            className={`order-first shadow-xl xl:order-none xl:row-span-4 ${
               wideEditor ? 'sticky top-14 z-20 xl:col-start-2 xl:top-24' : 'top-auto'
             }`}
           >
@@ -1355,29 +1443,65 @@ export function QrCodesPage() {
                   Perubahan template langsung terlihat di sini dan dipakai saat mencetak.
                 </p>
               </div>
-              {printItems.length > 0 && (
-                <div className="flex items-center gap-1" aria-label="Perbesaran kanvas">
-                  <button
-                    type="button"
-                    aria-label="Perkecil kanvas"
-                    onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))}
-                    className="rounded-lg bg-white/80 p-1.5 text-slate-600 ring-1 ring-slate-200 transition hover:text-brand-800"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <span className="w-11 text-center text-xs font-semibold text-slate-600">
-                    {Math.round(zoom * 100)}%
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Perbesar kanvas"
-                    onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))}
-                    className="rounded-lg bg-white/80 p-1.5 text-slate-600 ring-1 ring-slate-200 transition hover:text-brand-800"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Alat kanvas">
+                <button type="button" onClick={undo} disabled={!canUndo} aria-label="Urungkan" title="Urungkan" className={canvasTool}>
+                  <Undo2 className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={redo} disabled={!canRedo} aria-label="Ulangi" title="Ulangi" className={canvasTool}>
+                  <Redo2 className="h-4 w-4" />
+                </button>
+                <span aria-hidden className="mx-0.5 h-5 w-px bg-slate-200" />
+                <button
+                  type="button"
+                  aria-label="Perkecil kanvas"
+                  onClick={() => setZoom((z) => Math.max(0.2, +(z - 0.25).toFixed(2)))}
+                  className={canvasTool}
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="w-11 text-center text-xs font-semibold text-slate-600">{Math.round(zoom * 100)}%</span>
+                <button
+                  type="button"
+                  aria-label="Perbesar kanvas"
+                  onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))}
+                  className={canvasTool}
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={fitCanvas} aria-label="Fit canvas" title="Fit canvas" className={canvasTool}>
+                  <Maximize className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={toggleCanvasFullscreen} aria-label="Layar penuh" title="Layar penuh" className={canvasTool}>
+                  <Expand className="h-4 w-4" />
+                </button>
+                <span aria-hidden className="mx-0.5 h-5 w-px bg-slate-200" />
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  disabled={printItems.length === 0}
+                  aria-label="Cetak kartu"
+                  title="Cetak"
+                  className={canvasTool}
+                >
+                  <Printer className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void exportCardPng()}
+                  disabled={printItems.length === 0}
+                  aria-label="Ekspor kartu PNG"
+                  title="Ekspor PNG"
+                  className={canvasTool}
+                >
+                  <Download className="h-4 w-4" />
+                </button>
+                <span
+                  className="ml-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700"
+                  title="Template tersimpan otomatis di perangkat"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden /> {savedAt ? `Tersimpan ${savedAt}` : 'Autosave'}
+                </span>
+              </div>
             </div>
             <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-900 bg-blueprint p-4 ring-1 ring-white/10">
               {printItems.length === 0 ? (
@@ -1389,7 +1513,11 @@ export function QrCodesPage() {
                     style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}
                   >
                     {printItems.slice(0, 3).map((item) => (
-                      <div key={item.qr.id} className="shrink-0 shadow-md">
+                      <div
+                        key={item.qr.id}
+                        ref={item.qr.id === printItems[0]?.qr.id ? cardExportRef : undefined}
+                        className="shrink-0 shadow-md"
+                      >
                         <StudentCard
                           student={item.student}
                           qr={item.qr}
@@ -1509,26 +1637,18 @@ export function QrCodesPage() {
                 gambar berat) dan tetap bisa diubah lagi di bawah.
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <div className="min-w-[240px] flex-1">
-                  <SelectInput value={presetPick} onChange={applyPresetPick} aria-label="Pilih model kartu">
-                    <option value="">Pilih model…</option>
-                    <optgroup label="Model bawaan (dengan ukuran baku)">
-                      {CARD_TEMPLATE_PRESETS.map((preset) => (
-                        <option key={preset.id} value={`preset:${preset.id}`}>
-                          {preset.label} · {presetSizeLabel(preset)}
-                        </option>
-                      ))}
-                    </optgroup>
-                    {myPresets.length > 0 && (
-                      <optgroup label="Model saya">
-                        {myPresets.map((preset) => (
-                          <option key={preset.id} value={`mine:${preset.id}`}>
-                            {preset.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </SelectInput>
+                <div className="relative min-w-[180px] flex-1">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    aria-hidden
+                  />
+                  <TextInput
+                    value={templateSearch}
+                    onChange={(event) => setTemplateSearch(event.target.value)}
+                    placeholder="Cari template kartu…"
+                    className="pl-10"
+                    aria-label="Cari template kartu"
+                  />
                 </div>
                 {presetPick.startsWith('mine:') && (
                   <Button variant="secondary" onClick={deleteSelectedMyPreset}>
@@ -1537,6 +1657,71 @@ export function QrCodesPage() {
                 )}
               </div>
               {selectedPreset && <p className="mt-1.5 text-xs text-slate-500">{selectedPreset.description}</p>}
+              <div className="mt-2 grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
+                {(() => {
+                  const term = templateSearch.trim().toLowerCase();
+                  const builtins = CARD_TEMPLATE_PRESETS.filter(
+                    (preset) => !term || `${preset.label} ${preset.description}`.toLowerCase().includes(term)
+                  );
+                  const mines = myPresets.filter((preset) => !term || preset.name.toLowerCase().includes(term));
+                  const tiles: Array<{ id: string; label: string; sub: string; merged: CardTemplate }> = [
+                    ...builtins.map((preset) => ({
+                      id: `preset:${preset.id}`,
+                      label: preset.label,
+                      sub: presetSizeLabel(preset),
+                      merged: { ...template, ...preset.patch }
+                    })),
+                    ...mines.map((preset) => ({
+                      id: `mine:${preset.id}`,
+                      label: preset.name,
+                      sub: 'Model saya',
+                      merged: { ...template, ...preset.patch }
+                    }))
+                  ];
+                  if (tiles.length === 0) {
+                    return <p className="col-span-full py-3 text-center text-xs text-slate-500">Tidak ada template yang cocok.</p>;
+                  }
+                  return tiles.map((tile) => {
+                    const dims = cardDimensions(tile.merged);
+                    const scale = Math.min(132 / (dims.widthMm * 3.7795), 80 / (dims.heightMm * 3.7795));
+                    const active = presetPick === tile.id;
+                    return (
+                      <button
+                        key={tile.id}
+                        type="button"
+                        onClick={() => applyPresetValue(tile.id)}
+                        title={tile.label}
+                        aria-pressed={active}
+                        className={`rounded-2xl border p-1.5 text-left transition hover:shadow-card ${
+                          active ? 'border-brand-500 bg-brand-50/60 ring-2 ring-brand-500/40' : 'border-slate-200 bg-white/80'
+                        }`}
+                      >
+                        <span className="relative block overflow-hidden rounded-lg bg-slate-100" style={{ height: 84 }}>
+                          {sampleItem ? (
+                            <span
+                              className="absolute top-1/2 left-1/2 origin-center"
+                              style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
+                            >
+                              <StudentCard
+                                {...sampleItem}
+                                template={tile.merged}
+                                schoolName={schoolName}
+                                logoUrl={logoUrl}
+                              />
+                            </span>
+                          ) : (
+                            <span className="flex h-full items-center justify-center text-[10px] text-slate-400">
+                              Belum ada siswa
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-1 block truncate text-[11px] font-bold text-slate-800">{tile.label}</span>
+                        <span className="block truncate text-[10px] text-slate-400">{tile.sub}</span>
+                      </button>
+                    );
+                  });
+                })()}
+              </div>
 
               <h3 className="mt-5 font-heading text-sm font-bold text-slate-800">Model saya</h3>
               <p className="mt-0.5 text-xs text-slate-500">
