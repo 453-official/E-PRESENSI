@@ -981,9 +981,6 @@ export function DesignStudioPage() {
                   </div>
                 </div>
               </div>
-              <Button className="mt-3 w-full" onClick={() => window.print()}>
-                <Printer className="h-4 w-4" aria-hidden /> Cetak
-              </Button>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 <Button variant="secondary" onClick={() => void exportImage('png')}>
                   PNG

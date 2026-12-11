@@ -958,9 +958,6 @@ export function CertificatesPage() {
             >
               <PenTool className="h-4 w-4" aria-hidden /> Buka editor visual
             </Button>
-            <Button className="mt-3 w-full" onClick={() => window.print()} disabled={!student}>
-              <Printer className="h-4 w-4" aria-hidden /> Cetak piagam
-            </Button>
             <p className="mt-2 text-xs text-slate-500">
               Pada dialog cetak pilih kertas A4 dengan orientasi{' '}
               {template.orientation === 'portrait' ? 'potret' : 'lanskap'} dan nonaktifkan header/footer browser.

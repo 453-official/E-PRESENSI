@@ -1595,9 +1595,9 @@ export function QrCodesPage() {
                   bila ingin hasil tanpa header browser.
                 </InfoBanner>
               </TemplateSection>
-      <Button className="w-full" onClick={() => window.print()} disabled={!printItems.length}>
-        <Printer className="h-4 w-4" aria-hidden /> Cetak {printItems.length} kartu
-      </Button>
+      <p className="text-xs text-slate-500">
+        Tombol <strong>Cetak</strong> tersedia di bagian atas editor. Atur kertas dan tata letak di sini sebelum mencetak.
+      </p>
     </div>
   );
 
@@ -2933,17 +2933,6 @@ export function QrCodesPage() {
                 >
                   <Eye className="h-4 w-4" />
                 </button>
-                <span aria-hidden className="mx-0.5 h-5 w-px bg-slate-200" />
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  disabled={printItems.length === 0}
-                  aria-label="Cetak kartu"
-                  title="Cetak"
-                  className={canvasTool}
-                >
-                  <Printer className="h-4 w-4" />
-                </button>
                 <button
                   type="button"
                   onClick={() => void exportCardImage('png')}
@@ -3047,9 +3036,6 @@ export function QrCodesPage() {
               onClick={() => setEditorOpen(true)}
             >
               <PenTool className="h-4 w-4" aria-hidden /> Buka editor visual
-            </Button>
-            <Button className="mt-3 w-full" onClick={() => window.print()} disabled={!printItems.length}>
-              <Printer className="h-4 w-4" aria-hidden /> Cetak {printItems.length} kartu
             </Button>
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[11px] font-medium text-slate-500">
               <span className="font-mono">
