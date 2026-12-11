@@ -40,6 +40,7 @@ import {
   weightedAverage
 } from '../../lib/academic';
 import { errorMessage } from '../../lib/supabase';
+import { formatDisplayDate } from '../../lib/time';
 import { todayInJakarta } from '../../lib/time';
 import type { Assessment, AssessmentKind, AssessmentScore } from '../../lib/types';
 
@@ -602,7 +603,7 @@ export function AcademicPage() {
                             <Badge tone="info">{assessmentKindLabel(item.kind)}</Badge>
                             <span>bobot {item.weight}</span>
                             <span>· maks {item.max_score}</span>
-                            <span>· {item.assessed_on}</span>
+                            <span>· {formatDisplayDate(item.assessed_on)}</span>
                           </p>
                         </button>
                         <button

@@ -38,6 +38,7 @@ import {
 } from '../../lib/api';
 import { errorMessage } from '../../lib/supabase';
 import { schoolLogoUrl, studentPhotoUrl } from '../../lib/school';
+import { formatDisplayDate } from '../../lib/time';
 import type { Exam, ExamKind, ExamParticipant, ExamSchedule, Student } from '../../lib/types';
 
 type Tab = 'jadwal' | 'peserta' | 'cetak';
@@ -384,7 +385,9 @@ export function ExamsPage() {
             <Badge tone="info">{EXAM_KINDS.find((kind) => kind.value === exam.kind)?.label ?? exam.kind}</Badge>
             <span>kode {exam.code}</span>
             <span>· {data?.years.find((year) => year.id === exam.academic_year_id)?.name ?? '–'}</span>
-            {exam.start_date && <span>· {exam.start_date} s.d. {exam.end_date ?? '–'}</span>}
+            {exam.start_date && (
+              <span>· {formatDisplayDate(exam.start_date)} s.d. {exam.end_date ? formatDisplayDate(exam.end_date) : '–'}</span>
+            )}
           </p>
         </div>
         <Button variant="secondary" onClick={() => openExamForm(exam)}>Ubah ujian</Button>
@@ -559,7 +562,7 @@ export function ExamsPage() {
                     <tbody className="divide-y divide-slate-100">
                       {schedules.map((item) => (
                         <tr key={item.id}>
-                          <td className="py-2">{item.exam_date}</td>
+                          <td className="py-2">{formatDisplayDate(item.exam_date)}</td>
                           <td className="py-2 text-slate-500">{item.start_time.slice(0, 5)}–{item.end_time.slice(0, 5)}</td>
                           <td className="py-2 font-medium">{data.subjects.find((subject) => subject.id === item.subject_id)?.name ?? '–'}</td>
                           <td className="py-2">{data.classes.find((kelas) => kelas.id === item.class_id)?.name ?? '–'}</td>
@@ -660,7 +663,7 @@ export function ExamsPage() {
                         <option value="">– Pilih jadwal –</option>
                         {schedules.map((item) => (
                           <option key={item.id} value={item.id}>
-                            {item.exam_date} · {data.subjects.find((subject) => subject.id === item.subject_id)?.name} ·{' '}
+                            {formatDisplayDate(item.exam_date)} · {data.subjects.find((subject) => subject.id === item.subject_id)?.name} ·{' '}
                             {data.classes.find((kelas) => kelas.id === item.class_id)?.name}
                           </option>
                         ))}

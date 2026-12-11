@@ -33,7 +33,7 @@ import {
 } from '../../lib/api';
 import { schoolLogoUrl, studentPhotoUrl } from '../../lib/school';
 import { errorMessage } from '../../lib/supabase';
-import { todayInJakarta } from '../../lib/time';
+import { formatDisplayDate, todayInJakarta } from '../../lib/time';
 import type {
   Activity,
   ActivityKind,
@@ -349,7 +349,7 @@ export function ActivitiesPage() {
             <span>kode {activity.code}</span>
             <span>· {data?.years.find((year) => year.id === activity.academic_year_id)?.name ?? '–'}</span>
             {activity.start_date && (
-              <span>· {activity.start_date} s.d. {activity.end_date ?? '–'}</span>
+              <span>· {formatDisplayDate(activity.start_date)} s.d. {activity.end_date ? formatDisplayDate(activity.end_date) : '–'}</span>
             )}
             {activity.location && <span>· {activity.location}</span>}
           </p>

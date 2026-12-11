@@ -28,7 +28,7 @@ import {
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import type { ClassRow, Student, StudentAchievementRow } from '../../lib/types';
 import { nameError, nisError, nisnError, sessionLabel, statusLabel } from '../../lib/validation';
-import { formatDateTimeJakarta } from '../../lib/time';
+import { formatDateTimeJakarta, formatDisplayDate } from '../../lib/time';
 import { SCHOOL_ASSETS_BUCKET, studentPhotoUrl } from '../../lib/school';
 import { portraitFileToBlob } from '../../lib/cardImage';
 
@@ -799,7 +799,7 @@ export function StudentsPage() {
                       <li key={achievement.id} className="rounded-xl bg-brand-50/70 px-3 py-2 ring-1 ring-brand-100">
                         <p className="text-sm font-semibold text-slate-800">{achievement.title}</p>
                         <p className="text-xs text-slate-500">
-                          {achievement.issuer || 'Lembaga'} · {achievement.level} · {achievement.achieved_on}
+                          {achievement.issuer || 'Lembaga'} · {achievement.level} · {formatDisplayDate(achievement.achieved_on)}
                           {achievement.description ? ` — ${achievement.description}` : ''}
                         </p>
                       </li>

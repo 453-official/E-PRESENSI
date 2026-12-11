@@ -21,6 +21,7 @@ import { deleteCardModel, loadCardModels, saveStudioTemplates, type CardModelPre
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
 import { getClasses, getQrCodes, getStudents, getTeachers } from '../../lib/api';
 import { studentPhotoUrl } from '../../lib/school';
+import { formatDateTimeJakarta } from '../../lib/time';
 import {
   CATEGORY_LABELS,
   DEFAULT_STUDIO_DATA,
@@ -1104,7 +1105,7 @@ export function DesignStudioPage() {
                 <ul className="mt-2 space-y-1 text-xs text-slate-500">
                   {historyEntries.slice(0, 8).map((entry, i) => (
                     <li key={i} className="flex gap-2">
-                      <span className="shrink-0 font-mono">{new Date(entry.at).toLocaleString('id-ID')}</span>
+                      <span className="shrink-0 font-mono">{formatDateTimeJakarta(new Date(entry.at).toISOString())}</span>
                       <span>
                         <b className="text-slate-700">{entry.action}</b> — {entry.detail}
                       </span>

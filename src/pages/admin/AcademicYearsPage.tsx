@@ -17,6 +17,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { getAcademicYears } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import type { AcademicYear } from '../../lib/types';
+import { formatDisplayDate } from '../../lib/time';
 import { academicYearNameError } from '../../lib/validation';
 
 interface FormState {
@@ -132,7 +133,7 @@ export function AcademicYearsPage() {
                     <tr key={item.id}>
                       <td className="py-2 font-medium">{item.name}</td>
                       <td className="py-2">{item.semester}</td>
-                      <td className="py-2">{item.start_date} s.d. {item.end_date}</td>
+                      <td className="py-2">{formatDisplayDate(item.start_date)} s.d. {formatDisplayDate(item.end_date)}</td>
                       <td className="py-2">
                         {item.is_active ? <Badge tone="success">Aktif</Badge> : <Badge>Nonaktif</Badge>}
                       </td>

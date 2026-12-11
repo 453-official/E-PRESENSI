@@ -34,7 +34,7 @@ import {
   statusValueFromLabel
 } from '../../lib/attendanceConfig';
 import { errorMessage } from '../../lib/supabase';
-import { todayInJakarta } from '../../lib/time';
+import { formatDisplayDate, todayInJakarta } from '../../lib/time';
 import type {
   ActivityAttendance,
   ActivityAttendanceConfig,
@@ -309,7 +309,12 @@ export function PresensiKegiatanPage() {
               <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                 <Badge tone="info">{activity.kind}</Badge>
                 <span>kode {activity.code}</span>
-                {activity.start_date && <span>· {activity.start_date} s.d. {activity.end_date ?? '–'}</span>}
+                {activity.start_date && (
+                  <span>
+                    · {formatDisplayDate(activity.start_date)} s.d.{' '}
+                    {activity.end_date ? formatDisplayDate(activity.end_date) : '–'}
+                  </span>
+                )}
                 {activity.location && <span>· {activity.location}</span>}
                 <span>· {participants.length} peserta</span>
               </p>

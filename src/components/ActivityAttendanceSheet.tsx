@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { formatDisplayDate } from '../lib/time';
 
 export interface ActivityAttendanceRow {
   participantNumber: string;
@@ -50,7 +51,7 @@ export function ActivityAttendanceSheet({
 
         <div style={{ marginTop: '6mm', fontSize: '10pt' }}>
           <div>Kegiatan : <strong>{activityName}</strong></div>
-          <div style={{ marginTop: '1mm' }}>Tanggal : {date}</div>
+          <div style={{ marginTop: '1mm' }}>Tanggal : {formatDisplayDate(date)}</div>
           <div style={{ marginTop: '1mm' }}>Tempat : {location || '–'}</div>
         </div>
 

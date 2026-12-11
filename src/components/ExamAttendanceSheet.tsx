@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { formatDisplayDate } from '../lib/time';
 
 export interface AttendanceRow {
   participantNumber: string;
@@ -62,7 +63,7 @@ export function ExamAttendanceSheet({
             </tr>
             <tr>
               <td style={{ padding: '0.6mm 0' }}>Tanggal</td>
-              <td style={{ padding: '0.6mm 0' }}>: {examDate}</td>
+              <td style={{ padding: '0.6mm 0' }}>: {formatDisplayDate(examDate)}</td>
               <td style={{ padding: '0.6mm 0' }}>Waktu</td>
               <td style={{ padding: '0.6mm 0' }}>: {startTime} – {endTime} WIB</td>
             </tr>

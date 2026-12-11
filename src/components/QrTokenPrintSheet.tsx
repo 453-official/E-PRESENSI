@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { formatDateJakarta } from '../lib/time';
 import { QRCodeSVG } from 'qrcode.react';
 
 export interface QrTokenItem {
@@ -30,7 +31,7 @@ export function QrTokenPrintSheet({ items, columns, qrSizeMm, title, schoolName 
         <div style={{ marginBottom: '4mm', borderBottom: '0.4mm solid #1e4fd6', paddingBottom: '2mm' }}>
           <div style={{ fontSize: '13px', fontWeight: 800, letterSpacing: '0.04em' }}>{schoolName}</div>
           <div style={{ fontSize: '10px', color: '#475569' }}>
-            {title} · dicetak {new Date().toLocaleDateString('id-ID')}
+            {title} · dicetak {formatDateJakarta(new Date().toISOString())}
           </div>
         </div>
         <div

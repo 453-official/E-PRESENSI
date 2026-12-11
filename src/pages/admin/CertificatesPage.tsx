@@ -19,6 +19,7 @@ import {
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { formatDisplayDate } from '../../lib/time';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
 import {
   createCertificate,
@@ -482,7 +483,7 @@ export function CertificatesPage() {
                               {achievement.title}
                             </span>
                             <span className="block truncate text-[11px] text-slate-500">
-                              {achievement.issuer || 'Lembaga'} · {achievement.level} · {achievement.achieved_on}
+                              {achievement.issuer || 'Lembaga'} · {achievement.level} · {formatDisplayDate(achievement.achieved_on)}
                             </span>
                           </button>
                           <button
@@ -989,7 +990,7 @@ export function CertificatesPage() {
                       {recStudent?.full_name ?? 'Siswa tidak ditemukan'}
                     </p>
                     <p className="truncate text-xs text-slate-500">
-                      {record.number || 'Tanpa nomor'} · {record.achievement || '-'} · {record.issued_on}
+                      {record.number || 'Tanpa nomor'} · {record.achievement || '-'} · {formatDisplayDate(record.issued_on)}
                     </p>
                   </div>
                   <Button variant="secondary" onClick={() => openFromVault(record)}>
