@@ -142,6 +142,7 @@ interface CardVisualEditorProps {
   onPhotoUploaded?: () => void;
   /** Panel aset desain yang dipindahkan dari halaman ke dalam editor. */
   workspace?: {
+    template?: ReactNode;
     models?: ReactNode;
     students?: ReactNode;
     groups?: ReactNode;
@@ -262,7 +263,7 @@ export function CardVisualEditor({
   }>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<'properti' | 'layer' | 'tambah' | 'aset'>('properti');
-  const [assetTab, setAssetTab] = useState<'model' | 'siswa' | 'kelompok' | 'cetak'>('model');
+  const [assetTab, setAssetTab] = useState<'template' | 'model' | 'siswa' | 'kelompok' | 'cetak'>('model');
   const [showGrid, setShowGrid] = useState(true);
   const [snapOn, setSnapOn] = useState(true);
   const [locked, setLocked] = useState<string[]>([]);
@@ -2715,6 +2716,7 @@ export function CardVisualEditor({
               <div className="flex flex-wrap gap-1" role="tablist" aria-label="Jenis aset">
                 {(
                   [
+                    ['template', 'Template'],
                     ['model', 'Model'],
                     ['siswa', 'Siswa'],
                     ['kelompok', 'Kelompok'],
@@ -2736,6 +2738,7 @@ export function CardVisualEditor({
                 ))}
               </div>
               <div className="min-w-0">
+                {assetTab === 'template' && (workspace?.template ?? <p className="text-xs text-slate-500">Belum ada panel template.</p>)}
                 {assetTab === 'model' && (workspace?.models ?? <p className="text-xs text-slate-500">Belum ada model.</p>)}
                 {assetTab === 'siswa' && (workspace?.students ?? <p className="text-xs text-slate-500">Belum ada daftar siswa.</p>)}
                 {assetTab === 'kelompok' && (workspace?.groups ?? <p className="text-xs text-slate-500">Belum ada kelompok.</p>)}
