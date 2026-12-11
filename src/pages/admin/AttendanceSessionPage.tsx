@@ -107,8 +107,8 @@ export function AttendanceSessionPage({ sessionType }: { sessionType: SessionTyp
   return (
     <>
       <PageHeader
-        title={sessionLabel(sessionType)}
-        subtitle="Jadwal dan catatan diambil langsung dari database, bukan data contoh."
+        title="Presensi"
+        subtitle={`${sessionLabel(sessionType)} · jadwal dan catatan diambil langsung dari database, bukan data contoh.`}
       />
       <div className="mb-5 max-w-xs">
         <Field label="Tanggal (Asia/Jakarta)">

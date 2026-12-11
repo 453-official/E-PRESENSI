@@ -1653,7 +1653,7 @@ export function QrCodesPage() {
                   <Button variant="secondary" onClick={() => applyStudioPick()}>
                     <CheckCheck className="h-4 w-4" aria-hidden /> Terapkan ke kartu
                   </Button>
-                  <Button variant="ghost" onClick={() => navigate('/admin/design-studio')}>
+                  <Button variant="ghost" onClick={() => navigate('/admin/studio/pustaka')}>
                     <ExternalLink className="h-4 w-4" aria-hidden /> Buka Studio
                   </Button>
                 </div>
@@ -2506,7 +2506,18 @@ export function QrCodesPage() {
                   tidak pernah dihapus dari halaman ini.
                 </p>
               </div>
-
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => openQrPrint(filteredStudents.map((student) => student.id))}>
+                  <Printer className="h-4 w-4" aria-hidden /> Cetak QR
+                </Button>
+                <Button
+                  variant="secondary"
+                  loading={zipBusy}
+                  onClick={() => void downloadQrZip(filteredStudents.map((student) => student.id))}
+                >
+                  <Download className="h-4 w-4" aria-hidden /> Unduh ZIP
+                </Button>
+              </div>
             </div>
 
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -2604,7 +2615,7 @@ export function QrCodesPage() {
               <div className="mt-3">
                 <EmptyState
                   title={keyword || classFilter || statusFilter !== 'semua' ? 'Tidak ada siswa yang cocok' : 'Belum ada siswa aktif'}
-                  description={keyword || classFilter || statusFilter !== 'semua' ? 'Coba kata kunci atau filter lain.' : 'Tambahkan siswa di menu Data Siswa.'}
+                  description={keyword || classFilter || statusFilter !== 'semua' ? 'Coba kata kunci atau filter lain.' : 'Tambahkan siswa di Data Induk → Siswa.'}
                 />
               </div>
             ) : (
@@ -2813,16 +2824,6 @@ export function QrCodesPage() {
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={() => setHistoryOpen(true)}>
                   <History className="h-4 w-4" aria-hidden /> Riwayat QR
-                </Button>
-                <Button variant="secondary" onClick={() => openQrPrint(filteredStudents.map((student) => student.id))}>
-                  <Printer className="h-4 w-4" aria-hidden /> Cetak QR
-                </Button>
-                <Button
-                  variant="secondary"
-                  loading={zipBusy}
-                  onClick={() => void downloadQrZip(filteredStudents.map((student) => student.id))}
-                >
-                  <Download className="h-4 w-4" aria-hidden /> Unduh ZIP
                 </Button>
               <div className="flex flex-wrap gap-2">
                 <Button

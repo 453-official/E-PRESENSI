@@ -372,7 +372,7 @@ export function CertificatesPage() {
       )}
       {loading && <LoadingState />}
       {!loading && data && activeStudents.length === 0 && (
-        <EmptyState title="Belum ada siswa aktif" description="Tambahkan siswa di menu Data Siswa terlebih dulu." />
+        <EmptyState title="Belum ada siswa aktif" description="Tambahkan siswa di Data Induk → Siswa terlebih dulu." />
       )}
       {!loading && data && activeStudents.length > 0 && sheetProps && (
         <div className="grid items-start gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">

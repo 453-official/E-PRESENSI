@@ -11,9 +11,9 @@ export function StudioTabs() {
     <SectionTabs
       ariaLabel="Jenis dokumen desain"
       items={[
-        { to: '/admin/studio/kartu', label: 'Kartu QR Code', icon: QrCode },
-        { to: '/admin/studio/sertifikat', label: 'Sertifikat / Piagam', icon: Award },
-        { to: '/admin/studio/pustaka', label: 'Pustaka Desain', icon: LayoutTemplate }
+        { to: '/admin/studio/kartu', label: 'Kartu', icon: QrCode },
+        { to: '/admin/studio/sertifikat', label: 'Piagam', icon: Award },
+        { to: '/admin/studio/pustaka', label: 'Pustaka', icon: LayoutTemplate }
       ]}
       trailing={
         <span className="self-center px-2 text-[10px] font-medium whitespace-nowrap text-slate-400">v{APP_VERSION}</span>
