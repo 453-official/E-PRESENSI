@@ -13,7 +13,9 @@ import {
   Ruler,
   Search,
   SlidersHorizontal,
-  Type
+  Trash2,
+  Type,
+  Users
 } from 'lucide-react';
 import { CardPrintSheet } from '../../components/CardPrintSheet';
 import { DocTabs } from '../../components/DocTabs';
@@ -59,10 +61,19 @@ import {
   type TextAlign
 } from '../../lib/cardTemplate';
 import { imageFileToDataUrl } from '../../lib/cardImage';
-import { getClasses, getQrCodes, getStudents } from '../../lib/api';
+import {
+  addGroupMember,
+  createStudentGroup,
+  deleteStudentGroup,
+  getClasses,
+  getQrCodes,
+  getStudentGroups,
+  getStudents,
+  removeGroupMember
+} from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { formatDateTimeJakarta } from '../../lib/time';
-import type { QrCodeRow } from '../../lib/types';
+import type { QrCodeRow, StudentGroupMemberRow, StudentGroupRow } from '../../lib/types';
 
 function presetSizeLabel(preset: CardTemplatePreset): string {
   const dims =
@@ -261,7 +272,10 @@ function TemplateSection({
 export function QrCodesPage() {
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [students, codes, classes] = await Promise.all([getStudents(), getQrCodes(), getClasses()]);
-    return { students, codes, classes };
+    const groupData = await getStudentGroups().catch(
+      () => ({ groups: [] as StudentGroupRow[], members: [] as StudentGroupMemberRow[] })
+    );
+    return { students, codes, classes, groups: groupData.groups, members: groupData.members };
   }, []);
   const { schoolName, logoUrl } = useSchoolSettings();
   const { template, update, reset } = useCardTemplate();
@@ -281,6 +295,13 @@ export function QrCodesPage() {
     typeof window !== 'undefined' && window.innerWidth < 640 ? 0.6 : 1
   );
   const [editorOpen, setEditorOpen] = useState(false);
+  const [groupName, setGroupName] = useState('');
+  const [groupDesc, setGroupDesc] = useState('');
+  const [managingGroupId, setManagingGroupId] = useState<string | null>(null);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [groupBusy, setGroupBusy] = useState(false);
+  const [groupError, setGroupError] = useState<string | null>(null);
+  const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [fontError, setFontError] = useState<string | null>(null);
   const [myPresets, setMyPresets] = useState<MyPreset[]>(() => {
     try {
@@ -327,6 +348,18 @@ export function QrCodesPage() {
         classNameLabel: data?.classes.find((item) => item.id === student.class_id)?.name ?? ''
       } satisfies CardPrintItem;
     })();
+
+  const activeGroup = (data?.groups ?? []).find((group) => group.id === activeGroupId) ?? null;
+  const activeStudentsForGroup = (data?.students ?? []).filter((student) => {
+    if (!student.is_active) return false;
+    const term = memberSearch.trim().toLowerCase();
+    if (!term) return true;
+    return (
+      student.full_name.toLowerCase().includes(term) ||
+      (student.nis ?? '').toLowerCase().includes(term) ||
+      (student.nisn ?? '').toLowerCase().includes(term)
+    );
+  });
 
   const keyword = search.trim().toLowerCase();
   const studentMatches = (studentId: string) => {
@@ -475,6 +508,58 @@ export function QrCodesPage() {
     }
   };
 
+  const createGroup = async () => {
+    const name = groupName.trim();
+    if (!name) return;
+    setGroupError(null);
+    setGroupBusy(true);
+    try {
+      await createStudentGroup({ name, description: groupDesc.trim() });
+      setGroupName('');
+      setGroupDesc('');
+      reload();
+    } catch (caught) {
+      setGroupError(errorMessage(caught));
+    } finally {
+      setGroupBusy(false);
+    }
+  };
+
+  const toggleMember = async (groupId: string, studentId: string, isMember: boolean) => {
+    setGroupError(null);
+    try {
+      if (isMember) await removeGroupMember(groupId, studentId);
+      else await addGroupMember(groupId, studentId);
+      reload();
+    } catch (caught) {
+      setGroupError(errorMessage(caught));
+    }
+  };
+
+  const removeGroup = async (groupId: string) => {
+    setGroupError(null);
+    try {
+      await deleteStudentGroup(groupId);
+      if (activeGroupId === groupId) setActiveGroupId(null);
+      reload();
+    } catch (caught) {
+      setGroupError(errorMessage(caught));
+    }
+  };
+
+  const applyGroup = (groupId: string) => {
+    const memberIds = new Set(
+      (data?.members ?? []).filter((member) => member.group_id === groupId).map((member) => member.student_id)
+    );
+    setExcluded(activeCodes.filter((code) => !memberIds.has(code.student_id)).map((code) => code.id));
+    setActiveGroupId(groupId);
+  };
+
+  const clearGroup = () => {
+    setActiveGroupId(null);
+    setExcluded([]);
+  };
+
   const issue = async (studentId: string) => {
     setBusyId(studentId);
     setActionError(null);
@@ -503,7 +588,7 @@ export function QrCodesPage() {
           </Button>
         }
       />
-      <ErrorBanner message={error ?? actionError ?? imageError ?? fontError} />
+      <ErrorBanner message={error ?? actionError ?? imageError ?? fontError ?? groupError} />
       {loading && <LoadingState />}
       {!loading && data && (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
@@ -519,6 +604,16 @@ export function QrCodesPage() {
               <Badge tone="info">
                 {printItems.length}/{activeCodes.length} dipilih
               </Badge>
+              {activeGroup && (
+                <button
+                  type="button"
+                  onClick={clearGroup}
+                  title="Hapus filter kelompok (pilih semua)"
+                  className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-brand-600 to-brand-500 px-3 py-1 text-[11px] font-bold text-white shadow-md shadow-brand-600/30 transition hover:brightness-110"
+                >
+                  Kelompok: {activeGroup.name} ×
+                </button>
+              )}
             </div>
             {activeCodes.length === 0 ? (
               <EmptyState
@@ -541,10 +636,22 @@ export function QrCodesPage() {
                   />
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Button variant="secondary" onClick={() => setExcluded([])}>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setActiveGroupId(null);
+                      setExcluded([]);
+                    }}
+                  >
                     Pilih semua
                   </Button>
-                  <Button variant="ghost" onClick={() => setExcluded(activeCodes.map((code) => code.id))}>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setActiveGroupId(null);
+                      setExcluded(activeCodes.map((code) => code.id));
+                    }}
+                  >
                     Kosongkan
                   </Button>
                   {search.trim() && (
@@ -563,11 +670,12 @@ export function QrCodesPage() {
                           <input
                             type="checkbox"
                             checked={checked}
-                            onChange={() =>
+                            onChange={() => {
+                              setActiveGroupId(null);
                               setExcluded((current) =>
                                 checked ? [...current, code.id] : current.filter((id) => id !== code.id)
-                              )
-                            }
+                              );
+                            }}
                             className="h-4 w-4 shrink-0 accent-brand-700"
                           />
                           <span className="min-w-0 flex-1">
@@ -592,7 +700,118 @@ export function QrCodesPage() {
             )}
           </Card>
 
-          <Card className="sticky top-14 z-20 shadow-xl xl:col-start-2 xl:row-span-2 xl:top-24">
+          <Card className="xl:col-start-1">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-heading font-semibold text-slate-900">Kelompok Siswa</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Buat kelompok, kelola anggotanya, lalu terapkan sebagai pilihan cetak dalam sekali klik.
+                </p>
+              </div>
+              <Badge tone="info">{data.groups.length} kelompok</Badge>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <div className="min-w-[180px] flex-1">
+                <TextInput
+                  value={groupName}
+                  onChange={(event) => setGroupName(event.target.value)}
+                  placeholder="Nama kelompok, mis. Kelas 7A / OSIS"
+                  aria-label="Nama kelompok"
+                  maxLength={60}
+                />
+              </div>
+              <div className="min-w-[180px] flex-1">
+                <TextInput
+                  value={groupDesc}
+                  onChange={(event) => setGroupDesc(event.target.value)}
+                  placeholder="Keterangan (opsional)"
+                  aria-label="Keterangan kelompok"
+                  maxLength={120}
+                />
+              </div>
+              <Button onClick={() => void createGroup()} loading={groupBusy} disabled={!groupName.trim()}>
+                <Users className="h-4 w-4" aria-hidden /> Tambah kelompok
+              </Button>
+            </div>
+            {data.groups.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-500">
+                Belum ada kelompok. Buat kelompok pertama untuk mencetak kartu per kelompok.
+              </p>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {data.groups.map((group) => {
+                  const memberIds = new Set(
+                    (data.members ?? []).filter((member) => member.group_id === group.id).map((member) => member.student_id)
+                  );
+                  const managing = managingGroupId === group.id;
+                  return (
+                    <div key={group.id} className="rounded-2xl border border-slate-200 bg-white/80 p-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-slate-800">{group.name}</p>
+                          <p className="text-xs text-slate-500">
+                            {memberIds.size} anggota{group.description ? ` · ${group.description}` : ''}
+                          </p>
+                        </div>
+                        {activeGroupId === group.id && <Badge tone="success">Dipakai</Badge>}
+                        <Button variant="secondary" onClick={() => applyGroup(group.id)} disabled={memberIds.size === 0}>
+                          Pakai untuk cetak
+                        </Button>
+                        <Button variant="ghost" onClick={() => setManagingGroupId(managing ? null : group.id)}>
+                          {managing ? 'Tutup anggota' : 'Kelola anggota'}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className="text-rose-700 hover:bg-rose-50"
+                          aria-label={`Hapus kelompok ${group.name}`}
+                          title="Hapus kelompok"
+                          onClick={() => void removeGroup(group.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      {managing && (
+                        <div className="mt-3 border-t border-slate-100 pt-3">
+                          <TextInput
+                            value={memberSearch}
+                            onChange={(event) => setMemberSearch(event.target.value)}
+                            placeholder="Cari siswa untuk ditambahkan…"
+                            aria-label="Cari siswa anggota"
+                          />
+                          <div className="mt-2 grid max-h-52 gap-1 overflow-y-auto rounded-xl border border-slate-200 p-2 sm:grid-cols-2">
+                            {activeStudentsForGroup.map((student) => {
+                              const isMember = memberIds.has(student.id);
+                              return (
+                                <label
+                                  key={student.id}
+                                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-brand-50"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isMember}
+                                    onChange={() => void toggleMember(group.id, student.id, isMember)}
+                                    className="h-4 w-4 shrink-0 accent-brand-700"
+                                    aria-label={student.full_name}
+                                  />
+                                  <span className="min-w-0 flex-1 truncate">{student.full_name}</span>
+                                  <span className="shrink-0 text-[11px] text-slate-400">{student.nis ?? student.nisn ?? '-'}</span>
+                                </label>
+                              );
+                            })}
+                            {activeStudentsForGroup.length === 0 && (
+                              <p className="px-2 py-3 text-sm text-slate-500">Tidak ada siswa yang cocok.</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          <Card className="sticky top-14 z-20 shadow-xl xl:col-start-2 xl:row-span-4 xl:top-24">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="font-semibold text-slate-900">Kanvas pratinjau</h2>

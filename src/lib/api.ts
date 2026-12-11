@@ -15,7 +15,9 @@ import type {
   SchoolSettingsInput,
   SessionType,
   Student,
-  StudentAchievementRow
+  StudentAchievementRow,
+  StudentGroupMemberRow,
+  StudentGroupRow
 } from './types';
 
 async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
@@ -102,6 +104,51 @@ export async function createStudentAchievement(input: {
 
 export async function deleteStudentAchievement(id: string): Promise<void> {
   const { error } = await requireSupabase().from('student_achievements').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getStudentGroups(): Promise<{
+  groups: StudentGroupRow[];
+  members: StudentGroupMemberRow[];
+}> {
+  const [groups, members] = await Promise.all([
+    unwrap<StudentGroupRow[]>(
+      requireSupabase().from('student_groups').select('*').order('name', { ascending: true })
+    ),
+    unwrap<StudentGroupMemberRow[]>(
+      requireSupabase().from('student_group_members').select('*').order('created_at', { ascending: true })
+    )
+  ]);
+  return { groups, members };
+}
+
+export async function createStudentGroup(input: {
+  name: string;
+  description: string;
+}): Promise<StudentGroupRow> {
+  return unwrap<StudentGroupRow>(
+    requireSupabase().from('student_groups').insert(input).select('*').single()
+  );
+}
+
+export async function deleteStudentGroup(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('student_groups').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function addGroupMember(groupId: string, studentId: string): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('student_group_members')
+    .upsert({ group_id: groupId, student_id: studentId }, { onConflict: 'group_id,student_id', ignoreDuplicates: true });
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function removeGroupMember(groupId: string, studentId: string): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('student_group_members')
+    .delete()
+    .eq('group_id', groupId)
+    .eq('student_id', studentId);
   if (error) throw new Error(errorMessage(error));
 }
 

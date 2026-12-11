@@ -53,6 +53,20 @@ export interface CertificateRow {
   created_at: string;
 }
 
+export interface StudentGroupRow {
+  id: string;
+  name: string;
+  description: string;
+  created_at: string;
+}
+
+export interface StudentGroupMemberRow {
+  id: string;
+  group_id: string;
+  student_id: string;
+  created_at: string;
+}
+
 export interface StudentAchievementRow {
   id: string;
   student_id: string;

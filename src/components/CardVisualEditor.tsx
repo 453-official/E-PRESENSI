@@ -1707,6 +1707,36 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
           Tengahkan crop
         </Button>
       </div>
+      <div className="space-y-2">
+        <p className="text-xs font-semibold text-slate-700">Geser isi gambar (crop)</p>
+        {(
+          [
+            ['Geser isi X', 'cropX'],
+            ['Geser isi Y', 'cropY']
+          ] as const
+        ).map(([label, key]) => (
+          <label key={key} className="block text-xs font-medium text-slate-600">
+            <span className="flex justify-between">
+              <span>{label}</span>
+              <span className="text-slate-400">{Math.round(image[key])}%</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={image[key]}
+              aria-label={label}
+              onPointerDown={anchorHistory}
+              onPointerUp={commitAnchored}
+              onChange={(event) => update(patchImage(image.id, { [key]: Number(event.target.value) } as Partial<CardImageItem>))}
+              className="mt-1 w-full accent-brand-600"
+            />
+          </label>
+        ))}
+        <Button variant="secondary" onClick={() => commitUpdate(patchImage(image.id, { cropX: 50, cropY: 50 }))}>
+          Tengahkan crop
+        </Button>
+      </div>
       <label className="flex items-center gap-2 text-sm text-slate-700">
         <input type="checkbox" checked={image.border} onChange={(e) => commitUpdate(patchImage(image.id, { border: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Bingkai gambar
       </label>
