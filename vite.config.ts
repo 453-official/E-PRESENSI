@@ -43,7 +43,8 @@ export default defineConfig({
         start_url: base,
         scope: base,
         display: 'standalone',
-        orientation: 'portrait-primary',
+        // Rotasi otomatis: ikuti orientasi perangkat (HP/tablet boleh lanskap).
+        orientation: 'any',
         background_color: '#ffffff',
         theme_color: '#1e4fd6',
         icons: [

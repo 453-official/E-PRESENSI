@@ -372,6 +372,19 @@ export function CardVisualEditor({
     fitView();
   }, [fitView]);
 
+  // Saat ukuran layar berubah (rotasi HP / bilah alamat / keyboard), perkecil lagi
+  // bila kartu jadi terpotong. Zoom manual yang masih muat tidak diubah.
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const observer = new ResizeObserver(() => {
+      const needed = Math.min((vp.clientWidth - 32) / cardW, (vp.clientHeight - 32) / cardH);
+      if (needed > 0 && needed < zoom) fitView();
+    });
+    observer.observe(vp);
+    return () => observer.disconnect();
+  }, [fitView, zoom, cardW, cardH]);
+
   const zoomAt = useCallback(
     (clientX: number, clientY: number, nextZoomRaw: number) => {
       const vp = viewportRef.current;
@@ -1925,7 +1938,9 @@ export function CardVisualEditor({
     if (!selectedDef) {
       return (
         <div className="space-y-3 text-sm text-slate-600">
-          <p>Ketuk objek pada kanvas atau daftar **Layer** untuk mulai mengedit.</p>
+          <p>
+            Ketuk objek pada kanvas atau daftar <strong>Layer</strong> untuk mulai mengedit.
+          </p>
           <p className="text-xs leading-relaxed text-slate-500">
             Sentuh lalu geser untuk memindahkan, cubit untuk zoom, seret area kosong untuk menggeser kanvas. Desktop:
             scroll untuk zoom, Ctrl/Cmd+Z undo, panah untuk geser halus. Ctrl/Cmd+klik untuk memilih lebih dari satu
@@ -2398,7 +2413,7 @@ export function CardVisualEditor({
 
   return (
     <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-brand-950 text-white">
-      <header className="flex items-center gap-1.5 border-b border-white/10 bg-brand-900 px-3 py-2 sm:gap-2 sm:px-4">
+      <header className="flex items-center gap-1.5 overflow-x-auto border-b border-white/10 bg-brand-900 px-3 py-2 sm:gap-2 sm:px-4">
         <button type="button" onClick={onClose} aria-label="Kembali ke pengaturan" title="Kembali" className={toolBtn}>
           <ArrowLeft className="h-5 w-5" />
         </button>
