@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { Download, EyeOff, ImagePlus, Printer, Search, Star, Upload } from 'lucide-react';
 import { toJpeg, toPng, toSvg } from 'html-to-image';
 import { StudioTemplatePreview, type StudioOverrides } from '../../components/StudioTemplatePreview';
@@ -16,6 +17,7 @@ import {
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { readJson as loadJson, writeJson as saveJson, writeJson, STORAGE_KEYS } from '../../lib/storage';
+import { deleteCardModel, loadCardModels, saveStudioTemplates, type CardModelPreset } from '../../lib/templateCollections';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
 import { getClasses, getQrCodes, getStudents, getTeachers } from '../../lib/api';
 import { studentPhotoUrl } from '../../lib/school';
@@ -157,6 +159,7 @@ function StudioPrintSheet({
 }
 
 export function DesignStudioPage() {
+  const navigate = useNavigate();
   const { data, loading, error } = useAsyncData(async () => {
     const [students, classes, teachers, codes] = await Promise.all([
       getStudents(),
@@ -176,6 +179,7 @@ export function DesignStudioPage() {
   const [favOnly, setFavOnly] = useState(false);
   const [favorites, setFavorites] = useState<string[]>(() => loadJson<string[]>(FAVORITES_KEY, []));
   const [myTemplates, setMyTemplates] = useState<MyStudioTemplate[]>(() => loadJson<MyStudioTemplate[]>(MY_TEMPLATES_KEY, []));
+  const [cardModels, setCardModels] = useState<CardModelPreset[]>(loadCardModels);
 
   const [spec, setSpec] = useState<StudioTemplateSpec>(
     () => studioTemplateById(loadJson<string>(STORAGE_KEYS.studioDefault, '')) ?? STUDIO_TEMPLATES[0]
@@ -400,7 +404,7 @@ export function DesignStudioPage() {
     };
     const next = [...myTemplates, entry];
     setMyTemplates(next);
-    saveJson(MY_TEMPLATES_KEY, next);
+    saveStudioTemplates(next);
     setSaveName('');
     setMsg(`Template "${name}" tersimpan di Template Saya.`);
     logHistory('simpan', name);
@@ -421,14 +425,14 @@ export function DesignStudioPage() {
       { ...entry, id: `mine-${Date.now()}`, name: `${entry.name} (salinan)` }
     ];
     setMyTemplates(next);
-    saveJson(MY_TEMPLATES_KEY, next);
+    saveStudioTemplates(next);
     logHistory('duplikat', entry.name);
   };
 
   const deleteMyTemplate = (id: string) => {
     const next = myTemplates.filter((item) => item.id !== id);
     setMyTemplates(next);
-    saveJson(MY_TEMPLATES_KEY, next);
+    saveStudioTemplates(next);
     logHistory('hapus', myTemplates.find((item) => item.id === id)?.name ?? id);
   };
 
@@ -460,7 +464,7 @@ export function DesignStudioPage() {
           );
           const next = [...myTemplates, ...valid.map((item) => ({ ...item, id: `mine-${Date.now()}-${item.id.replace(/\D/g, '')}` }))];
           setMyTemplates(next);
-          saveJson(MY_TEMPLATES_KEY, next);
+          saveStudioTemplates(next);
           setMsg(`${valid.length} template diimpor.`);
           logHistory('impor', `${valid.length} template`);
         } else if (parsed.spec && parsed.data) {
@@ -1042,6 +1046,43 @@ export function DesignStudioPage() {
                 <Download className="h-4 w-4" aria-hidden /> Ekspor template saya (JSON)
               </Button>
             )}
+
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <p className="text-sm font-bold text-slate-800">Model Kartu Saya</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Model yang disimpan dari editor kartu. Kelola dan buka di workspace Kartu QR.
+              </p>
+              {cardModels.length === 0 ? (
+                <p className="mt-2 text-sm text-slate-500">Belum ada model kartu tersimpan.</p>
+              ) : (
+                <div className="mt-2 space-y-2">
+                  {cardModels.map((model) => (
+                    <div key={model.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white/80 p-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-800">{model.name}</p>
+                        <p className="text-xs text-slate-500">Model kartu tersimpan</p>
+                      </div>
+                      <Button
+                        variant="secondary"
+                        onClick={() => navigate(`/admin/studio/kartu?model=${encodeURIComponent(model.id)}`)}
+                      >
+                        Buka di Kartu QR
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        className="text-rose-700 hover:bg-rose-50"
+                        onClick={() => {
+                          deleteCardModel(model.id);
+                          setCardModels(loadCardModels());
+                        }}
+                      >
+                        Hapus
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
                       {hiddenIds.length > 0 && (
               <div className="mt-5 border-t border-slate-100 pt-4">
                 <p className="text-sm font-bold text-slate-800">Template bawaan tersembunyi</p>

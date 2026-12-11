@@ -60,7 +60,8 @@ import {
   SelectInput,
   TextInput
 } from '../../components/ui';
-import { readJson, readText, writeJson } from '../../lib/storage';
+import { readText } from '../../lib/storage';
+import { loadCardModels, saveCardModels, type CardModelPreset } from '../../lib/templateCollections';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useCardTemplate } from '../../hooks/useCardTemplate';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
@@ -146,7 +147,6 @@ const EDITOR_TOOLS = [
   { id: 'cetak', label: 'Cetak', icon: Printer }
 ] as const;
 
-const MY_PRESETS_KEY = 'presensi-card-model-saya-v1';
 const STUDIO_PICK_KEY = 'presensi-studio-current-v1';
 const QR_PAGE_SIZE = 10;
 
@@ -171,11 +171,7 @@ function readStudioPick(): StudioPick | null {
   }
 }
 
-interface MyPreset {
-  id: string;
-  name: string;
-  patch: Partial<import('../../lib/cardTemplate').CardTemplate>;
-}
+type MyPreset = CardModelPreset;
 
 function ToggleField({
   label,
@@ -368,23 +364,7 @@ export function QrCodesPage() {
   const historyRef = useRef<{ past: CardTemplate[]; future: CardTemplate[] }>({ past: [], future: [] });
   const historyLastRef = useRef<CardTemplate>(template);
   const historySkipRef = useRef(false);
-  const [myPresets, setMyPresets] = useState<MyPreset[]>(() => {
-    try {
-      const parsed = readJson<unknown>(MY_PRESETS_KEY, []);
-      return Array.isArray(parsed)
-        ? parsed.filter(
-            (item): item is MyPreset =>
-              !!item &&
-              typeof item === 'object' &&
-              typeof (item as MyPreset).name === 'string' &&
-              typeof (item as MyPreset).id === 'string' &&
-              typeof (item as MyPreset).patch === 'object'
-          )
-        : [];
-    } catch {
-      return [];
-    }
-  });
+  const [myPresets, setMyPresets] = useState<MyPreset[]>(loadCardModels);
   const previewRef = useRef<HTMLDivElement>(null);
 
   const activeCodes = data?.codes.filter((code) => code.is_active) ?? [];
@@ -636,7 +616,7 @@ export function QrCodesPage() {
 
   const persistMyPresets = (list: MyPreset[]) => {
     setMyPresets(list);
-    writeJson(MY_PRESETS_KEY, list);
+    saveCardModels(list);
   };
 
   const saveMyPreset = () => {
@@ -669,10 +649,19 @@ export function QrCodesPage() {
     previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  const deleteSelectedMyPreset = () => {
-    persistMyPresets(myPresets.filter((preset) => `mine:${preset.id}` !== presetPick));
-    setPresetPick('');
-  };
+  // Model yang dipilih dari Pustaka Desain dibuka lewat ?model=<id>.
+  const modelQueryApplied = useRef(false);
+  useEffect(() => {
+    if (modelQueryApplied.current) return;
+    const modelId = new URLSearchParams(window.location.search).get('model');
+    if (!modelId) return;
+    modelQueryApplied.current = true;
+    if (myPresets.some((preset) => preset.id === modelId)) applyPresetValue(`mine:${modelId}`);
+    const clean = new URL(window.location.href);
+    clean.searchParams.delete('model');
+    window.history.replaceState({}, '', clean.toString());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myPresets]);
 
   const pickTool = (id: string) => {
     setOpenSection(openSection === id ? '' : id);
@@ -1132,8 +1121,8 @@ export function QrCodesPage() {
                   />
                 </div>
                 {presetPick.startsWith('mine:') && (
-                  <Button variant="secondary" onClick={deleteSelectedMyPreset}>
-                    Hapus model
+                  <Button variant="secondary" onClick={() => navigate('/admin/studio/pustaka')}>
+                    Kelola di Pustaka
                   </Button>
                 )}
               </div>
