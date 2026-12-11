@@ -17,6 +17,7 @@ import {
   PanelLeft,
   Palette,
   QrCode,
+  RotateCcw,
   Settings,
   UserRound,
   Users,
@@ -26,7 +27,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useAutoSync } from '../hooks/useAutoSync';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { errorMessage } from '../lib/supabase';
-import { useEffectiveMode } from '../lib/displayMode';
+import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib/displayMode';
 
 const nav = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -71,6 +72,9 @@ export function AdminLayout() {
   const effectiveMode = useEffectiveMode();
   const isMobileMode = effectiveMode === 'mobile';
   const isDesktopMode = effectiveMode === 'desktop';
+  const [displaySettings, updateDisplay] = useDisplaySettings();
+  const forcedDisplay = displaySettings.device !== 'auto' || displaySettings.orientation !== 'auto';
+  useRedetectOnRoute(location.pathname, displaySettings.device);
 
   const current =
     nav.find((item) => item.end === true && location.pathname === item.to) ??
@@ -201,6 +205,17 @@ export function AdminLayout() {
             <span>{current.label}</span>
           </p>
         </div>
+        {forcedDisplay && (
+          <button
+            type="button"
+            onClick={() => updateDisplay({ device: 'auto', orientation: 'auto' })}
+            title="Mode tampilan dipilih manual. Ketuk untuk kembali mengikuti perangkat."
+            className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-700 ring-1 ring-amber-300 transition hover:bg-amber-100"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+            <span className="hidden sm:inline">Mode manual · Otomatis</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={toggleCollapsed}

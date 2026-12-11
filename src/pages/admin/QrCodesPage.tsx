@@ -74,6 +74,7 @@ import {
 } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { formatDateTimeJakarta } from '../../lib/time';
+import { useEffectiveMode } from '../../lib/displayMode';
 import type { QrCodeRow, StudentGroupMemberRow, StudentGroupRow } from '../../lib/types';
 
 function presetSizeLabel(preset: CardTemplatePreset): string {
@@ -296,6 +297,8 @@ export function QrCodesPage() {
     typeof window !== 'undefined' && window.innerWidth < 640 ? 0.6 : 1
   );
   const [editorOpen, setEditorOpen] = useState(false);
+  const effectiveMode = useEffectiveMode();
+  const wideEditor = effectiveMode === 'desktop';
   const [groupName, setGroupName] = useState('');
   const [groupDesc, setGroupDesc] = useState('');
   const [managingGroupId, setManagingGroupId] = useState<string | null>(null);
@@ -602,7 +605,11 @@ export function QrCodesPage() {
       <ErrorBanner message={error ?? actionError ?? imageError ?? fontError ?? groupError} />
       {loading && <LoadingState />}
       {!loading && data && (
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div
+          className={`grid items-start gap-5 ${
+            wideEditor ? 'xl:grid-cols-[minmax(0,1fr)_400px]' : 'grid-cols-1'
+          }`}
+        >
           <Card className="xl:col-start-1">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -822,7 +829,11 @@ export function QrCodesPage() {
             )}
           </Card>
 
-          <Card className="sticky top-14 z-20 shadow-xl xl:col-start-2 xl:row-span-4 xl:top-24">
+          <Card
+            className={`shadow-xl xl:row-span-4 ${
+              wideEditor ? 'sticky top-14 z-20 xl:col-start-2 xl:top-24' : 'top-auto'
+            }`}
+          >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="font-semibold text-slate-900">Kanvas pratinjau</h2>
@@ -992,7 +1003,7 @@ export function QrCodesPage() {
 
             <div id="editor-panel" className="mt-4 scroll-mt-[320px] lg:scroll-mt-6">
               <div
-                className="grid grid-cols-5 gap-2 lg:grid-cols-9"
+                className={`grid grid-cols-5 gap-2 ${wideEditor ? 'lg:grid-cols-9' : ''}`}
                 role="tablist"
                 aria-label="Menu editor kartu"
               >

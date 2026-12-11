@@ -78,8 +78,17 @@ export function DisplayModeSettings() {
       <p className="mt-2 text-xs font-semibold text-brand-700">
         Saat ini: {effectiveMode === 'mobile' ? 'HP' : effectiveMode === 'tablet' ? 'Tablet' : 'Desktop'} ·{' '}
         {effectiveOrientation === 'portrait' ? 'Vertikal' : 'Horizontal'}
-        {settings.device === 'auto' && settings.orientation === 'auto' ? ' (otomatis dari perangkat)' : ''}
+        {settings.device === 'auto' && settings.orientation === 'auto' ? ' (otomatis dari perangkat)' : ' (mode manual)'}
       </p>
+      {(settings.device !== 'auto' || settings.orientation !== 'auto') && (
+        <button
+          type="button"
+          onClick={() => update({ device: 'auto', orientation: 'auto' })}
+          className="mt-2 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-100"
+        >
+          Kembalikan ke Otomatis (ikuti perangkat)
+        </button>
+      )}
 
       <p className="mt-4 mb-1.5 text-xs font-semibold text-slate-700">Mode perangkat</p>
       <div className="grid grid-cols-4 gap-2" role="tablist" aria-label="Mode perangkat">
