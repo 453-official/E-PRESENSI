@@ -36,7 +36,7 @@ import {
   Upload,
   Users
 } from 'lucide-react';
-import { toPng } from 'html-to-image';
+import { toJpeg, toPng } from 'html-to-image';
 import { QRCodeCanvas } from 'qrcode.react';
 import QRCode from 'qrcode';
 import JSZip from 'jszip';
@@ -913,19 +913,20 @@ export function QrCodesPage() {
     else void previewRef.current?.requestFullscreen?.().catch(() => setZoom(1));
   };
 
-  const exportCardPng = async () => {
+  const exportCardImage = async (kind: 'png' | 'jpeg') => {
     const node = cardExportRef.current;
     if (!node) return;
     try {
-      const url = await toPng(node, { pixelRatio: 3, cacheBust: true });
+      const options = { pixelRatio: 3, cacheBust: true, quality: 0.92 };
+      const url = kind === 'png' ? await toPng(node, options) : await toJpeg(node, options);
       const anchor = document.createElement('a');
       anchor.href = url;
       const name = printItems[0]?.student.full_name ?? 'kartu';
-      anchor.download = `kartu-${name.replace(/[^\w.-]+/g, '_')}.png`;
+      anchor.download = `kartu-${name.replace(/[^\w.-]+/g, '_')}.${kind === 'jpeg' ? 'jpg' : 'png'}`;
       anchor.click();
-      pushToast('Kartu diekspor sebagai PNG.');
+      pushToast(`Kartu diekspor sebagai ${kind === 'jpeg' ? 'JPG' : 'PNG'}.`);
     } catch {
-      pushToast('Ekspor PNG gagal di perangkat ini. Gunakan Cetak → Simpan sebagai PDF.', 'error');
+      pushToast('Ekspor gambar gagal di perangkat ini. Gunakan Cetak → Simpan sebagai PDF.', 'error');
     }
   };
 
@@ -1516,13 +1517,23 @@ export function QrCodesPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => void exportCardPng()}
+                  onClick={() => void exportCardImage('png')}
                   disabled={printItems.length === 0}
                   aria-label="Ekspor kartu PNG"
                   title="Ekspor PNG"
                   className={canvasTool}
                 >
                   <Download className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void exportCardImage('jpeg')}
+                  disabled={printItems.length === 0}
+                  aria-label="Ekspor kartu JPG"
+                  title="Ekspor JPG"
+                  className={canvasTool}
+                >
+                  <span className="text-[9px] font-bold">JPG</span>
                 </button>
                 <span
                   className="ml-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700"

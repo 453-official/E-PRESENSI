@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  ChevronDown,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
@@ -39,6 +40,7 @@ export function TeacherLayout() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return window.localStorage.getItem('presensi-sidebar-collapsed-guru') === '1';
@@ -230,18 +232,68 @@ export function TeacherLayout() {
             </div>
           )}
         </div>
-        <NavLink
-          to="/teacher/profile"
-          className={`${isMobileMode ? 'hidden' : 'flex'} items-center gap-2 rounded-full bg-white/70 py-1 pr-3 pl-1 ring-1 ring-brand-950/10 transition hover:ring-brand-300`}
-          title={profile?.full_name ?? 'Profil'}
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-400 font-heading text-xs font-bold text-white">
-            {initials}
-          </span>
-          <span className={`${isDesktopMode ? 'block' : 'hidden'} max-w-[140px] truncate text-sm font-semibold text-slate-700`}>
-            {profile?.full_name}
-          </span>
-        </NavLink>
+        <div className={`relative ${isMobileMode ? 'hidden' : 'block'}`}>
+          <button
+            type="button"
+            onClick={() => setUserMenuOpen((value) => !value)}
+            aria-expanded={userMenuOpen}
+            aria-haspopup="menu"
+            aria-label="Menu pengguna"
+            className="flex items-center gap-2 rounded-full bg-white/70 py-1 pr-3 pl-1 ring-1 ring-brand-950/10 transition hover:ring-brand-300"
+            title={profile?.full_name ?? 'Profil'}
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-400 font-heading text-xs font-bold text-white">
+              {initials}
+            </span>
+            <span className={`${isDesktopMode ? 'block' : 'hidden'} max-w-[140px] truncate text-sm font-semibold text-slate-700`}>
+              {profile?.full_name}
+            </span>
+            <ChevronDown className={`h-3.5 w-3.5 text-slate-500 transition ${userMenuOpen ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
+          {userMenuOpen && (
+            <div role="menu" className="absolute top-full right-0 z-40 mt-2 w-64 rounded-2xl bg-white p-1.5 shadow-xl ring-1 ring-brand-950/10">
+              <div className="border-b border-slate-100 px-3 py-2">
+                <p className="truncate text-sm font-bold text-slate-800">{profile?.full_name}</p>
+                <p className="truncate text-xs text-slate-500">{profile?.email ?? 'Guru'}</p>
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  navigate('/teacher/profile');
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-brand-50 hover:text-brand-800"
+              >
+                Profil Guru
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  updateDisplay({ device: 'auto', orientation: 'auto' });
+                  setUserMenuOpen(false);
+                }}
+                disabled={!forcedDisplay}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-brand-50 hover:text-brand-800 disabled:cursor-default disabled:text-slate-400 disabled:hover:bg-transparent"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden />
+                {forcedDisplay ? 'Kembali ke mode Otomatis' : 'Mode tampilan: Otomatis'}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  void handleLogout();
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-700 transition hover:bg-rose-50"
+              >
+                <LogOut className="h-4 w-4" aria-hidden /> Keluar
+              </button>
+            </div>
+          )}
+        </div>
         <button
           type="button"
           onClick={handleLogout}
