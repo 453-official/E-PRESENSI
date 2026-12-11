@@ -417,6 +417,8 @@ export function QrCodesPage() {
   const [qrPrintSize, setQrPrintSize] = useState(30);
   const [templateSearch, setTemplateSearch] = useState('');
   const [libraryTab, setLibraryTab] = useState<'kartu' | 'studio'>('kartu');
+  const [previewSide, setPreviewSide] = useState<'depan' | 'belakang'>('depan');
+  const [previewOnly, setPreviewOnly] = useState(false);
   const [studioCategory, setStudioCategory] = useState<StudioCategory>('kartu');
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [historyTick, setHistoryTick] = useState(0);
@@ -888,6 +890,14 @@ export function QrCodesPage() {
     setHistoryTick((tick) => tick + 1);
   };
 
+  const togglePreviewOnly = () => {
+    setPreviewOnly((value) => {
+      const next = !value;
+      if (next) requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      return next;
+    });
+  };
+
   const fitCanvas = () => {
     const width = previewRef.current?.clientWidth ?? 0;
     const cardPx = card.widthMm * 3.7795;
@@ -1169,7 +1179,7 @@ export function QrCodesPage() {
             wideEditor ? 'xl:grid-cols-[minmax(0,1fr)_400px]' : 'grid-cols-1'
           }`}
         >
-          <Card className="xl:col-span-2">
+          <Card className={`xl:col-span-2 ${previewOnly ? 'hidden' : ''}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="font-heading font-semibold text-slate-900">Ringkasan QR Code</h2>
@@ -1329,7 +1339,7 @@ export function QrCodesPage() {
             )}
           </Card>
 
-          <Card className="xl:col-start-1">
+          <Card className={`xl:col-start-1 ${previewOnly ? 'hidden' : ''}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="font-heading font-semibold text-slate-900">Kelompok Siswa</h2>
@@ -1441,8 +1451,8 @@ export function QrCodesPage() {
           </Card>
 
           <Card
-            className={`order-first shadow-xl xl:order-none xl:row-span-4 ${
-              wideEditor ? 'sticky top-14 z-20 xl:col-start-2 xl:top-24' : 'top-auto'
+            className={`order-first shadow-xl xl:order-none ${previewOnly ? 'xl:col-span-2 xl:row-span-1' : 'xl:row-span-4'} ${
+              wideEditor && !previewOnly ? 'sticky top-14 z-20 xl:col-start-2 xl:top-24' : 'top-auto'
             }`}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1483,6 +1493,16 @@ export function QrCodesPage() {
                 <button type="button" onClick={toggleCanvasFullscreen} aria-label="Layar penuh" title="Layar penuh" className={canvasTool}>
                   <Expand className="h-4 w-4" />
                 </button>
+                <button
+                  type="button"
+                  onClick={togglePreviewOnly}
+                  aria-label={previewOnly ? 'Keluar mode pratinjau' : 'Mode pratinjau'}
+                  title={previewOnly ? 'Keluar mode pratinjau' : 'Mode pratinjau (sembunyikan panel lain)'}
+                  aria-pressed={previewOnly}
+                  className={`${canvasTool} ${previewOnly ? 'bg-brand-600 text-white ring-brand-600 hover:text-white' : ''}`}
+                >
+                  <Eye className="h-4 w-4" />
+                </button>
                 <span aria-hidden className="mx-0.5 h-5 w-px bg-slate-200" />
                 <button
                   type="button"
@@ -1512,6 +1532,24 @@ export function QrCodesPage() {
                 </span>
               </div>
             </div>
+            {printItems.length > 0 && (
+              <div className="mt-3 flex gap-1 rounded-full bg-slate-100 p-1" role="tablist" aria-label="Sisi kartu">
+                {(['depan', 'belakang'] as const).map((side) => (
+                  <button
+                    key={side}
+                    type="button"
+                    role="tab"
+                    aria-selected={previewSide === side}
+                    onClick={() => setPreviewSide(side)}
+                    className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition ${
+                      previewSide === side ? 'bg-white text-brand-800 shadow' : 'text-slate-500 hover:text-brand-700'
+                    }`}
+                  >
+                    {side}
+                  </button>
+                ))}
+              </div>
+            )}
             <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-900 bg-blueprint p-4 ring-1 ring-white/10">
               {printItems.length === 0 ? (
                 <p className="py-6 text-center text-sm text-slate-300">Pilih minimal satu kartu untuk pratinjau.</p>
@@ -1521,45 +1559,37 @@ export function QrCodesPage() {
                     className="flex w-max gap-4"
                     style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}
                   >
-                    {printItems.slice(0, 3).map((item) => (
+                    {printItems.slice(0, 3).map((item, index) => (
                       <div
-                        key={item.qr.id}
-                        ref={item.qr.id === printItems[0]?.qr.id ? cardExportRef : undefined}
+                        key={`${item.qr.id}-${previewSide}`}
+                        ref={index === 0 ? cardExportRef : undefined}
                         className="shrink-0 shadow-md"
                       >
-                        <StudentCard
-                          student={item.student}
-                          qr={item.qr}
-                          classNameLabel={item.classNameLabel}
-                          template={template}
-                          schoolName={schoolName}
-                          logoUrl={logoUrl}
-                        />
+                        {previewSide === 'belakang' ? (
+                          <StudentCardBack
+                            student={item.student}
+                            qr={item.qr}
+                            classNameLabel={item.classNameLabel}
+                            template={template}
+                            schoolName={schoolName}
+                            logoUrl={logoUrl}
+                          />
+                        ) : (
+                          <StudentCard
+                            student={item.student}
+                            qr={item.qr}
+                            classNameLabel={item.classNameLabel}
+                            template={template}
+                            schoolName={schoolName}
+                            logoUrl={logoUrl}
+                          />
+                        )}
                       </div>
                     ))}
                   </div>
                 </div>
               )}
             </div>
-            {template.printMode === 'front-back' && printItems[0] && (
-              <div className="mt-3">
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Sisi belakang (contoh)
-                </p>
-                <div className="overflow-x-auto">
-                  <div className="w-max shadow-md">
-                    <StudentCardBack
-                      student={printItems[0].student}
-                      qr={printItems[0].qr}
-                      classNameLabel={printItems[0].classNameLabel}
-                      template={template}
-                      schoolName={schoolName}
-                      logoUrl={logoUrl}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
             {printItems.length > 3 && (
               <p className="mt-2 text-xs text-slate-500">
                 Menampilkan 3 kartu pertama. {printItems.length - 3} kartu lain tetap ikut dicetak.
@@ -1596,7 +1626,7 @@ export function QrCodesPage() {
             </div>
           </Card>
 
-          <Card className="xl:col-start-1">
+          <Card className={`xl:col-start-1 ${previewOnly ? 'hidden' : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-semibold text-slate-900">Template kartu</h2>
@@ -2767,7 +2797,7 @@ export function QrCodesPage() {
             </div>
           </Card>
 
-          <Card className="xl:col-start-1">
+          <Card className={`xl:col-start-1 ${previewOnly ? 'hidden' : ''}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="font-semibold text-slate-900">Daftar siswa</h2>
