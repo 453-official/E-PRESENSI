@@ -55,6 +55,7 @@ import {
   pageDimensions,
   resolveCodePosition,
   type CardFont,
+  type CardTemplate,
   type CardTemplatePreset,
   type CardTextElement,
   type CustomTextItem,
@@ -484,13 +485,23 @@ export function QrCodesPage() {
   const applyPresetPick = (event: ChangeEvent<HTMLSelectElement>) => {
     const value = event.target.value;
     setPresetPick(value);
-    const patch = value.startsWith('preset:')
-      ? CARD_TEMPLATE_PRESETS.find((preset) => `preset:${preset.id}` === value)?.patch
-      : value.startsWith('mine:')
-        ? myPresets.find((preset) => `mine:${preset.id}` === value)?.patch
-        : undefined;
+    const builtin = value.startsWith('preset:')
+      ? CARD_TEMPLATE_PRESETS.find((preset) => `preset:${preset.id}` === value)
+      : undefined;
+    const patch = builtin?.patch ?? (value.startsWith('mine:')
+      ? myPresets.find((preset) => `mine:${preset.id}` === value)?.patch
+      : undefined);
     if (!patch) return;
-    update(patch);
+    if (builtin && patch.fontFamily) {
+      // Font bawaan tema diterapkan ke seluruh elemen teks (payload tetap monospace).
+      const font = patch.fontFamily;
+      const textFonts = Object.fromEntries(
+        CARD_TEXT_ELEMENTS.map((element) => [element.key, element.key === 'payload' ? 'mono' : font])
+      ) as CardTemplate['textFonts'];
+      update({ ...patch, textFonts });
+    } else {
+      update(patch);
+    }
     previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
