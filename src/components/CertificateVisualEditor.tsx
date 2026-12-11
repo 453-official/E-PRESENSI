@@ -28,6 +28,7 @@ import { CertificateSheet, type CertificateSheetProps } from './CertificateSheet
 import { Button, Field, SelectInput, TextInput } from './ui';
 import {
   CERT_BLOCKS,
+  CERT_SIZES,
   type CertBlockId,
   type CertificateTemplate
 } from '../lib/certificateTemplate';
@@ -74,9 +75,9 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 const normalizeAngle = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
 
 export function CertificateVisualEditor({ template, update, onClose, sample }: CertificateVisualEditorProps) {
-  const landscape = template.orientation !== 'portrait';
-  const widthMm = landscape ? 297 : 210;
-  const heightMm = landscape ? 210 : 297;
+  const certSize = CERT_SIZES[template.sizeId] ?? CERT_SIZES['a4-landscape'];
+  const widthMm = certSize.widthMm;
+  const heightMm = certSize.heightMm;
   const cardW = widthMm * BASE;
   const cardH = heightMm * BASE;
 
@@ -586,7 +587,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
         <div className="min-w-0 flex-1">
           <p className="truncate font-heading text-sm font-bold">Editor Sertifikat</p>
           <p className="truncate text-xs text-slate-400">
-            {sample.student.full_name} · A4 {landscape ? 'lanskap 297×210' : 'potret 210×297'} mm
+            {sample.student.full_name} · {certSize.label} mm
           </p>
         </div>
         <button type="button" onClick={undo} disabled={past.length === 0} aria-label="Urungkan" title="Urungkan (Ctrl+Z)" className={toolBtn}>

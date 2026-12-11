@@ -1,4 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react';
+import { BookOpen, GraduationCap, ShieldCheck, Sparkles, Star, type LucideIcon } from 'lucide-react';
 import { CARD_FONTS } from '../lib/cardTemplate';
 import {
   studioTheme,
@@ -7,22 +8,66 @@ import {
   type StudioTemplateSpec
 } from '../lib/designStudio';
 
+export interface StudioOverrides {
+  backgroundMode?: 'theme' | 'white' | 'transparent';
+  textAlign?: 'left' | 'center' | 'right';
+  icon?: string | null;
+}
+
+const STUDIO_ICONS: Record<string, LucideIcon> = {
+  star: Star,
+  book: BookOpen,
+  cap: GraduationCap,
+  shield: ShieldCheck,
+  sparkles: Sparkles
+};
+
 interface StudioTemplatePreviewProps {
   spec: StudioTemplateSpec;
   data: StudioData;
   theme?: DesignTheme;
+  overrides?: StudioOverrides;
 }
 
 /** Render satu template studio pada ukuran fisik aslinya (mm), berbasis CSS murni. */
-export function StudioTemplatePreview({ spec, data, theme: themeProp }: StudioTemplatePreviewProps) {
+export function StudioTemplatePreview(props: StudioTemplatePreviewProps) {
+  const Icon = props.overrides?.icon ? STUDIO_ICONS[props.overrides.icon] : null;
+  return (
+    <div style={{ position: 'relative', width: 'fit-content' }}>
+      <StudioTemplateInner {...props} />
+      {Icon && (
+        <Icon
+          aria-hidden
+          className="pointer-events-none absolute top-[4%] right-[5%] h-[10%] w-auto"
+          style={{ color: studioTheme(props.spec).accent }}
+        />
+      )}
+    </div>
+  );
+}
+
+function StudioTemplateInner({ spec, data, theme: themeProp, overrides }: StudioTemplatePreviewProps) {
   const theme = themeProp ?? studioTheme(spec);
   const W = spec.widthMm;
   const H = spec.heightMm;
   const hPx = H * 3.7795;
   const isGradient = spec.layout === 'modern' || theme.id === 'glassmorphism' || theme.id === 'gradientModern' || theme.id === 'contemporaryCreative';
-  const background = isGradient
-    ? `linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`
-    : theme.background;
+  const themedBackground =
+    theme.id === 'glassmorphism'
+      ? `radial-gradient(circle at 85% 12%, rgba(255,255,255,0.35), transparent 42%), radial-gradient(circle at 8% 90%, rgba(92,200,242,0.45), transparent 45%), linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`
+      : theme.id === 'islamicModern'
+        ? `repeating-conic-gradient(from 45deg, transparent 0deg 18deg, rgba(212,175,55,0.08) 18deg 19deg), ${theme.background}`
+        : theme.id === 'futuristicDigital'
+          ? `repeating-linear-gradient(0deg, transparent 0px, transparent 3px, rgba(92,200,242,0.05) 3px, rgba(92,200,242,0.05) 4px), linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`
+          : isGradient
+            ? `linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`
+            : theme.background;
+  const background =
+    overrides?.backgroundMode === 'white'
+      ? '#ffffff'
+      : overrides?.backgroundMode === 'transparent'
+        ? 'transparent'
+        : themedBackground;
   const lightText = isGradient || theme.id === 'luxuryGold' || theme.id === 'futuristicDigital';
   const ink = lightText && spec.layout !== 'modern' ? theme.text : theme.text;
   const muted = lightText && spec.layout !== 'modern' ? theme.muted : theme.muted;
@@ -37,7 +82,14 @@ export function StudioTemplatePreview({ spec, data, theme: themeProp }: StudioTe
     color: ink,
     fontFamily: CARD_FONTS[theme.font].stack,
     borderRadius: `${theme.radius}px`,
-    border: `0.4mm solid ${theme.border}`
+    border: `0.4mm solid ${theme.border}`,
+    textAlign: overrides?.textAlign,
+    boxShadow: theme.id === 'luxuryGold' ? `inset 0 0 0 1.2mm ${theme.accent}` : undefined,
+    backgroundImage:
+      overrides?.backgroundMode === 'transparent'
+        ? 'repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%)'
+        : undefined,
+    backgroundSize: overrides?.backgroundMode === 'transparent' ? '6mm 6mm' : undefined
   };
 
   const qrSize = Math.round(Math.min(W, H) * 3.7795 * 0.34);

@@ -27,6 +27,7 @@
     "@types/jsbarcode": "^3.11.4",
     "@zxing/browser": "^0.2.1",
     "bcryptjs": "^3.0.3",
+    "html-to-image": "^1.11.13",
     "idb": "^8.0.4",
     "jsbarcode": "^3.12.3",
     "jsqr": "^1.4.0",

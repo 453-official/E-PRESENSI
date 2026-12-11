@@ -68,6 +68,10 @@ export type CardFont =
   | 'robotoMono'
   | 'ibmPlexMono'
   | 'merriweather'
+  | 'inter'
+  | 'openSans'
+  | 'jakarta'
+  | 'nunitoSans'
   | 'custom';
 export type PageFormat = 'A4' | 'F4' | 'Letter';
 export type PageOrientation = 'portrait' | 'landscape';
@@ -295,6 +299,10 @@ export const CARD_FONTS: Record<CardFont, { label: string; stack: string; group:
   robotoMono: { label: 'Roboto Mono (Google)', stack: "'Roboto Mono', monospace", group: 'Monospace' },
   ibmPlexMono: { label: 'IBM Plex Mono (Google)', stack: "'IBM Plex Mono', monospace", group: 'Monospace' },
   merriweather: { label: 'Merriweather (Google)', stack: "'Merriweather', Georgia, serif", group: 'Serif' },
+  inter: { label: 'Inter (Google)', stack: "'Inter', ui-sans-serif, system-ui, sans-serif", group: 'Sans-serif' },
+  openSans: { label: 'Open Sans (Google)', stack: "'Open Sans', Arial, sans-serif", group: 'Sans-serif' },
+  jakarta: { label: 'Plus Jakarta Sans (Google)', stack: "'Plus Jakarta Sans', 'Inter', ui-sans-serif, sans-serif", group: 'Sans-serif' },
+  nunitoSans: { label: 'Nunito Sans (Google)', stack: "'Nunito Sans', 'Nunito', sans-serif", group: 'Sans-serif' },
   custom: { label: 'Font sendiri…', stack: 'Verdana, Geneva, sans-serif', group: 'Khusus' }
 };
 
@@ -325,6 +333,10 @@ export interface TextStyle {
   offsetY: number;       // mm
   bold: boolean;
   italic: boolean;
+  letterSpacing: number; // em
+  lineHeight: number;
+  uppercase: boolean;
+  underline: boolean;
 }
 
 export interface CustomTextItem {
@@ -440,18 +452,18 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
     extra3: '#475569'
   },
   textStyles: {
-    schoolName: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
-    title: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: true, italic: false },
-    name: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: true, italic: false },
-    nis: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
-    nisn: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
-    className: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
-    codeLabel: { fontSize: 0, rotation: 0, align: 'center', offsetX: 0, offsetY: 0, bold: false, italic: false },
-    payload: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
-    footer: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
-    extra1: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
-    extra2: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false },
-    extra3: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false }
+    schoolName: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
+    title: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: true, italic: false, letterSpacing: 0.04, lineHeight: 1.2, uppercase: false, underline: false },
+    name: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: true, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
+    nis: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
+    nisn: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
+    className: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
+    codeLabel: { fontSize: 0, rotation: 0, align: 'center', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
+    payload: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
+    footer: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
+    extra1: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
+    extra2: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
+    extra3: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false }
   },
   customTexts: [],
   titleFontSize: 11,
@@ -1095,6 +1107,10 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
       offsetY: numberIn(sv.offsetY, -80, 80, sb.offsetY),
       bold: boolOr(sv.bold, sb.bold),
       italic: boolOr(sv.italic, sb.italic),
+      letterSpacing: numberIn(sv.letterSpacing, 0, 0.5, sb.letterSpacing),
+      lineHeight: numberIn(sv.lineHeight, 0.8, 2.5, sb.lineHeight),
+      uppercase: boolOr(sv.uppercase, sb.uppercase),
+      underline: boolOr(sv.underline, sb.underline),
     };
   }
 
@@ -1347,7 +1363,7 @@ export function cardTextColor(template: CardTemplate, element: CardTextElement):
 
 /** Gaya posisi/rotasi/ukuran per elemen teks. */
 export function cardTextStyle(template: CardTemplate, element: CardTextElement): TextStyle {
-  return template.textStyles?.[element] ?? { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false };
+  return template.textStyles?.[element] ?? { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false };
 }
 
 export function customTextFontStack(item: CustomTextItem): string {

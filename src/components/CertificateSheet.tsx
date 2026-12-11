@@ -1,6 +1,7 @@
 import { QRCodeSVG } from 'qrcode.react';
 import {
   CERT_FONTS,
+  CERT_SIZES,
   type CertBlockId,
   type CertificateSigner,
   type CertificateTemplate
@@ -45,9 +46,10 @@ export function CertificateSheet({
   certNumber,
   certDate
 }: CertificateSheetProps) {
-  const landscape = template.orientation !== 'portrait';
-  const widthMm = landscape ? 297 : 210;
-  const heightMm = landscape ? 210 : 297;
+  const certSize = CERT_SIZES[template.sizeId] ?? CERT_SIZES['a4-landscape'];
+  const widthMm = certSize.widthMm;
+  const heightMm = certSize.heightMm;
+  const landscape = widthMm >= heightMm;
   const signers = template.signers.length > 0 ? template.signers : [DEFAULT_SIGNER];
   const variables = {
     ...cardTextVariables({ schoolName, student, classNameLabel }),

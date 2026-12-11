@@ -2,6 +2,15 @@ export type CertBackgroundStyle = 'solid' | 'gradient';
 export type CertBorderStyle = 'double' | 'single' | 'none';
 export type CertFontKey = 'serifElegan' | 'sansModern' | 'klasik' | 'tulisTangan';
 export type CertOrientation = 'landscape' | 'portrait';
+export type CertSizeId = 'a4-landscape' | 'a4-portrait' | 'f4-landscape' | 'f4-portrait' | 'a5-portrait';
+
+export const CERT_SIZES: Record<CertSizeId, { label: string; widthMm: number; heightMm: number }> = {
+  'a4-landscape': { label: 'A4 Lanskap · 297×210', widthMm: 297, heightMm: 210 },
+  'a4-portrait': { label: 'A4 Potret · 210×297', widthMm: 210, heightMm: 297 },
+  'f4-landscape': { label: 'F4 Lanskap · 330×215', widthMm: 330, heightMm: 215 },
+  'f4-portrait': { label: 'F4 Potret · 215×330', widthMm: 215, heightMm: 330 },
+  'a5-portrait': { label: 'A5 Potret · 148×210', widthMm: 148, heightMm: 210 }
+};
 export type CertSignerMode = 'image' | 'qr' | 'script';
 export type CertKopLayout = 'center' | 'left' | 'right';
 export type CertBlockId = 'header' | 'title' | 'subtitle' | 'name' | 'body' | 'closing' | 'signers';
@@ -65,6 +74,7 @@ export interface CertificateTemplate {
   logoSizeMm: number;
   fontKey: CertFontKey;
   orientation: CertOrientation;
+  sizeId: CertSizeId;
   kopLayout: CertKopLayout;
   textColor: string;
   mutedTextColor: string;
@@ -96,6 +106,7 @@ export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplate = {
   logoSizeMm: 18,
   fontKey: 'serifElegan',
   orientation: 'landscape',
+  sizeId: 'a4-landscape',
   kopLayout: 'center',
   textColor: '#0f172a',
   mutedTextColor: '#52607a',
@@ -204,6 +215,11 @@ export function normalizeCertificateTemplate(
     logoSizeMm: numberIn(value.logoSizeMm, 8, 40, DEFAULT_CERTIFICATE_TEMPLATE.logoSizeMm),
     fontKey: oneOf(value.fontKey, Object.keys(CERT_FONTS) as CertFontKey[], 'serifElegan'),
     orientation: oneOf(value.orientation, ['landscape', 'portrait'] as const, DEFAULT_CERTIFICATE_TEMPLATE.orientation),
+    sizeId: oneOf(
+      value.sizeId,
+      ['a4-landscape', 'a4-portrait', 'f4-landscape', 'f4-portrait', 'a5-portrait'] as const,
+      (value.orientation === 'portrait' ? 'a4-portrait' : 'a4-landscape') as CertSizeId
+    ),
     kopLayout: oneOf(value.kopLayout, ['center', 'left', 'right'] as const, DEFAULT_CERTIFICATE_TEMPLATE.kopLayout),
     textColor: colorOr(value.textColor, DEFAULT_CERTIFICATE_TEMPLATE.textColor),
     mutedTextColor: colorOr(value.mutedTextColor, DEFAULT_CERTIFICATE_TEMPLATE.mutedTextColor),

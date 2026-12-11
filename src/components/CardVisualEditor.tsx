@@ -1202,7 +1202,11 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
             </div>
           </Field>
         </div>
-        <div className="flex gap-4 text-sm text-slate-700">
+        <div className="grid grid-cols-2 gap-2">
+          {numberRow('Letter spacing (em)', st.letterSpacing, (v) => commitUpdate(patchTextStyle(id, { letterSpacing: clamp(v, 0, 0.5) })), 0, 0.5, 0.01)}
+          {numberRow('Line height', st.lineHeight, (v) => commitUpdate(patchTextStyle(id, { lineHeight: clamp(v, 0.8, 2.5) })), 0.8, 2.5, 0.05)}
+        </div>
+        <div className="flex flex-wrap gap-4 text-sm text-slate-700">
           <label className="flex items-center gap-1.5">
             <input
               type="checkbox"
@@ -1220,6 +1224,24 @@ export function CardVisualEditor({ template, update, onClose, sample, schoolName
               className="h-4 w-4 accent-brand-700"
             />{' '}
             Miring
+          </label>
+          <label className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={st.uppercase}
+              onChange={(event) => commitUpdate(patchTextStyle(id, { uppercase: event.target.checked }))}
+              className="h-4 w-4 accent-brand-700"
+            />{' '}
+            Huruf besar
+          </label>
+          <label className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={st.underline}
+              onChange={(event) => commitUpdate(patchTextStyle(id, { underline: event.target.checked }))}
+              className="h-4 w-4 accent-brand-700"
+            />{' '}
+            Garis bawah
           </label>
         </div>
         <p className="text-xs text-slate-500">Geser objek langsung di kanvas untuk mengubah posisi. Seret kotak pojok untuk ukuran huruf, lingkaran atas untuk rotasi.</p>

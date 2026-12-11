@@ -476,7 +476,16 @@ export const STUDIO_TEMPLATES: StudioTemplateSpec[] = [
   t('dash-rekap-guru', 'Rekap Guru', 'dashboard', 'elegantProfessional', 100, 70, 'dashboard', 'Ringkasan data guru.'),
   t('dash-status-presensi', 'Status Presensi', 'dashboard', 'futuristicDigital', 100, 70, 'dashboard', 'Status presensi futuristik.'),
   t('dash-keterlambatan', 'Informasi Keterlambatan', 'dashboard', 'colorfulEducation', 100, 70, 'dashboard', 'Info keterlambatan ceria.'),
-  t('dash-pengumuman', 'Kartu Pengumuman', 'dashboard', 'gradientModern', 100, 70, 'dashboard', 'Pengumuman gradasi modern.')
+  t('dash-pengumuman', 'Kartu Pengumuman', 'dashboard', 'gradientModern', 100, 70, 'dashboard', 'Pengumuman gradasi modern.'),
+  // Kartu presensi tambahan
+  t('presensi-tendik', 'Kartu Presensi Tendik', 'kartu', 'corporatePremium', 85.6, 53.98, 'minimal', 'Presensi tenaga kependidikan korporat.'),
+  t('presensi-scan', 'Kartu Scan QR Code', 'kartu', 'futuristicDigital', 85.6, 53.98, 'modern', 'Kartu scan QR futuristik untuk titik presensi.'),
+  t('presensi-barcode', 'Kartu Barcode', 'kartu', 'swissTypography', 85.6, 53.98, 'minimal', 'Kartu barcode Swiss minimalis.'),
+  // Dashboard tambahan
+  t('dash-ringkasan-harian', 'Ringkasan Kehadiran Harian', 'dashboard', 'cleanInstitutional', 100, 70, 'dashboard', 'Ringkasan harian sekilas.'),
+  t('dash-kalender', 'Kalender Kegiatan', 'dashboard', 'academicExcellence', 100, 70, 'dashboard', 'Kalender kegiatan akademik.'),
+  t('dash-notifikasi', 'Kartu Notifikasi', 'dashboard', 'geometricModern', 100, 70, 'dashboard', 'Notifikasi ringkas berkartu.'),
+  t('dash-info-pengguna', 'Informasi Pengguna', 'dashboard', 'elegantProfessional', 100, 70, 'dashboard', 'Profil pengguna elegan.')
 ];
 
 export function studioTemplateById(id: string): StudioTemplateSpec | undefined {

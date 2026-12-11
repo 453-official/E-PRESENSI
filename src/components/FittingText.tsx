@@ -18,6 +18,9 @@ interface FittingTextProps {
   sizeOverride?: number;
   /** Penanda objek untuk editor visual. */
   dataObj?: string;
+  lineHeight?: number;
+  textTransform?: string;
+  textDecoration?: string;
 }
 
 /**
@@ -39,7 +42,10 @@ export function FittingText({
   offsetXmm = 0,
   offsetYmm = 0,
   sizeOverride = 0,
-  dataObj
+  dataObj,
+  lineHeight,
+  textTransform,
+  textDecoration
 }: FittingTextProps) {
   const innerRef = useRef<HTMLDivElement>(null);
   const base = sizeOverride > 0 ? sizeOverride : baseSize;
@@ -77,7 +83,9 @@ export function FittingText({
           fontStyle: italic ? 'italic' : undefined,
           letterSpacing,
           textAlign,
-          lineHeight: 1.2,
+          lineHeight: lineHeight ?? 1.2,
+          textTransform,
+          textDecoration,
           whiteSpace: 'pre-wrap',
           overflowWrap: 'anywhere',
           wordBreak: 'break-word',

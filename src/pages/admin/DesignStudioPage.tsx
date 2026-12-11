@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, ImagePlus, Printer, Search, Star, Upload } from 'lucide-react';
-import { StudioTemplatePreview } from '../../components/StudioTemplatePreview';
+import { Download, EyeOff, ImagePlus, Printer, Search, Star, Upload } from 'lucide-react';
+import { toJpeg, toPng, toSvg } from 'html-to-image';
+import { StudioTemplatePreview, type StudioOverrides } from '../../components/StudioTemplatePreview';
 import {
   Button,
   Card,
@@ -24,6 +25,7 @@ import {
   STUDIO_PAPER_SIZES,
   STUDIO_TEMPLATES,
   STUDIO_THEMES,
+  studioTemplateById,
   studioTheme,
   type StudioCategory,
   type StudioData,
@@ -71,7 +73,9 @@ function StudioPrintSheet({
   copies,
   layout,
   paperId,
-  cutMarks
+  cutMarks,
+  overrides,
+  customPaper
 }: {
   spec: StudioTemplateSpec;
   data: StudioData;
@@ -79,6 +83,8 @@ function StudioPrintSheet({
   layout: 'exact' | 'grid';
   paperId: string;
   cutMarks: boolean;
+  overrides?: StudioOverrides;
+  customPaper?: { widthMm: number; heightMm: number };
 }) {
   const theme = studioTheme(spec);
   if (layout === 'exact') {
@@ -92,7 +98,7 @@ function StudioPrintSheet({
             className="print-page"
             style={{ width: `${spec.widthMm}mm`, height: `${spec.heightMm}mm`, breakAfter: page === pages.length - 1 ? 'auto' : 'page' }}
           >
-            <StudioTemplatePreview spec={spec} data={data} theme={theme} />
+            <StudioTemplatePreview spec={spec} data={data} theme={theme} overrides={overrides} />
           </div>
         ))}
       </div>,
@@ -100,7 +106,7 @@ function StudioPrintSheet({
     );
   }
 
-  const paper = STUDIO_PAPER_SIZES.find((item) => item.id === paperId) ?? STUDIO_PAPER_SIZES[1];
+  const paper = customPaper ?? STUDIO_PAPER_SIZES.find((item) => item.id === paperId) ?? STUDIO_PAPER_SIZES[1];
   const margin = 10;
   const gap = 3;
   const usableW = Math.max(10, paper.widthMm - margin * 2);
@@ -154,7 +160,7 @@ function StudioPrintSheet({
               }}
             >
               <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-                <StudioTemplatePreview spec={spec} data={data} theme={theme} />
+                <StudioTemplatePreview spec={spec} data={data} theme={theme} overrides={overrides} />
               </div>
             </div>
           ))}
@@ -186,7 +192,9 @@ export function DesignStudioPage() {
   const [favorites, setFavorites] = useState<string[]>(() => loadJson<string[]>(FAVORITES_KEY, []));
   const [myTemplates, setMyTemplates] = useState<MyStudioTemplate[]>(() => loadJson<MyStudioTemplate[]>(MY_TEMPLATES_KEY, []));
 
-  const [spec, setSpec] = useState<StudioTemplateSpec>(STUDIO_TEMPLATES[0]);
+  const [spec, setSpec] = useState<StudioTemplateSpec>(
+    () => studioTemplateById(loadJson<string>('presensi-studio-default-v1', '')) ?? STUDIO_TEMPLATES[0]
+  );
   const [studioData, setStudioData] = useState<StudioData>({ ...DEFAULT_STUDIO_DATA, org: schoolName });
   const [mode, setMode] = useState<'manual' | 'siswa' | 'guru'>('manual');
   const [studentId, setStudentId] = useState('');
@@ -195,6 +203,15 @@ export function DesignStudioPage() {
   const [printLayout, setPrintLayout] = useState<'exact' | 'grid'>('exact');
   const [paperId, setPaperId] = useState('a4');
   const [cutMarks, setCutMarks] = useState(true);
+  const [overrides, setOverrides] = useState<StudioOverrides>({ backgroundMode: 'theme', textAlign: 'left', icon: null });
+  const [hiddenIds, setHiddenIds] = useState<string[]>(() => loadJson<string[]>('presensi-studio-hidden-v1', []));
+  const [defaultId, setDefaultId] = useState<string>(() => loadJson<string>('presensi-studio-default-v1', ''));
+  const [historyEntries, setHistoryEntries] = useState<Array<{ at: string; action: string; detail: string }>>(() =>
+    loadJson('presensi-studio-history-v1', [])
+  );
+  const [paperW, setPaperW] = useState(210);
+  const [paperH, setPaperH] = useState(297);
+  const exportRef = useRef<HTMLDivElement>(null);
   const [saveName, setSaveName] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -229,10 +246,11 @@ export function DesignStudioPage() {
       if (orientationFilter === 'portrait' && item.heightMm < item.widthMm) return false;
       if (sizeFilter !== 'semua' && sizeGroup(item) !== sizeFilter) return false;
       if (favOnly && !favorites.includes(item.id)) return false;
+      if (hiddenIds.includes(item.id)) return false;
       if (q && !`${item.name} ${item.description} ${CATEGORY_LABELS[item.category]}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [category, themeFilter, orientationFilter, sizeFilter, search, favorites, favOnly]);
+  }, [category, themeFilter, orientationFilter, sizeFilter, search, favorites, favOnly, hiddenIds]);
 
   const activeStudents = useMemo(() => (data?.students ?? []).filter((s) => s.is_active), [data]);
   const selectedStudent = activeStudents.find((s) => s.id === studentId) ?? activeStudents[0] ?? null;
@@ -321,6 +339,54 @@ export function DesignStudioPage() {
     reader.readAsDataURL(file);
   };
 
+  const logHistory = (action: string, detail: string) => {
+    setHistoryEntries((prev) => {
+      const next = [{ at: new Date().toISOString(), action, detail }, ...prev].slice(0, 50);
+      saveJson('presensi-studio-history-v1', next);
+      return next;
+    });
+  };
+
+  const toggleHidden = (id: string) => {
+    setHiddenIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+      saveJson('presensi-studio-hidden-v1', next);
+      return next;
+    });
+  };
+
+  const setDefaultTemplate = (id: string) => {
+    const next = defaultId === id ? '' : id;
+    setDefaultId(next);
+    saveJson('presensi-studio-default-v1', next);
+    logHistory(next ? 'default' : 'hapus-default', id);
+  };
+
+  const exportImage = async (kind: 'png' | 'jpeg' | 'svg') => {
+    const node = exportRef.current;
+    if (!node) return;
+    try {
+      const options = {
+        pixelRatio: 3,
+        cacheBust: true,
+        backgroundColor: overrides.backgroundMode === 'transparent' ? undefined : '#ffffff'
+      };
+      const url =
+        kind === 'png'
+          ? await toPng(node, options)
+          : kind === 'jpeg'
+            ? await toJpeg(node, { ...options, quality: 0.92 })
+            : await toSvg(node, options);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${spec.id}.${kind === 'jpeg' ? 'jpg' : kind}`;
+      link.click();
+      logHistory(`ekspor-${kind}`, spec.name);
+    } catch {
+      setMsg('Ekspor gambar gagal di perangkat ini. Gunakan Cetak → Simpan sebagai PDF.');
+    }
+  };
+
   const saveMyTemplate = () => {
     const name = saveName.trim() || `${spec.name} (salinan saya)`;
     const entry: MyStudioTemplate = {
@@ -334,6 +400,7 @@ export function DesignStudioPage() {
     saveJson(MY_TEMPLATES_KEY, next);
     setSaveName('');
     setMsg(`Template "${name}" tersimpan di Template Saya.`);
+    logHistory('simpan', name);
   };
 
   const applyMyTemplate = (entry: MyStudioTemplate) => {
@@ -341,6 +408,7 @@ export function DesignStudioPage() {
     setStudioData({ ...DEFAULT_STUDIO_DATA, ...entry.data });
     setMode('manual');
     setMsg(`Template "${entry.name}" diterapkan.`);
+    logHistory('pakai', entry.name);
   };
 
   const duplicateMyTemplate = (entry: MyStudioTemplate) => {
@@ -350,12 +418,14 @@ export function DesignStudioPage() {
     ];
     setMyTemplates(next);
     saveJson(MY_TEMPLATES_KEY, next);
+    logHistory('duplikat', entry.name);
   };
 
   const deleteMyTemplate = (id: string) => {
     const next = myTemplates.filter((item) => item.id !== id);
     setMyTemplates(next);
     saveJson(MY_TEMPLATES_KEY, next);
+    logHistory('hapus', myTemplates.find((item) => item.id === id)?.name ?? id);
   };
 
   const downloadJson = (filename: string, payload: unknown) => {
@@ -388,10 +458,12 @@ export function DesignStudioPage() {
           setMyTemplates(next);
           saveJson(MY_TEMPLATES_KEY, next);
           setMsg(`${valid.length} template diimpor.`);
+          logHistory('impor', `${valid.length} template`);
         } else if (parsed.spec && parsed.data) {
           setSpec({ ...parsed.spec });
           setStudioData({ ...DEFAULT_STUDIO_DATA, ...parsed.data });
           setMsg('Konfigurasi diimpor ke designer.');
+          logHistory('impor', 'konfigurasi designer');
         } else {
           setMsg('Berkas JSON tidak dikenali.');
         }
@@ -558,6 +630,29 @@ export function DesignStudioPage() {
                         >
                           <Star className="h-4 w-4" fill={favorites.includes(item.id) ? 'currentColor' : 'none'} />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setDefaultTemplate(item.id)}
+                          aria-pressed={defaultId === item.id}
+                          title="Jadikan template default saat halaman dibuka"
+                          aria-label={`Jadikan ${item.name} template default`}
+                          className={`rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+                            defaultId === item.id
+                              ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30'
+                              : 'text-slate-500 ring-1 ring-slate-200 hover:text-brand-700'
+                          }`}
+                        >
+                          {defaultId === item.id ? 'Default' : 'Default?'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleHidden(item.id)}
+                          title="Sembunyikan dari galeri"
+                          aria-label={`Sembunyikan ${item.name} dari galeri`}
+                          className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                        >
+                          <EyeOff className="h-4 w-4" />
+                        </button>
                         {isActive && <span className="text-[11px] font-semibold text-brand-700">Sedang dipakai</span>}
                       </div>
                     </div>
@@ -646,6 +741,7 @@ export function DesignStudioPage() {
                         <SelectInput value={studioData.idLabel} onChange={(event) => patchData({ idLabel: event.target.value })}>
                           <option>NIS</option>
                           <option>NISN</option>
+                          <option>NIPD</option>
                           <option>NIPD</option>
                           <option>NUPTK</option>
                           <option>NIK</option>
@@ -737,6 +833,48 @@ export function DesignStudioPage() {
                   </div>
                 </div>
                 <div>
+                  <p className="mb-1.5 text-xs font-semibold text-slate-700">Latar, perataan & ikon</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field label="Latar">
+                      <SelectInput
+                        value={overrides.backgroundMode}
+                        onChange={(event) =>
+                          setOverrides((prev) => ({ ...prev, backgroundMode: event.target.value as typeof prev.backgroundMode }))
+                        }
+                      >
+                        <option value="theme">Tema</option>
+                        <option value="white">Putih polos</option>
+                        <option value="transparent">Transparan</option>
+                      </SelectInput>
+                    </Field>
+                    <Field label="Perataan teks">
+                      <SelectInput
+                        value={overrides.textAlign}
+                        onChange={(event) =>
+                          setOverrides((prev) => ({ ...prev, textAlign: event.target.value as typeof prev.textAlign }))
+                        }
+                      >
+                        <option value="left">Kiri</option>
+                        <option value="center">Tengah</option>
+                        <option value="right">Kanan</option>
+                      </SelectInput>
+                    </Field>
+                    <Field label="Ikon dekorasi">
+                      <SelectInput
+                        value={overrides.icon ?? ''}
+                        onChange={(event) => setOverrides((prev) => ({ ...prev, icon: event.target.value || null }))}
+                      >
+                        <option value="">Tanpa ikon</option>
+                        <option value="star">Bintang</option>
+                        <option value="book">Buku</option>
+                        <option value="cap">Toga</option>
+                        <option value="shield">Perisai</option>
+                        <option value="sparkles">Kilau</option>
+                      </SelectInput>
+                    </Field>
+                  </div>
+                </div>
+                <div>
                   <p className="mb-1.5 text-xs font-semibold text-slate-700">Cetak</p>
                   <div className="grid grid-cols-2 gap-2">
                     <Field label="Jumlah salinan">
@@ -764,8 +902,19 @@ export function DesignStudioPage() {
                               {paper.label}
                             </option>
                           ))}
+                        <option value="custom">Custom…</option>
                         </SelectInput>
                       </Field>
+                    {paperId === 'custom' && (
+                      <>
+                        <Field label="Lebar kertas (mm)">
+                          <TextInput type="number" min={50} max={600} value={paperW} onChange={(event) => setPaperW(Math.max(50, Number(event.target.value) || 210))} />
+                        </Field>
+                        <Field label="Tinggi kertas (mm)">
+                          <TextInput type="number" min={50} max={600} value={paperH} onChange={(event) => setPaperH(Math.max(50, Number(event.target.value) || 297))} />
+                        </Field>
+                      </>
+                    )}
                       <label className="flex items-end gap-2 pb-2 text-sm text-slate-700">
                         <input type="checkbox" checked={cutMarks} onChange={(e) => setCutMarks(e.target.checked)} className="h-4 w-4 accent-brand-700" />
                         Garis potong
@@ -815,13 +964,24 @@ export function DesignStudioPage() {
                     className="absolute top-0 left-0 origin-top-left shadow-lg"
                     style={{ transform: `scale(${previewScale})` }}
                   >
-                    <StudioTemplatePreview spec={spec} data={effectiveData} theme={theme} />
+                    <StudioTemplatePreview spec={spec} data={effectiveData} theme={theme} overrides={overrides} />
                   </div>
                 </div>
               </div>
               <Button className="mt-3 w-full" onClick={() => window.print()}>
                 <Printer className="h-4 w-4" aria-hidden /> Cetak
               </Button>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                <Button variant="secondary" onClick={() => void exportImage('png')}>
+                  PNG
+                </Button>
+                <Button variant="secondary" onClick={() => void exportImage('jpeg')}>
+                  JPG
+                </Button>
+                <Button variant="secondary" onClick={() => void exportImage('svg')}>
+                  SVG
+                </Button>
+              </div>
               <p className="mt-2 text-xs text-slate-500">
                 PDF tersedia lewat dialog cetak browser (“Simpan sebagai PDF”) dengan ukuran halaman mengikuti template/{paperId.toUpperCase()}.
               </p>
@@ -872,10 +1032,55 @@ export function DesignStudioPage() {
                 <Download className="h-4 w-4" aria-hidden /> Ekspor template saya (JSON)
               </Button>
             )}
+                      {hiddenIds.length > 0 && (
+              <div className="mt-5 border-t border-slate-100 pt-4">
+                <p className="text-sm font-bold text-slate-800">Template bawaan tersembunyi</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {hiddenIds.map((id) => {
+                    const item = studioTemplateById(id);
+                    return item ? (
+                      <span key={id} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-1 pr-1 pl-3 text-xs font-semibold text-slate-600">
+                        {item.name}
+                        <button type="button" onClick={() => toggleHidden(id)} className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-slate-200 hover:bg-brand-50">
+                          Tampilkan
+                        </button>
+                      </span>
+                    ) : null;
+                  })}
+                </div>
+              </div>
+            )}
+            {historyEntries.length > 0 && (
+              <div className="mt-5 border-t border-slate-100 pt-4">
+                <p className="text-sm font-bold text-slate-800">Riwayat perubahan</p>
+                <ul className="mt-2 space-y-1 text-xs text-slate-500">
+                  {historyEntries.slice(0, 8).map((entry, i) => (
+                    <li key={i} className="flex gap-2">
+                      <span className="shrink-0 font-mono">{new Date(entry.at).toLocaleString('id-ID')}</span>
+                      <span>
+                        <b className="text-slate-700">{entry.action}</b> — {entry.detail}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </Card>
         </div>
       )}
-      <StudioPrintSheet spec={spec} data={effectiveData} copies={copies} layout={printLayout} paperId={paperId} cutMarks={cutMarks} />
+      <div ref={exportRef} aria-hidden className="pointer-events-none absolute -left-[10000px] top-0">
+        <StudioTemplatePreview spec={spec} data={effectiveData} theme={theme} overrides={overrides} />
+      </div>
+      <StudioPrintSheet
+        spec={spec}
+        data={effectiveData}
+        copies={copies}
+        layout={printLayout}
+        paperId={paperId}
+        cutMarks={cutMarks}
+        overrides={overrides}
+        customPaper={paperId === 'custom' ? { widthMm: paperW, heightMm: paperH } : undefined}
+      />
     </>
   );
 }

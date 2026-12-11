@@ -33,6 +33,7 @@ import type { CertificateRow, StudentAchievementRow } from '../../lib/types';
 import {
   CERTIFICATE_PRESETS,
   CERT_FONTS,
+  CERT_SIZES,
   loadCertificateTemplate,
   saveCertificateTemplate,
   type CertificateSigner,
@@ -145,7 +146,7 @@ function ToggleRow({
 function CertificatePrintSheet(props: CertificateSheetProps) {
   return createPortal(
     <div className="print-sheet-root">
-      <style>{`@page { size: ${props.template.orientation === 'portrait' ? '210mm 297mm' : '297mm 210mm'}; margin: 0; }`}</style>
+      <style>{`@page { size: ${CERT_SIZES[props.template.sizeId].widthMm}mm ${CERT_SIZES[props.template.sizeId].heightMm}mm; margin: 0; }`}</style>
       <CertificateSheet {...props} />
     </div>,
     document.body
@@ -731,10 +732,31 @@ export function CertificatesPage() {
                 <Field label="Orientasi sertifikat">
                   <SelectInput
                     value={template.orientation}
-                    onChange={(event) => update({ orientation: event.target.value as typeof template.orientation })}
+                    onChange={(event) =>
+                      update({
+                        orientation: event.target.value as typeof template.orientation,
+                        sizeId: event.target.value === 'landscape' ? 'a4-landscape' : 'a4-portrait'
+                      })
+                    }
                   >
                     <option value="landscape">Lanskap (horizontal)</option>
                     <option value="portrait">Potret (vertikal)</option>
+                  </SelectInput>
+                </Field>
+                <Field label="Ukuran sertifikat">
+                  <SelectInput
+                    value={template.sizeId}
+                    onChange={(event) => {
+                      const sizeId = event.target.value as typeof template.sizeId;
+                      const dims = CERT_SIZES[sizeId];
+                      update({ sizeId, orientation: dims.widthMm >= dims.heightMm ? 'landscape' : 'portrait' });
+                    }}
+                  >
+                    {Object.entries(CERT_SIZES).map(([id, size]) => (
+                      <option key={id} value={id}>
+                        {size.label}
+                      </option>
+                    ))}
                   </SelectInput>
                 </Field>
                 <Field label="Tata letak kop lembaga" hint="Posisi logo dan nama sekolah di kepala piagam.">
@@ -933,7 +955,12 @@ export function CertificatesPage() {
                     type="button"
                     role="tab"
                     aria-selected={template.orientation === orientation}
-                    onClick={() => update({ orientation })}
+                    onClick={() =>
+                    update({
+                      orientation,
+                      sizeId: orientation === 'landscape' ? 'a4-landscape' : 'a4-portrait'
+                    })
+                  }
                     className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                       template.orientation === orientation
                         ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30'
@@ -967,7 +994,7 @@ export function CertificatesPage() {
               </div>
             </div>
             <p className="mt-1.5 text-xs text-slate-500">
-              Ukuran cetak A4 {template.orientation === 'portrait' ? 'potret (210 × 297 mm)' : 'lanskap (297 × 210 mm)'}{' '}
+              Ukuran cetak {CERT_SIZES[template.sizeId].label}{' '}
               mengikuti bentuk ini. Gulir ke samping pada layar kecil untuk melihat keseluruhan.
             </p>
             <div ref={previewRef} className="mt-3 overflow-x-auto rounded-2xl bg-brand-900 bg-blueprint p-4 ring-1 ring-white/10">

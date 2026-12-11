@@ -167,6 +167,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
           offsetXmm={s.offsetX}
           offsetYmm={s.offsetY}
           sizeOverride={s.fontSize}
+              lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
           fontWeight={s.bold ? 700 : undefined}
           italic={s.italic}
         />
@@ -247,6 +248,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
                 offsetXmm={s.offsetX}
                 offsetYmm={s.offsetY}
                 sizeOverride={s.fontSize}
+              lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
               />
             ); })()}
           </div>
@@ -261,13 +263,13 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             color={textColor('title')}
             fontWeight={s.bold ? 800 : 400}
             italic={s.italic}
-            letterSpacing="0.04em"
             maxHeight={space.titleHeight}
             textAlign={s.align}
             rotation={s.rotation}
             offsetXmm={s.offsetX}
             offsetYmm={s.offsetY}
             sizeOverride={s.fontSize}
+              lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
           />
         ); })()}
 
@@ -306,6 +308,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
                 offsetXmm={s.offsetX}
                 offsetYmm={s.offsetY}
                 sizeOverride={s.fontSize}
+              lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
               />
             ); })()}
             {template.showNis && (() => { const s = styleOf('nis'); return (
@@ -321,6 +324,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
                 offsetXmm={s.offsetX}
                 offsetYmm={s.offsetY}
                 sizeOverride={s.fontSize}
+              lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
                 fontWeight={s.bold ? 700 : undefined}
                 italic={s.italic}
               />
@@ -338,6 +342,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
                 offsetXmm={s.offsetX}
                 offsetYmm={s.offsetY}
                 sizeOverride={s.fontSize}
+              lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
                 fontWeight={s.bold ? 700 : undefined}
                 italic={s.italic}
               />
@@ -357,6 +362,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
                 offsetXmm={s.offsetX}
                 offsetYmm={s.offsetY}
                 sizeOverride={s.fontSize}
+              lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
               />
             ); })()}
           </div>
@@ -378,6 +384,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             offsetXmm={s.offsetX}
             offsetYmm={s.offsetY}
             sizeOverride={s.fontSize}
+              lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
             fontWeight={s.bold ? 700 : undefined}
             italic={s.italic}
           />
@@ -397,6 +404,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             offsetXmm={s.offsetX}
             offsetYmm={s.offsetY}
             sizeOverride={s.fontSize}
+              lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
             fontWeight={s.bold ? 700 : undefined}
             italic={s.italic}
           />
@@ -417,6 +425,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             offsetXmm={s.offsetX}
             offsetYmm={s.offsetY}
             sizeOverride={s.fontSize}
+              lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
             fontWeight={s.bold ? 700 : undefined}
             italic={s.italic}
           />
