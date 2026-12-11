@@ -1,5 +1,7 @@
 import { todayInJakarta } from './time';
 import type { Student } from './types';
+import { boolOr, colorOr, numberIn, oneOf, textOr } from './templateUtils';
+import { readText, writeText } from './storage';
 
 export type CardSizePreset =
   | 'id-card'
@@ -542,7 +544,6 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   strokes: []
 };
 
-const HEX_COLOR = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
 /** Batas aman data URL agar tidak melebihi kuota localStorage browser. */
 export const MAX_BACKGROUND_DATA_URL = 2_500_000;
 export const MAX_FONT_DATA_URL = 1_500_000;
@@ -975,16 +976,6 @@ export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
   }
 ];
 
-function numberIn(value: unknown, min: number, max: number, fallback: number): number {
-  const parsed = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.min(max, Math.max(min, parsed));
-}
-
-function colorOr(value: unknown, fallback: string): string {
-  return typeof value === 'string' && HEX_COLOR.test(value.trim()) ? value.trim() : fallback;
-}
-
 /** Mencegah karakter yang bisa menyuntik CSS saat pengguna menulis font sendiri. */
 function fontStackOr(value: unknown, fallback: string): string {
   if (typeof value !== 'string') return fallback;
@@ -994,14 +985,6 @@ function fontStackOr(value: unknown, fallback: string): string {
     .trim()
     .slice(0, 200);
   return clean || fallback;
-}
-
-function boolOr(value: unknown, fallback: boolean): boolean {
-  return typeof value === 'boolean' ? value : fallback;
-}
-
-function textOr(value: unknown, fallback: string): string {
-  return typeof value === 'string' ? value.slice(0, 200) : fallback;
 }
 
 /** Hanya menerima tanggal ISO YYYY-MM-DD agar input tanggal perangkat aman. */
@@ -1056,10 +1039,6 @@ export function resolveCodePosition(template: CardTemplate): ResolvedCodePositio
 
 export function isHorizontalCodePosition(position: ResolvedCodePosition): boolean {
   return position === 'left' || position === 'right';
-}
-
-function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return typeof value === 'string' && allowed.includes(value as T) ? (value as T) : fallback;
 }
 
 /** Menggabungkan pengaturan tersimpan dengan bawaan, sekaligus membatasi nilai berbahaya. */
@@ -1642,7 +1621,7 @@ export function renderCardText(text: string, variables: Record<string, string>):
 export function loadCardTemplate(): CardTemplate {
   if (typeof window === 'undefined') return DEFAULT_CARD_TEMPLATE;
   try {
-    const raw = window.localStorage.getItem(CARD_TEMPLATE_STORAGE_KEY);
+    const raw = readText(CARD_TEMPLATE_STORAGE_KEY);
     if (!raw) return DEFAULT_CARD_TEMPLATE;
     return normalizeCardTemplate(JSON.parse(raw) as Partial<CardTemplate>);
   } catch {
@@ -1653,11 +1632,7 @@ export function loadCardTemplate(): CardTemplate {
 export function saveCardTemplate(template: Partial<CardTemplate> | null | undefined): CardTemplate {
   const normalized = normalizeCardTemplate(template);
   if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(CARD_TEMPLATE_STORAGE_KEY, JSON.stringify(normalized));
-    } catch {
-      // Penyimpanan penuh/terblokir tidak boleh mengganggu pratinjau dan cetak.
-    }
+    writeText(CARD_TEMPLATE_STORAGE_KEY, JSON.stringify(normalized));
   }
   return normalized;
 }

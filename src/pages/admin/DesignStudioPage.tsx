@@ -15,6 +15,7 @@ import {
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { readJson as loadJson, writeJson as saveJson, writeJson, STORAGE_KEYS } from '../../lib/storage';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
 import { getClasses, getQrCodes, getStudents, getTeachers } from '../../lib/api';
 import { studentPhotoUrl } from '../../lib/school';
@@ -32,8 +33,8 @@ import {
   type StudioTemplateSpec
 } from '../../lib/designStudio';
 
-const MY_TEMPLATES_KEY = 'presensi-studio-templates-v1';
-const FAVORITES_KEY = 'presensi-studio-favorites-v1';
+const MY_TEMPLATES_KEY = STORAGE_KEYS.studioCustomTemplates;
+const FAVORITES_KEY = STORAGE_KEYS.studioFavorites;
 const BASE = 3.7795;
 
 interface MyStudioTemplate {
@@ -43,22 +44,6 @@ interface MyStudioTemplate {
   data: StudioData;
 }
 
-function loadJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function saveJson(key: string, value: unknown) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // penyimpanan penuh diabaikan
-  }
-}
 
 function sizeGroup(spec: StudioTemplateSpec): 'kecil' | 'sedang' | 'besar' {
   const area = spec.widthMm * spec.heightMm;
@@ -193,7 +178,7 @@ export function DesignStudioPage() {
   const [myTemplates, setMyTemplates] = useState<MyStudioTemplate[]>(() => loadJson<MyStudioTemplate[]>(MY_TEMPLATES_KEY, []));
 
   const [spec, setSpec] = useState<StudioTemplateSpec>(
-    () => studioTemplateById(loadJson<string>('presensi-studio-default-v1', '')) ?? STUDIO_TEMPLATES[0]
+    () => studioTemplateById(loadJson<string>(STORAGE_KEYS.studioDefault, '')) ?? STUDIO_TEMPLATES[0]
   );
   const [studioData, setStudioData] = useState<StudioData>({ ...DEFAULT_STUDIO_DATA, org: schoolName });
   const [mode, setMode] = useState<'manual' | 'siswa' | 'guru'>('manual');
@@ -204,10 +189,10 @@ export function DesignStudioPage() {
   const [paperId, setPaperId] = useState('a4');
   const [cutMarks, setCutMarks] = useState(true);
   const [overrides, setOverrides] = useState<StudioOverrides>({ backgroundMode: 'theme', textAlign: 'left', icon: null });
-  const [hiddenIds, setHiddenIds] = useState<string[]>(() => loadJson<string[]>('presensi-studio-hidden-v1', []));
-  const [defaultId, setDefaultId] = useState<string>(() => loadJson<string>('presensi-studio-default-v1', ''));
+  const [hiddenIds, setHiddenIds] = useState<string[]>(() => loadJson<string[]>(STORAGE_KEYS.studioHidden, []));
+  const [defaultId, setDefaultId] = useState<string>(() => loadJson<string>(STORAGE_KEYS.studioDefault, ''));
   const [historyEntries, setHistoryEntries] = useState<Array<{ at: string; action: string; detail: string }>>(() =>
-    loadJson('presensi-studio-history-v1', [])
+    loadJson(STORAGE_KEYS.studioHistory, [])
   );
   const [paperW, setPaperW] = useState(210);
   const [paperH, setPaperH] = useState(297);
@@ -321,14 +306,7 @@ export function DesignStudioPage() {
 
   // Template yang sedang dipilih dibagikan ke halaman lain (mis. Kartu QR Code).
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        'presensi-studio-current-v1',
-        JSON.stringify({ spec, data: effectiveData, savedAt: Date.now() })
-      );
-    } catch {
-      // penyimpanan penuh diabaikan
-    }
+    writeJson(STORAGE_KEYS.studioCurrent, { spec, data: effectiveData, savedAt: Date.now() });
   }, [spec, effectiveData]);
 
   const selectTemplate = (item: StudioTemplateSpec) => {
@@ -367,7 +345,7 @@ export function DesignStudioPage() {
   const logHistory = (action: string, detail: string) => {
     setHistoryEntries((prev) => {
       const next = [{ at: new Date().toISOString(), action, detail }, ...prev].slice(0, 50);
-      saveJson('presensi-studio-history-v1', next);
+      saveJson(STORAGE_KEYS.studioHistory, next);
       return next;
     });
   };
@@ -375,7 +353,7 @@ export function DesignStudioPage() {
   const toggleHidden = (id: string) => {
     setHiddenIds((prev) => {
       const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
-      saveJson('presensi-studio-hidden-v1', next);
+      saveJson(STORAGE_KEYS.studioHidden, next);
       return next;
     });
   };
@@ -383,7 +361,7 @@ export function DesignStudioPage() {
   const setDefaultTemplate = (id: string) => {
     const next = defaultId === id ? '' : id;
     setDefaultId(next);
-    saveJson('presensi-studio-default-v1', next);
+    saveJson(STORAGE_KEYS.studioDefault, next);
     logHistory(next ? 'default' : 'hapus-default', id);
   };
 

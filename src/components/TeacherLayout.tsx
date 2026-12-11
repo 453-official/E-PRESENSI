@@ -22,6 +22,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { errorMessage } from '../lib/supabase';
 import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib/displayMode';
+import { readText, writeText, STORAGE_KEYS } from '../lib/storage';
 
 const nav = [
   { to: '/teacher', label: 'Beranda', icon: Home, end: true },
@@ -41,13 +42,7 @@ export function TeacherLayout() {
   const [error, setError] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return window.localStorage.getItem('presensi-sidebar-collapsed-guru') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [collapsed, setCollapsed] = useState(() => readText(STORAGE_KEYS.sidebarCollapsedGuru) === '1');
   const touchRef = useRef<{ x: number; y: number } | null>(null);
   const effectiveMode = useEffectiveMode();
   const isMobileMode = effectiveMode === 'mobile';
@@ -64,11 +59,7 @@ export function TeacherLayout() {
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
       const next = !prev;
-      try {
-        window.localStorage.setItem('presensi-sidebar-collapsed-guru', next ? '1' : '0');
-      } catch {
-        // abaikan
-      }
+      writeText(STORAGE_KEYS.sidebarCollapsedGuru, next ? '1' : '0');
       return next;
     });
   };

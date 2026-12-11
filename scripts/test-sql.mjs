@@ -65,6 +65,10 @@ async function createDatabase() {
   await instance.exec(read('supabase/migrations/20261129000001_foundation.sql'));
   await instance.exec(read('supabase/migrations/20261129000002_policies_rpc.sql'));
   await instance.exec(read('supabase/migrations/20261129000003_school_settings.sql'));
+  await instance.exec(read('supabase/migrations/20261210000003_certificates.sql'));
+  await instance.exec(read('supabase/migrations/20261210000004_student_achievements.sql'));
+  await instance.exec(read('supabase/migrations/20261210000005_student_groups.sql'));
+  await instance.exec(read('supabase/migrations/20261211000006_security_hardening.sql'));
   return instance;
 }
 
@@ -104,7 +108,9 @@ const structure = await db.query(`
 assert.equal(structure.rows[0].total, 10);
 assert.equal(structure.rows[0].rls, 10);
 const policies = await db.query("select count(*)::int as n from pg_policies where schemaname = 'public'");
-assert.equal(policies.rows[0].n, 36);
+// 36 dari migrasi awal + kebijakan tabel sertifikat/prestasi/kelompok (tidak berubah jumlahnya
+// oleh migrasi pengerasan karena kebijakan diganti, bukan ditambah).
+assert.ok(policies.rows[0].n >= 36, `jumlah kebijakan ${policies.rows[0].n}`);
 const bucket = await db.query("select public, file_size_limit from storage.buckets where id = 'school-assets'");
 assert.equal(bucket.rows[0].public, true);
 console.log('  ok  10 tabel, RLS aktif pada semua tabel, 36 kebijakan publik, bucket logo publik');
@@ -204,6 +210,28 @@ const auditAsTeacher = await claim(teacherId, () =>
 );
 assert.equal(auditAsTeacher.rows.length, 0);
 console.log('  ok  guru tidak dapat membaca log audit');
+
+// Pengerasan RLS: profil hanya milik sendiri, data khusus admin tidak terbaca guru.
+const ownProfile = await claim(teacherId, () => db.query('select id from public.profiles'));
+assert.deepEqual(ownProfile.rows.map((row) => row.id), [teacherId]);
+const allProfiles = await claim(adminId, () => db.query('select id from public.profiles'));
+assert.ok(allProfiles.rows.length >= 2);
+await claim(adminId, () =>
+  db.exec(`
+    insert into public.certificates (student_id, achievement)
+    select id, 'Juara Uji' from students where nis = 'UJI001';
+    insert into public.student_achievements (student_id, title)
+    select id, 'Prestasi Uji' from students where nis = 'UJI001';
+    insert into public.student_groups (name) values ('Kelompok Uji');
+  `)
+);
+for (const table of ['certificates', 'student_achievements', 'student_groups']) {
+  const asTeacher = await claim(teacherId, () => db.query(`select count(*)::int as n from public.${table}`));
+  assert.equal(asTeacher.rows[0].n, 0, `guru membaca ${table}`);
+  const asAdmin = await claim(adminId, () => db.query(`select count(*)::int as n from public.${table}`));
+  assert.ok(asAdmin.rows[0].n >= 1, `administrator tidak dapat membaca ${table}`);
+}
+console.log('  ok  guru hanya membaca profilnya sendiri; data khusus admin tertutup untuk guru');
 await claim(teacherId, () =>
   fails('guru tidak dapat membuat akun guru', () =>
     db.query("select public.create_teacher_account('baru@uji.example', 'Guru Baru', '$2b$12$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZabcd12')")

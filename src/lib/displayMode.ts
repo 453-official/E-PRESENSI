@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { readText, writeText, STORAGE_KEYS } from './storage';
 
 export type DeviceMode = 'auto' | 'mobile' | 'tablet' | 'desktop';
 export type OrientationMode = 'auto' | 'portrait' | 'landscape';
@@ -9,13 +10,13 @@ export interface DisplaySettings {
   orientation: OrientationMode;
 }
 
-const KEY = 'presensi-display-mode-v1';
+const KEY = STORAGE_KEYS.displayMode;
 const EVENT = 'presensi-display-changed';
 const DEFAULTS: DisplaySettings = { device: 'auto', orientation: 'auto' };
 
 export function loadDisplaySettings(): DisplaySettings {
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = readText(KEY);
     if (!raw) return DEFAULTS;
     const parsed = JSON.parse(raw) as Partial<DisplaySettings>;
     return {
@@ -32,11 +33,7 @@ export function loadDisplaySettings(): DisplaySettings {
 }
 
 export function saveDisplaySettings(next: DisplaySettings) {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // abaikan
-  }
+  writeText(KEY, JSON.stringify(next));
   window.dispatchEvent(new Event(EVENT));
 }
 

@@ -26,11 +26,9 @@
     "@supabase/supabase-js": "^2.119.2",
     "@types/jsbarcode": "^3.11.4",
     "@zxing/browser": "^0.2.1",
-    "bcryptjs": "^3.0.3",
     "html-to-image": "^1.11.13",
     "idb": "^8.0.4",
     "jsbarcode": "^3.12.3",
-    "jsqr": "^1.4.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.83.0",
     "qrcode": "^1.5.4",
@@ -53,6 +51,7 @@
     "typescript": "~5.9.3",
     "vite": "^8.4.0",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "bcryptjs": "^3.0.3"
   }
 }

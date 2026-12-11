@@ -9,10 +9,13 @@
  * (jika akun E-PRESENSI dengan email tersebut ada). Tanpa backend/service-role E-PRESENSI
  * kita tidak bisa membuat sesi Supabase E-PRESENSI secara langsung dari token portal.
  */
+// URL portal bisa dikonfigurasi lewat VITE_PORTAL_SSO_URL; nilai default = URL portal SMP 45 3.
+const PORTAL_SSO_BASE = import.meta.env.VITE_PORTAL_SSO_URL || 'https://smp45-3kdp.web.id';
+
 export const PORTAL_SSO = {
-  authorize: 'https://smp45-3kdp.web.id/api/sso/authorize',
-  token: 'https://smp45-3kdp.web.id/api/sso/token',
-  userinfo: 'https://smp45-3kdp.web.id/api/sso/userinfo',
+  authorize: `${PORTAL_SSO_BASE}/api/sso/authorize`,
+  token: `${PORTAL_SSO_BASE}/api/sso/token`,
+  userinfo: `${PORTAL_SSO_BASE}/api/sso/userinfo`,
   clientId: '78ecb84c-22c3-4ea7-bcd2-19e08c243532',
 };
 

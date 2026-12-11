@@ -7,12 +7,14 @@ import { CertificateSheet, type CertificateSheetProps } from '../../components/C
 import {
   Button,
   Card,
+  ColorField,
   EmptyState,
   ErrorBanner,
   Field,
   InfoBanner,
   LoadingState,
   Modal,
+  NumberField,
   PageHeader,
   SelectInput,
   TextInput
@@ -60,66 +62,6 @@ const ACHIEVEMENT_PRESETS = [
   { label: 'Pemenang lomba', value: 'Pemenang Lomba' },
   { label: 'Penghargaan khusus', value: 'Penghargaan Khusus' }
 ];
-
-function ColorField({
-  label,
-  value,
-  onChange
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Field label={label}>
-      <div className="flex items-center gap-2">
-        <input
-          type="color"
-          aria-label={label}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
-        />
-        <TextInput value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} />
-      </div>
-    </Field>
-  );
-}
-
-function NumberField({
-  label,
-  unit,
-  min,
-  max,
-  step = 1,
-  value,
-  onChange
-}: {
-  label: string;
-  unit?: string;
-  min: number;
-  max: number;
-  step?: number;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <Field label={unit ? `${label} (${unit})` : label}>
-      <TextInput
-        type="number"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => {
-          if (event.target.value === '') return;
-          const parsed = Number(event.target.value);
-          if (Number.isFinite(parsed)) onChange(parsed);
-        }}
-      />
-    </Field>
-  );
-}
 
 function ToggleRow({
   label,

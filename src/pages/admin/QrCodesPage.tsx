@@ -49,16 +49,19 @@ import {
   Badge,
   Button,
   Card,
+  ColorField,
   EmptyState,
   ErrorBanner,
   Field,
   InfoBanner,
   LoadingState,
   Modal,
+  NumberField,
   PageHeader,
   SelectInput,
   TextInput
 } from '../../components/ui';
+import { readJson, readText, writeJson } from '../../lib/storage';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useCardTemplate } from '../../hooks/useCardTemplate';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
@@ -156,7 +159,7 @@ interface StudioPick {
 /** Template Design Studio terakhir yang dipilih (dibagikan lewat localStorage). */
 function readStudioPick(): StudioPick | null {
   try {
-    const raw = window.localStorage.getItem(STUDIO_PICK_KEY);
+    const raw = readText(STUDIO_PICK_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StudioPick>;
     if (!parsed.spec || typeof parsed.spec.widthMm !== 'number' || typeof parsed.spec.name !== 'string') return null;
@@ -194,66 +197,6 @@ function ToggleField({
       />
       {label}
     </label>
-  );
-}
-
-function ColorField({
-  label,
-  value,
-  onChange
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Field label={label}>
-      <div className="flex items-center gap-2">
-        <input
-          type="color"
-          aria-label={label}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
-        />
-        <TextInput value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} />
-      </div>
-    </Field>
-  );
-}
-
-function NumberField({
-  label,
-  value,
-  min,
-  max,
-  step = 1,
-  unit,
-  onChange
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  unit?: string;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <Field label={unit ? `${label} (${unit})` : label}>
-      <TextInput
-        type="number"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => {
-          if (event.target.value === '') return;
-          const parsed = Number(event.target.value);
-          if (Number.isFinite(parsed)) onChange(parsed);
-        }}
-      />
-    </Field>
   );
 }
 
@@ -428,7 +371,7 @@ export function QrCodesPage() {
   const historySkipRef = useRef(false);
   const [myPresets, setMyPresets] = useState<MyPreset[]>(() => {
     try {
-      const parsed = JSON.parse(window.localStorage.getItem(MY_PRESETS_KEY) ?? '[]') as unknown;
+      const parsed = readJson<unknown>(MY_PRESETS_KEY, []);
       return Array.isArray(parsed)
         ? parsed.filter(
             (item): item is MyPreset =>
@@ -694,11 +637,7 @@ export function QrCodesPage() {
 
   const persistMyPresets = (list: MyPreset[]) => {
     setMyPresets(list);
-    try {
-      window.localStorage.setItem(MY_PRESETS_KEY, JSON.stringify(list));
-    } catch {
-      // Penyimpanan penuh: model tetap berlaku selama halaman terbuka.
-    }
+    writeJson(MY_PRESETS_KEY, list);
   };
 
   const saveMyPreset = () => {

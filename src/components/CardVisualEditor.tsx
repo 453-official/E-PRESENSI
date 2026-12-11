@@ -44,7 +44,7 @@ import { imageFileToDataUrl, portraitFileToBlob } from '../lib/cardImage';
 import { SCHOOL_ASSETS_BUCKET } from '../lib/school';
 import { errorMessage, requireSupabase } from '../lib/supabase';
 import { StudentCard, type CardPrintItem } from './StudentCard';
-import { Button, Field, SelectInput, TextInput } from './ui';
+import { Badge, Button, Field, SelectInput, TextInput } from './ui';
 import {
   CARD_FONTS,
   CARD_TEXT_ELEMENTS,
@@ -2790,13 +2790,5 @@ export function CardVisualEditor({
         </aside>
       </div>
     </div>
-  );
-}
-
-function Badge({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-600/20">
-      {children}
-    </span>
   );
 }

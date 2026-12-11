@@ -1,3 +1,6 @@
+import { boolOr, colorOr, numberIn, oneOf, textOr } from './templateUtils';
+import { readText, writeText } from './storage';
+
 export type CertBackgroundStyle = 'solid' | 'gradient';
 export type CertBorderStyle = 'double' | 'single' | 'none';
 export type CertFontKey = 'serifElegan' | 'sansModern' | 'klasik' | 'tulisTangan';
@@ -132,30 +135,6 @@ export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplate = {
   }
 };
 
-const HEX_COLOR = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
-
-function numberIn(value: unknown, min: number, max: number, fallback: number): number {
-  const parsed = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.min(max, Math.max(min, parsed));
-}
-
-function colorOr(value: unknown, fallback: string): string {
-  return typeof value === 'string' && HEX_COLOR.test(value.trim()) ? value.trim() : fallback;
-}
-
-function boolOr(value: unknown, fallback: boolean): boolean {
-  return typeof value === 'boolean' ? value : fallback;
-}
-
-function textOr(value: unknown, fallback: string, max = 300): string {
-  return typeof value === 'string' ? value.slice(0, max) : fallback;
-}
-
-function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
-  return typeof value === 'string' && (options as readonly string[]).includes(value) ? (value as T) : fallback;
-}
-
 export function normalizeCertificateTemplate(
   input: Partial<CertificateTemplate> | null | undefined
 ): CertificateTemplate {
@@ -246,7 +225,7 @@ export function normalizeCertificateTemplate(
 export function loadCertificateTemplate(): CertificateTemplate {
   if (typeof window === 'undefined') return DEFAULT_CERTIFICATE_TEMPLATE;
   try {
-    const raw = window.localStorage.getItem(CERTIFICATE_STORAGE_KEY);
+    const raw = readText(CERTIFICATE_STORAGE_KEY);
     if (!raw) return DEFAULT_CERTIFICATE_TEMPLATE;
     return normalizeCertificateTemplate(JSON.parse(raw) as Partial<CertificateTemplate>);
   } catch {
@@ -258,11 +237,7 @@ export function saveCertificateTemplate(
   input: Partial<CertificateTemplate> | null | undefined
 ): CertificateTemplate {
   const normalized = normalizeCertificateTemplate(input);
-  try {
-    window.localStorage.setItem(CERTIFICATE_STORAGE_KEY, JSON.stringify(normalized));
-  } catch {
-    // Penyimpanan penuh: template tetap berlaku selama halaman terbuka.
-  }
+  writeText(CERTIFICATE_STORAGE_KEY, JSON.stringify(normalized));
   return normalized;
 }
 
