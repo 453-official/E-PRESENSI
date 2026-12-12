@@ -18,7 +18,9 @@ import {
   Circle,
   Copy,
   Eraser,
+  BoxSelect,
   Expand,
+  History as HistoryIcon,
   Eye,
   Image as ImageIcon,
   EyeOff,
@@ -42,6 +44,7 @@ import {
   Undo2
 } from 'lucide-react';
 import { imageFileToDataUrl, portraitFileToBlob } from '../lib/cardImage';
+import { formatDateTimeJakarta } from '../lib/time';
 import { SCHOOL_ASSETS_BUCKET } from '../lib/school';
 import { errorMessage, requireSupabase } from '../lib/supabase';
 import { StudentCard, type CardPrintItem } from './StudentCard';
@@ -58,6 +61,9 @@ import {
   pasteTemplateObjects,
   removeTemplateObjects,
   type TemplateObjectClipboard,
+  freeObjectZ,
+  groupTemplateObjects,
+  ungroupTemplateObjects,
   cardTextFontStack,
   customTextFontStack,
   type CardFont,
@@ -253,7 +259,9 @@ export function CardVisualEditor({
   const selected = selectedIds[selectedIds.length - 1] ?? null;
   const [guides, setGuides] = useState({ v: false, h: false });
   const [inlineEdit, setInlineEdit] = useState<null | { id: string; anchor: string }>(null);
-  const [toolMode, setToolMode] = useState<'select' | 'brush' | 'eraser'>('select');
+  const [toolMode, setToolMode] = useState<'select' | 'brush' | 'eraser' | 'marquee'>('select');
+  const [layerQuery, setLayerQuery] = useState('');
+  const [marquee, setMarquee] = useState<null | { startX: number; startY: number; currentX: number; currentY: number }>(null);
   const [brushColor, setBrushColor] = useState('#1e4fd6');
   const [brushWidth, setBrushWidth] = useState(1.5);
   const [livePoints, setLivePoints] = useState<Array<{ x: number; y: number }>>([]);
@@ -276,13 +284,27 @@ export function CardVisualEditor({
   const [side, setSide] = useState<'front' | 'back'>('front');
   const [bgBusy, setBgBusy] = useState(false);
   const [dropActive, setDropActive] = useState(false);
-  const [tab, setTab] = useState<'properti' | 'layer' | 'tambah' | 'aset'>('properti');
+  const [tab, setTab] = useState<'properti' | 'layer' | 'tambah' | 'aset' | 'riwayat'>('properti');
   const [assetTab, setAssetTab] = useState<'template' | 'model' | 'siswa' | 'kelompok' | 'cetak'>('model');
   const [showGrid, setShowGrid] = useState(true);
   const [snapOn, setSnapOn] = useState(true);
   const [locked, setLocked] = useState<string[]>([]);
   const [past, setPast] = useState<string[]>([]);
   const [future, setFuture] = useState<string[]>([]);
+  const [checkpoints, setCheckpoints] = useState<Array<{ id: string; name: string; time: string; json: string }>>(() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('presensi-editor-checkpoints-v1') ?? '[]') as unknown;
+      return Array.isArray(parsed)
+        ? parsed.filter(
+            (item): item is { id: string; name: string; time: string; json: string } =>
+              !!item && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string' && typeof (item as { json?: unknown }).json === 'string'
+          )
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const [checkpointName, setCheckpointName] = useState('');
   const [rects, setRects] = useState<Record<string, Rect>>({});
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [codeDelta, setCodeDelta] = useState({ x: 0, y: 0 });
@@ -480,6 +502,80 @@ export function CardVisualEditor({
     shapes: (template.shapes ?? []).map((shape) => (shape.id === shapeId ? { ...shape, ...patch } : shape))
   });
 
+  type FreeKind = 'custom' | 'shape' | 'image' | 'stroke';
+  const FREE_RANK: Record<FreeKind, number> = { shape: 0, image: 1, custom: 2, stroke: 3 };
+
+  /** Semua objek bebas terurut dari belakang ke depan menurut z terpadu. */
+  const freeObjectEntries = () => {
+    const entries: Array<{ id: string; kind: FreeKind; z: number; rank: number; index: number }> = [];
+    (template.shapes ?? []).forEach((item, index) =>
+      entries.push({ id: `shape:${item.id}`, kind: 'shape', z: freeObjectZ(item.z, 30), rank: FREE_RANK.shape, index })
+    );
+    (template.images ?? []).forEach((item, index) =>
+      entries.push({ id: `image:${item.id}`, kind: 'image', z: freeObjectZ(item.z, 30), rank: FREE_RANK.image, index })
+    );
+    (template.customTexts ?? []).forEach((item, index) =>
+      entries.push({ id: `custom:${item.id}`, kind: 'custom', z: freeObjectZ(item.z, 50), rank: FREE_RANK.custom, index })
+    );
+    (template.strokes ?? []).forEach((item, index) =>
+      entries.push({ id: `stroke:${item.id}`, kind: 'stroke', z: freeObjectZ(item.z, 60), rank: FREE_RANK.stroke, index })
+    );
+    return entries.sort((a, b) => a.z - b.z || a.rank - b.rank || a.index - b.index);
+  };
+
+  const groupIdOf = (id: string): string | undefined => {
+    const kind = kindOf(id);
+    if (kind === 'custom') return (template.customTexts ?? []).find((item) => `custom:${item.id}` === id)?.groupId;
+    if (kind === 'shape') return (template.shapes ?? []).find((item) => `shape:${item.id}` === id)?.groupId;
+    if (kind === 'image') return (template.images ?? []).find((item) => `image:${item.id}` === id)?.groupId;
+    if (kind === 'stroke') return (template.strokes ?? []).find((item) => `stroke:${item.id}` === id)?.groupId;
+    return undefined;
+  };
+
+  /** Seleksi untuk satu objek: seluruh grupnya bila objek termasuk grup. */
+  const selectionForObject = (id: string): string[] => {
+    const gid = groupIdOf(id);
+    if (!gid) return [id];
+    return freeObjectEntries()
+      .filter((entry) => groupIdOf(entry.id) === gid)
+      .map((entry) => entry.id);
+  };
+
+  /** Naik/turunkan satu objek bebas melintasi jenis objek lain menurut z terpadu. */
+  const moveFreeObject = (defId: string, dir: 1 | -1) => {
+    if (side === 'back') return;
+    const entries = freeObjectEntries();
+    const idx = entries.findIndex((entry) => entry.id === defId);
+    if (idx < 0) return;
+    const own = entries[idx];
+    const neighbor = entries[idx + dir];
+    if (!neighbor) return;
+    const changes = new Map<string, number>();
+    if (own.z === neighbor.z) changes.set(own.id, neighbor.z + dir);
+    else {
+      changes.set(own.id, neighbor.z);
+      changes.set(neighbor.id, own.z);
+    }
+    const withZ = <T extends { id: string; z?: number }>(items: T[] | undefined, prefix: string) =>
+      (items ?? []).map((item) =>
+        changes.has(`${prefix}:${item.id}`) ? { ...item, z: changes.get(`${prefix}:${item.id}`) } : item
+      );
+    const patch: Partial<CardTemplate> = {};
+    if ([...changes.keys()].some((id) => id.startsWith('custom:'))) {
+      patch.customTexts = withZ(template.customTexts, 'custom') as CustomTextItem[];
+    }
+    if ([...changes.keys()].some((id) => id.startsWith('shape:'))) {
+      patch.shapes = withZ(template.shapes, 'shape') as CardShapeItem[];
+    }
+    if ([...changes.keys()].some((id) => id.startsWith('image:'))) {
+      patch.images = withZ(template.images, 'image') as CardImageItem[];
+    }
+    if ([...changes.keys()].some((id) => id.startsWith('stroke:'))) {
+      patch.strokes = withZ(template.strokes, 'stroke') as CardStroke[];
+    }
+    commitUpdate(patch);
+  };
+
   const buildMover = (mid: string): Mover => {
     const mkind = kindOf(mid);
     const st = mkind === 'text' ? template.textStyles[mid as CardTextElement] : null;
@@ -511,8 +607,9 @@ export function CardVisualEditor({
     if (locked.includes(id)) return;
     if (toolMode !== 'select') return;
     event.stopPropagation();
-    if (!selectedIds.includes(id)) setSelectedIds([id]);
-    const moverIds = selectedIds.includes(id) ? selectedIds : [id];
+    const expandedSelection = selectionForObject(id);
+    if (!selectedIds.includes(id)) setSelectedIds(expandedSelection);
+    const moverIds = selectedIds.includes(id) ? selectedIds : expandedSelection;
     const movers = moverIds.filter((mid) => !locked.includes(mid)).map(buildMover);
     const kind = kindOf(id);
     const elementId = id as CardTextElement;
@@ -838,6 +935,17 @@ export function CardVisualEditor({
 
   const onViewportPointerDown = (event: ReactPointerEvent) => {
     if (pointersRef.current.size >= 2) return;
+    if (toolMode === 'marquee') {
+      const rect = viewportRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setMarquee({
+        startX: event.clientX - rect.left,
+        startY: event.clientY - rect.top,
+        currentX: event.clientX - rect.left,
+        currentY: event.clientY - rect.top
+      });
+      return;
+    }
     if (toolMode === 'brush') {
       const pt = screenToMm(event.clientX, event.clientY);
       if (pt) {
@@ -884,6 +992,7 @@ export function CardVisualEditor({
       const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
       if (!pinchRef.current) {
         dragRef.current = null;
+        setMarquee(null);
         const vp = viewportRef.current;
         const rect = vp?.getBoundingClientRect();
         if (!rect) return;
@@ -909,6 +1018,12 @@ export function CardVisualEditor({
           nz
         )
       );
+      return;
+    }
+    if (marquee) {
+      const rect = viewportRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setMarquee({ ...marquee, currentX: event.clientX - rect.left, currentY: event.clientY - rect.top });
       return;
     }
     if (drawingRef.current) {
@@ -960,6 +1075,33 @@ export function CardVisualEditor({
   const onViewportPointerUp = (event: ReactPointerEvent) => {
     pointersRef.current.delete(event.pointerId);
     if (pointersRef.current.size < 2) pinchRef.current = null;
+    if (marquee) {
+      const rect = viewportRef.current?.getBoundingClientRect();
+      const current = marquee;
+      setMarquee(null);
+      if (rect) {
+        const toMmX = (px: number) => (px - pan.x) / zoom / BASE;
+        const toMmY = (py: number) => (py - pan.y) / zoom / BASE;
+        const x1 = Math.min(toMmX(current.startX), toMmX(current.currentX));
+        const x2 = Math.max(toMmX(current.startX), toMmX(current.currentX));
+        const y1 = Math.min(toMmY(current.startY), toMmY(current.currentY));
+        const y2 = Math.max(toMmY(current.startY), toMmY(current.currentY));
+        const hits = defs
+          .filter((def) => def.visible && rects[def.id])
+          .filter((def) => {
+            const r = rects[def.id];
+            const rx1 = r.x / BASE;
+            const ry1 = r.y / BASE;
+            const rx2 = (r.x + r.w) / BASE;
+            const ry2 = (r.y + r.h) / BASE;
+            return rx1 < x2 && rx2 > x1 && ry1 < y2 && ry2 > y1;
+          })
+          .map((def) => def.id);
+        setSelectedIds(event.shiftKey ? [...new Set([...selectedIds, ...hits])] : hits);
+        if (hits.length > 0) setTab('properti');
+        return;
+      }
+    }
     if (drawingRef.current) {
       const drawing = drawingRef.current;
       drawingRef.current = null;
@@ -1139,6 +1281,21 @@ export function CardVisualEditor({
     }
   };
 
+  const groupSelectedObjects = () => {
+    const grouped = groupTemplateObjects(template, selectedIds);
+    if (!grouped) return;
+    commitUpdate(grouped.patch);
+    setSelectedIds(
+      selectedIds.filter(
+        (id) => id.startsWith('custom:') || id.startsWith('shape:') || id.startsWith('image:') || id.startsWith('stroke:')
+      )
+    );
+  };
+
+  const ungroupSelectedObjects = () => {
+    commitUpdate(ungroupTemplateObjects(template, selectedIds));
+  };
+
   /** Salin objek terpilih ke clipboard internal editor; kembalikan true bila ada yang tersalin. */
   const copySelectedObjects = (cut = false): boolean => {
     if (selectedIds.length === 0) return false;
@@ -1180,6 +1337,10 @@ export function CardVisualEditor({
         return;
       }
       if (inField) return;
+      if (event.key === 'Escape') {
+        setMarquee(null);
+        return;
+      }
       if (side !== 'back' && (event.ctrlKey || event.metaKey)) {
         const keyName = event.key.toLowerCase();
         if (keyName === 'a') {
@@ -1207,6 +1368,12 @@ export function CardVisualEditor({
             event.preventDefault();
             pasteCopiedObjects();
           }
+          return;
+        }
+        if (keyName === 'g') {
+          event.preventDefault();
+          if (event.shiftKey) ungroupSelectedObjects();
+          else groupSelectedObjects();
           return;
         }
       }
@@ -2453,7 +2620,21 @@ export function CardVisualEditor({
             >
               Sebar vertikal
             </button>
+                        <button
+              type="button"
+              onClick={groupSelectedObjects}
+              className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-100"
+            >
+              Grupkan
+            </button>
             <button
+              type="button"
+              onClick={ungroupSelectedObjects}
+              className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-100"
+            >
+              Lepas grup
+            </button>
+<button
               type="button"
               onClick={() => {
                 commitUpdate({
@@ -2542,18 +2723,10 @@ export function CardVisualEditor({
     );
   };
 
-  const moveShape = (shapeId: string, dir: 1 | -1) => {
-    const list = [...(template.shapes ?? [])];
-    const index = list.findIndex((item) => item.id === shapeId);
-    const target = index + dir;
-    if (index < 0 || target < 0 || target >= list.length) return;
-    [list[index], list[target]] = [list[target], list[index]];
-    commitUpdate({ shapes: list });
-  };
-
   const duplicateShape = (shape: CardShapeItem) => {
     const copy: CardShapeItem = {
       ...shape,
+      groupId: undefined,
       id: `shape-${Date.now()}`,
       x: clamp(shape.x + 4, 0, 300),
       y: clamp(shape.y + 4, 0, 300)
@@ -2562,18 +2735,10 @@ export function CardVisualEditor({
     setSelectedIds([`shape:${copy.id}`]);
   };
 
-  const moveImage = (imageId: string, dir: 1 | -1) => {
-    const list = [...(template.images ?? [])];
-    const index = list.findIndex((item) => item.id === imageId);
-    const target = index + dir;
-    if (index < 0 || target < 0 || target >= list.length) return;
-    [list[index], list[target]] = [list[target], list[index]];
-    commitUpdate({ images: list });
-  };
-
   const duplicateImage = (image: CardImageItem) => {
     const copy: CardImageItem = {
       ...image,
+      groupId: undefined,
       id: `img-${Date.now()}`,
       x: clamp(image.x + 4, 0, 300),
       y: clamp(image.y + 4, 0, 300)
@@ -2683,18 +2848,10 @@ export function CardVisualEditor({
     setTab('properti');
   };
 
-  const moveCustom = (customId: string, dir: 1 | -1) => {
-    const list = [...(template.customTexts ?? [])];
-    const index = list.findIndex((item) => item.id === customId);
-    const target = index + dir;
-    if (index < 0 || target < 0 || target >= list.length) return;
-    [list[index], list[target]] = [list[target], list[index]];
-    commitUpdate({ customTexts: list });
-  };
-
   const duplicateCustom = (ct: CustomTextItem) => {
     const copy: CustomTextItem = {
       ...ct,
+      groupId: undefined,
       id: `ct-${Date.now()}`,
       x: clamp(ct.x + 4, 0, 150),
       y: clamp(ct.y + 4, 0, 120)
@@ -2724,6 +2881,20 @@ export function CardVisualEditor({
     setTab('properti');
   };
 
+  /** Urutan tampil layer: elemen tetap dulu, lalu objek bebas dari paling depan (z tertinggi). */
+  const layerDefs = (() => {
+    const defsById = new Map(defs.map((def) => [def.id, def]));
+    const free = freeObjectEntries()
+      .map((entry) => defsById.get(entry.id))
+      .filter((def): def is ObjDef => !!def)
+      .reverse();
+    const fixed = defs.filter((def) => def.kind !== 'custom' && def.kind !== 'shape' && def.kind !== 'image' && def.kind !== 'stroke');
+    return [...fixed, ...free];
+  })();
+  const visibleLayerDefs = layerDefs.filter(
+    (def) => !layerQuery.trim() || def.label.toLowerCase().includes(layerQuery.trim().toLowerCase())
+  );
+
   const layersContent = (
     <div className="space-y-1.5">
       {side === 'back' && (
@@ -2732,13 +2903,24 @@ export function CardVisualEditor({
           Depan/Belakang di atas.
         </p>
       )}
-      {defs.map((def) => {
+      <input
+        value={layerQuery}
+        onChange={(event) => setLayerQuery(event.target.value)}
+        placeholder="Cari layer…"
+        aria-label="Cari layer"
+        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800"
+      />
+      {layerQuery.trim() && visibleLayerDefs.length === 0 && (
+        <p className="text-xs text-slate-500">Tidak ada layer yang cocok.</p>
+      )}
+      {visibleLayerDefs.map((def) => {
         const isSelected = selectedIds.includes(def.id);
         const isLocked = locked.includes(def.id);
         const ct = def.kind === 'custom' ? (template.customTexts ?? []).find((item) => `custom:${item.id}` === def.id) : undefined;
         const shape = def.kind === 'shape' ? (template.shapes ?? []).find((item) => `shape:${item.id}` === def.id) : undefined;
         const image = def.kind === 'image' ? (template.images ?? []).find((item) => `image:${item.id}` === def.id) : undefined;
         const stroke = def.kind === 'stroke' ? (template.strokes ?? []).find((item) => `stroke:${item.id}` === def.id) : undefined;
+        const groupId = ct?.groupId ?? shape?.groupId ?? image?.groupId ?? stroke?.groupId;
         return (
           <div
             key={def.id}
@@ -2749,20 +2931,23 @@ export function CardVisualEditor({
             <button
               type="button"
               onClick={() => {
-                setSelectedIds([def.id]);
+                setSelectedIds(selectionForObject(def.id));
                 setTab('properti');
               }}
               className="min-w-0 flex-1 truncate text-left text-xs font-semibold"
               title={def.label}
             >
               {def.label}
+              {groupId && (
+                <span className="ml-1 rounded bg-brand-100 px-1 py-px text-[9px] font-bold text-brand-800">GRUP</span>
+              )}
             </button>
             {ct && (
               <>
-                <button type="button" aria-label="Naikkan layer" title="Naikkan layer" onClick={() => moveCustom(ct.id, 1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Naikkan layer" title="Naikkan layer" onClick={() => moveFreeObject(`custom:${ct.id}`, 1)} className="rounded p-1 hover:bg-white/15">
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" aria-label="Turunkan layer" title="Turkan layer" onClick={() => moveCustom(ct.id, -1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Turunkan layer" title="Turkan layer" onClick={() => moveFreeObject(`custom:${ct.id}`, -1)} className="rounded p-1 hover:bg-white/15">
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
                 <button type="button" aria-label="Duplikat teks" title="Duplikat" onClick={() => duplicateCustom(ct)} className="rounded p-1 hover:bg-white/15">
@@ -2784,10 +2969,10 @@ export function CardVisualEditor({
             )}
             {shape && (
               <>
-                <button type="button" aria-label="Naikkan layer bentuk" title="Naikkan layer" onClick={() => moveShape(shape.id, 1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Naikkan layer bentuk" title="Naikkan layer" onClick={() => moveFreeObject(`shape:${shape.id}`, 1)} className="rounded p-1 hover:bg-white/15">
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" aria-label="Turunkan layer bentuk" title="Turunkan layer" onClick={() => moveShape(shape.id, -1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Turunkan layer bentuk" title="Turunkan layer" onClick={() => moveFreeObject(`shape:${shape.id}`, -1)} className="rounded p-1 hover:bg-white/15">
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
                 <button type="button" aria-label="Duplikat bentuk" title="Duplikat" onClick={() => duplicateShape(shape)} className="rounded p-1 hover:bg-white/15">
@@ -2809,10 +2994,10 @@ export function CardVisualEditor({
             )}
             {image && (
               <>
-                <button type="button" aria-label="Naikkan layer gambar" title="Naikkan layer" onClick={() => moveImage(image.id, 1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Naikkan layer gambar" title="Naikkan layer" onClick={() => moveFreeObject(`image:${image.id}`, 1)} className="rounded p-1 hover:bg-white/15">
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" aria-label="Turunkan layer gambar" title="Turunkan layer" onClick={() => moveImage(image.id, -1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Turunkan layer gambar" title="Turunkan layer" onClick={() => moveFreeObject(`image:${image.id}`, -1)} className="rounded p-1 hover:bg-white/15">
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
                 <button type="button" aria-label="Duplikat gambar" title="Duplikat" onClick={() => duplicateImage(image)} className="rounded p-1 hover:bg-white/15">
@@ -2833,18 +3018,26 @@ export function CardVisualEditor({
               </>
             )}
             {stroke && (
-              <button
-                type="button"
-                aria-label="Hapus goresan"
+              <>
+                <button type="button" aria-label="Naikkan layer goresan" title="Naikkan layer" onClick={() => moveFreeObject(`stroke:${stroke.id}`, 1)} className="rounded p-1 hover:bg-white/15">
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </button>
+                <button type="button" aria-label="Turunkan layer goresan" title="Turunkan layer" onClick={() => moveFreeObject(`stroke:${stroke.id}`, -1)} className="rounded p-1 hover:bg-white/15">
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Hapus goresan"
                 title="Hapus goresan"
                 onClick={() => {
                   commitUpdate({ strokes: (template.strokes ?? []).filter((item) => item.id !== stroke.id) });
-                  setSelectedIds([]);
-                }}
-                className="rounded p-1 hover:bg-white/15"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+                    setSelectedIds([]);
+                  }}
+                  className="rounded p-1 hover:bg-white/15"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -2869,6 +3062,136 @@ export function CardVisualEditor({
           </div>
         );
       })}
+    </div>
+  );
+
+  const persistCheckpoints = (next: Array<{ id: string; name: string; time: string; json: string }>) => {
+    const limited = next.slice(0, 20);
+    setCheckpoints(limited);
+    try {
+      localStorage.setItem('presensi-editor-checkpoints-v1', JSON.stringify(limited));
+    } catch {
+      // Penyimpanan lokal tidak tersedia; checkpoint hanya berlaku selama sesi ini.
+    }
+  };
+
+  const createCheckpoint = () => {
+    const name = checkpointName.trim();
+    if (!name) return;
+    persistCheckpoints([
+      { id: `cp-${Date.now()}`, name, time: new Date().toISOString(), json: JSON.stringify(template) },
+      ...checkpoints
+    ]);
+    setCheckpointName('');
+  };
+
+  const restoreCheckpoint = (json: string) => {
+    try {
+      commitUpdate(JSON.parse(json) as CardTemplate);
+      setSelectedIds([]);
+    } catch {
+      setEditorError('Checkpoint tidak dapat dipulihkan.');
+    }
+  };
+
+  const jumpToPast = (index: number) => {
+    if (index < 0 || index >= past.length) return;
+    const target = past[index];
+    setFuture((prev) => [...prev, JSON.stringify(template), ...past.slice(index + 1).reverse()]);
+    setPast(past.slice(0, index));
+    update(JSON.parse(target) as CardTemplate);
+    setSelectedIds([]);
+  };
+
+  const riwayatContent = (
+    <div className="space-y-4">
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-slate-700">Checkpoint bernama</p>
+        <div className="flex gap-1.5">
+          <div className="min-w-0 flex-1">
+            <TextInput
+              value={checkpointName}
+              onChange={(event) => setCheckpointName(event.target.value)}
+              placeholder="Nama checkpoint…"
+              aria-label="Nama checkpoint"
+            />
+          </div>
+          <Button variant="primary" onClick={createCheckpoint} disabled={!checkpointName.trim()}>
+            Simpan
+          </Button>
+        </div>
+        <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+          Checkpoint tersimpan di perangkat ini dan bisa dipulihkan kapan saja — pemulihan ikut tercatat di undo.
+        </p>
+      </div>
+      {checkpoints.length === 0 ? (
+        <p className="text-xs text-slate-500">Belum ada checkpoint.</p>
+      ) : (
+        <div className="space-y-1.5">
+          {checkpoints.map((checkpoint) => (
+            <div
+              key={checkpoint.id}
+              className="flex items-center gap-1.5 rounded-xl bg-brand-50 px-2.5 py-2 ring-1 ring-brand-200"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-brand-900">{checkpoint.name}</p>
+                <p className="text-[11px] text-slate-500">{formatDateTimeJakarta(checkpoint.time)}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => restoreCheckpoint(checkpoint.json)}
+                className="rounded-lg bg-white px-2 py-1 text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200 hover:bg-brand-100"
+              >
+                Pulihkan
+              </button>
+              <button
+                type="button"
+                aria-label={`Hapus checkpoint ${checkpoint.name}`}
+                title="Hapus checkpoint"
+                onClick={() => persistCheckpoints(checkpoints.filter((item) => item.id !== checkpoint.id))}
+                className="rounded p-1 text-rose-600 hover:bg-white"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-slate-700">Langkah undo</p>
+        {past.length === 0 ? (
+          <p className="text-xs text-slate-500">Belum ada langkah undo.</p>
+        ) : (
+          <div className="space-y-1.5">
+            {[...past].reverse().map((entry, revIdx) => {
+              const idx = past.length - 1 - revIdx;
+              return (
+                <div
+                  key={`${idx}-${entry.length}`}
+                  className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 ring-1 ring-slate-200"
+                >
+                  <p className="min-w-0 flex-1 text-xs font-semibold text-slate-700">
+                    Langkah {idx + 1}
+                    {revIdx === 0 ? ' (paling baru)' : ''}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => jumpToPast(idx)}
+                    className="rounded-lg bg-white px-2 py-1 text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200 hover:bg-brand-100"
+                  >
+                    Pulihkan ke sini
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {future.length > 0 && (
+          <p className="mt-1.5 text-[11px] text-slate-500">
+            {future.length} langkah tersedia untuk redo (Ctrl+Shift+Z).
+          </p>
+        )}
+      </div>
     </div>
   );
 
@@ -2948,7 +3271,7 @@ export function CardVisualEditor({
     </div>
   );
 
-  const tabButton = (id: 'properti' | 'layer' | 'tambah' | 'aset', label: string, Icon: typeof Layers) => (
+  const tabButton = (id: 'properti' | 'layer' | 'tambah' | 'aset' | 'riwayat', label: string, Icon: typeof Layers) => (
     <button
       key={id}
       type="button"
@@ -3042,6 +3365,17 @@ export function CardVisualEditor({
         <button type="button" onClick={() => setToolMode('select')} aria-label="Alat pilih" title="Pilih & geser objek" aria-pressed={toolMode === 'select'} className={`${toolBtn} ${toolMode === 'select' ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <MousePointer2 className="h-5 w-5" />
         </button>
+        <button
+          type="button"
+          onClick={() => setToolMode('marquee')}
+          disabled={side === 'back'}
+          aria-label="Pilih area"
+          title="Pilih area — seret di kanvas untuk memilih banyak objek sekaligus"
+          aria-pressed={toolMode === 'marquee'}
+          className={`${toolBtn} ${toolMode === 'marquee' ? 'bg-white/15 text-cyan-soft' : ''}`}
+        >
+          <BoxSelect className="h-4 w-4" />
+        </button>
         <button type="button" onClick={() => setToolMode('brush')} disabled={side === 'back'} aria-label="Kuas" title="Kuas — gambar bebas di kanvas" aria-pressed={toolMode === 'brush'} className={`${toolBtn} ${toolMode === 'brush' ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <Brush className="h-5 w-5" />
         </button>
@@ -3114,6 +3448,18 @@ export function CardVisualEditor({
             >
               Lepaskan gambar untuk menambahkan ke kartu
             </div>
+          )}
+          {marquee && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute z-40 border border-cyan-300 bg-cyan-300/20"
+              style={{
+                left: Math.min(marquee.startX, marquee.currentX),
+                top: Math.min(marquee.startY, marquee.currentY),
+                width: Math.abs(marquee.currentX - marquee.startX),
+                height: Math.abs(marquee.currentY - marquee.startY)
+              }}
+            />
           )}
           {showGrid && (
             <>
@@ -3361,7 +3707,7 @@ export function CardVisualEditor({
             </button>
           </div>
           <span className="pointer-events-none absolute top-6 left-3 rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-slate-300 sm:text-[11px]">
-            Geser area kosong · cubit/scroll untuk zoom
+            {toolMode === 'marquee' ? 'Seret di kanvas untuk memilih area · Esc untuk batal' : 'Geser area kosong · cubit/scroll untuk zoom'}
           </span>
         </section>
 
@@ -3370,17 +3716,19 @@ export function CardVisualEditor({
           {tabButton('layer', 'Layer', Layers)}
           {tabButton('aset', 'Aset', LayoutGrid)}
           {tabButton('tambah', 'Tambah', Plus)}
+          {tabButton('riwayat', 'Riwayat', HistoryIcon)}
         </div>
 
         <aside
           className={`order-3 h-[38vh] shrink-0 flex-col gap-2 overflow-y-auto border-t border-slate-200 bg-white p-3 text-slate-800 lg:order-1 lg:h-auto lg:border-r lg:border-t-0 ${
-            tab === 'layer' || tab === 'aset' ? 'flex' : 'hidden'
+            tab === 'layer' || tab === 'aset' || tab === 'riwayat' ? 'flex' : 'hidden'
           } lg:flex`}
-          aria-label={tab === 'aset' ? 'Aset desain' : 'Layers'}
+          aria-label={tab === 'aset' ? 'Aset desain' : tab === 'riwayat' ? 'Riwayat' : 'Layers'}
         >
           <div className="hidden gap-1 lg:flex">
             {tabButton('layer', 'Layer', Layers)}
             {tabButton('aset', 'Aset', LayoutGrid)}
+            {tabButton('riwayat', 'Riwayat', HistoryIcon)}
           </div>
           {tab === 'aset' ? (
             <>
@@ -3422,6 +3770,11 @@ export function CardVisualEditor({
                 {assetTab === 'cetak' && (workspace?.print ?? <p className="text-xs text-slate-500">Pengaturan cetak ada di halaman.</p>)}
               </div>
             </>
+          ) : tab === 'riwayat' ? (
+            <>
+              <p className="font-heading text-sm font-bold">Riwayat</p>
+              {riwayatContent}
+            </>
           ) : (
             <>
               <p className="font-heading text-sm font-bold">Layer</p>
@@ -3432,7 +3785,7 @@ export function CardVisualEditor({
 
         <aside
           className={`order-3 h-[38vh] shrink-0 flex-col overflow-y-auto border-t border-slate-200 bg-white lg:order-3 lg:h-auto lg:border-l lg:border-t-0 ${
-            tab === 'layer' || tab === 'aset' ? 'hidden' : 'flex'
+            tab === 'layer' || tab === 'aset' || tab === 'riwayat' ? 'hidden' : 'flex'
           } lg:flex`}
           aria-label="Properti"
         >

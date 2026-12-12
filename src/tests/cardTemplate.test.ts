@@ -26,7 +26,9 @@ import {
   rotateCardTemplate,
   collectTemplateObjects,
   pasteTemplateObjects,
-  removeTemplateObjects
+  removeTemplateObjects,
+  groupTemplateObjects,
+  ungroupTemplateObjects
 } from '../lib/cardTemplate';
 import type { Student } from '../lib/types';
 
@@ -417,5 +419,58 @@ describe('flip dan clipboard objek', () => {
     expect(patch.strokes).toHaveLength(0);
     expect(patch.customTexts).toHaveLength(1);
     expect(patch.images).toHaveLength(1);
+  });
+});
+
+describe('z-order dan grup objek', () => {
+  const base = normalizeCardTemplate({
+    ...DEFAULT_CARD_TEMPLATE,
+    customTexts: [
+      { id: 'ct-1', text: 'Halo', font: 'sans', customFont: '', color: '#111111', fontSize: 10, rotation: 0, align: 'left', x: 10, y: 5, bold: false, italic: false, visible: true }
+    ],
+    shapes: [
+      { id: 'sh-1', type: 'rect', x: 10, y: 5, widthMm: 30, heightMm: 20, rotation: 0, fill: '#1e4fd6', stroke: '#101e46', strokeWidth: 1, opacity: 1, visible: true }
+    ],
+    images: [
+      { id: 'im-1', dataUrl: 'data:image/png;base64,AA', x: 20, y: 10, widthMm: 40, heightMm: 30, rotation: 0, opacity: 1, border: false, visible: true, cropX: 50, cropY: 50 }
+    ],
+    strokes: [{ id: 'st-1', points: [{ x: 0, y: 0 }, { x: 10, y: 5 }], color: '#1e4fd6', widthMm: 1.5, opacity: 1, visible: true }]
+  });
+
+  it('memberi z bawaan per jenis dan mempertahankan z eksplisit', () => {
+    expect(base.shapes[0].z).toBe(30);
+    expect(base.images[0].z).toBe(30);
+    expect(base.customTexts[0].z).toBe(50);
+    expect(base.strokes[0].z).toBe(60);
+
+    const custom = normalizeCardTemplate({
+      ...base,
+      shapes: [{ ...base.shapes[0], z: 7 }]
+    });
+    expect(custom.shapes[0].z).toBe(7);
+  });
+
+  it('mengelompokkan minimal dua objek dan melepas seluruh grup saat ungroup', () => {
+    expect(groupTemplateObjects(base, ['custom:ct-1'])).toBeNull();
+
+    const grouped = groupTemplateObjects(base, ['custom:ct-1', 'shape:sh-1']);
+    expect(grouped).not.toBeNull();
+    const groupedTemplate = normalizeCardTemplate({ ...base, ...grouped!.patch });
+    expect(groupedTemplate.customTexts[0].groupId).toBe(grouped!.groupId);
+    expect(groupedTemplate.shapes[0].groupId).toBe(grouped!.groupId);
+    expect(groupedTemplate.images[0].groupId).toBeUndefined();
+
+    const ungrouped = ungroupTemplateObjects(groupedTemplate, ['shape:sh-1']);
+    const cleared = normalizeCardTemplate({ ...groupedTemplate, ...ungrouped });
+    expect(cleared.customTexts[0].groupId).toBeUndefined();
+    expect(cleared.shapes[0].groupId).toBeUndefined();
+  });
+
+  it('paste melepas groupId agar objek tempel tidak ikut grup asal', () => {
+    const grouped = groupTemplateObjects(base, ['custom:ct-1', 'shape:sh-1'])!;
+    const groupedTemplate = normalizeCardTemplate({ ...base, ...grouped.patch });
+    const clip = collectTemplateObjects(groupedTemplate, ['custom:ct-1']);
+    const pasted = pasteTemplateObjects(groupedTemplate, clip);
+    expect(pasted.patch.customTexts?.[1].groupId).toBeUndefined();
   });
 });

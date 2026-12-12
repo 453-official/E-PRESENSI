@@ -99,6 +99,8 @@ export interface CardShapeItem {
   visible: boolean;
   flipX?: boolean;
   flipY?: boolean;
+  z?: number;
+  groupId?: string;
 }
 
 /** Objek gambar yang bisa digeser, diubah ukuran, dan diputar di editor visual. */
@@ -115,6 +117,8 @@ export interface CardImageItem {
   visible: boolean;
   flipX?: boolean;
   flipY?: boolean;
+  z?: number;
+  groupId?: string;
   cropX: number;
   cropY: number;
 }
@@ -127,6 +131,8 @@ export interface CardStroke {
   widthMm: number;
   opacity: number;
   visible: boolean;
+  z?: number;
+  groupId?: string;
 }
 
 /** Font khusus yang diunggah admin (disimpan sebagai data URL di template). */
@@ -363,6 +369,8 @@ export interface CustomTextItem {
   visible: boolean;
   flipX?: boolean;
   flipY?: boolean;
+  z?: number;
+  groupId?: string;
 }
 
 export const CARD_TEXT_ELEMENTS: { key: CardTextElement; label: string }[] = [
@@ -1120,6 +1128,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     visible: boolOr(c?.visible, true),
     flipX: boolOr(c?.flipX, false),
     flipY: boolOr(c?.flipY, false),
+    z: numberIn(c?.z, -1000, 1000, 50),
+    groupId: typeof c?.groupId === 'string' && c.groupId ? c.groupId.slice(0, 60) : undefined,
   }));
 
   return {
@@ -1254,7 +1264,9 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
         opacity: numberIn(shape?.opacity, 0.05, 1, 1),
         visible: boolOr(shape?.visible, true),
         flipX: boolOr(shape?.flipX, false),
-        flipY: boolOr(shape?.flipY, false)
+        flipY: boolOr(shape?.flipY, false),
+        z: numberIn(shape?.z, -1000, 1000, 30),
+        groupId: typeof shape?.groupId === 'string' && shape.groupId ? shape.groupId.slice(0, 60) : undefined
       }));
     })(),
     photoBrightness: numberIn(value.photoBrightness, 50, 200, DEFAULT_CARD_TEMPLATE.photoBrightness),
@@ -1288,7 +1300,9 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
           border: boolOr(image?.border, false),
           visible: boolOr(image?.visible, true),
           flipX: boolOr(image?.flipX, false),
-          flipY: boolOr(image?.flipY, false)
+          flipY: boolOr(image?.flipY, false),
+          z: numberIn(image?.z, -1000, 1000, 30),
+          groupId: typeof image?.groupId === 'string' && image.groupId ? image.groupId.slice(0, 60) : undefined
         }))
         .filter((image) => image.dataUrl.length > 0);
     })(),
@@ -1308,7 +1322,9 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
           color: colorOr(stroke?.color, '#1e4fd6'),
           widthMm: numberIn(stroke?.widthMm, 0.3, 12, 1.5),
           opacity: numberIn(stroke?.opacity, 0.05, 1, 1),
-          visible: boolOr(stroke?.visible, true)
+          visible: boolOr(stroke?.visible, true),
+          z: numberIn(stroke?.z, -1000, 1000, 60),
+          groupId: typeof stroke?.groupId === 'string' && stroke.groupId ? stroke.groupId.slice(0, 60) : undefined
         }))
         .filter((stroke) => stroke.points.length >= 2);
     })(),
@@ -1325,6 +1341,62 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
       }
       return null;
     })()
+  };
+}
+
+/** Urutan tumpuk bawaan objek bebas (dipakai bila z belum diatur pengguna). */
+export const FREE_OBJECT_DEFAULT_Z = { shape: 30, image: 30, custom: 50, stroke: 60 } as const;
+
+export function freeObjectZ(z: number | undefined, fallback: number): number {
+  return typeof z === 'number' && Number.isFinite(z) ? z : fallback;
+}
+
+/** Kelompokkan objek bebas terpilih (minimal 2) di bawah satu groupId baru. */
+export function groupTemplateObjects(
+  template: CardTemplate,
+  ids: readonly string[]
+): { patch: Partial<CardTemplate>; groupId: string } | null {
+  const has = (prefix: string, id: string) => ids.includes(`${prefix}:${id}`);
+  const count =
+    (template.customTexts ?? []).filter((i) => has('custom', i.id)).length +
+    (template.shapes ?? []).filter((i) => has('shape', i.id)).length +
+    (template.images ?? []).filter((i) => has('image', i.id)).length +
+    (template.strokes ?? []).filter((i) => has('stroke', i.id)).length;
+  if (count < 2) return null;
+  const groupId = `grp-${Date.now()}`;
+  const tag = <T extends { id: string }>(items: T[] | undefined, prefix: string) =>
+    (items ?? []).map((item) => (has(prefix, item.id) ? { ...item, groupId } : item));
+  return {
+    groupId,
+    patch: {
+      customTexts: tag(template.customTexts, 'custom') as CustomTextItem[],
+      shapes: tag(template.shapes, 'shape') as CardShapeItem[],
+      images: tag(template.images, 'image') as CardImageItem[],
+      strokes: tag(template.strokes, 'stroke') as CardStroke[]
+    }
+  };
+}
+
+/** Lepaskan grup dari objek terpilih beserta seluruh anggota grupnya. */
+export function ungroupTemplateObjects(template: CardTemplate, ids: readonly string[]): Partial<CardTemplate> {
+  const has = (prefix: string, id: string) => ids.includes(`${prefix}:${id}`);
+  const groupIds = new Set<string>();
+  const collect = <T extends { id: string; groupId?: string }>(items: T[] | undefined, prefix: string) => {
+    for (const item of items ?? []) {
+      if (has(prefix, item.id) && item.groupId) groupIds.add(item.groupId);
+    }
+  };
+  collect(template.customTexts, 'custom');
+  collect(template.shapes, 'shape');
+  collect(template.images, 'image');
+  collect(template.strokes, 'stroke');
+  const clear = <T extends { groupId?: string }>(items: T[] | undefined) =>
+    (items ?? []).map((item) => (item.groupId && groupIds.has(item.groupId) ? { ...item, groupId: undefined } : item));
+  return {
+    customTexts: clear(template.customTexts) as CustomTextItem[],
+    shapes: clear(template.shapes) as CardShapeItem[],
+    images: clear(template.images) as CardImageItem[],
+    strokes: clear(template.strokes) as CardStroke[]
   };
 }
 
@@ -1509,24 +1581,28 @@ export function pasteTemplateObjects(
   const add = (v: number) => Math.min(300, Math.round((v + 4) * 100) / 100);
   const customTexts = clipboard.customTexts.map((item, index) => ({
     ...item,
+    groupId: undefined,
     id: `ct-${stamp}-${index}`,
     x: add(item.x),
     y: add(item.y)
   }));
   const shapes = clipboard.shapes.map((item, index) => ({
     ...item,
+    groupId: undefined,
     id: `shape-${stamp}-${index}`,
     x: add(item.x),
     y: add(item.y)
   }));
   const images = clipboard.images.map((item, index) => ({
     ...item,
+    groupId: undefined,
     id: `img-${stamp}-${index}`,
     x: add(item.x),
     y: add(item.y)
   }));
   const strokes = clipboard.strokes.map((item, index) => ({
     ...item,
+    groupId: undefined,
     id: `stroke-${stamp}-${index}`,
     points: item.points.map((pt) => ({ x: add(pt.x), y: add(pt.y) }))
   }));

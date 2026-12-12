@@ -11,6 +11,7 @@ import {
   cardTextVariables,
   customTextFontStack,
   effectiveCodeSize,
+  freeObjectZ,
   isHorizontalCodePosition,
   renderCardText,
   resolveCodePosition,
@@ -451,7 +452,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             alignItems: 'center',
             justifyContent: 'center',
             background: 'linear-gradient(160deg, #dbe7fd, #5cc8f2)',
-            zIndex: 4
+            zIndex: 40
           }}
         >
           {photoUrl ? (
@@ -497,7 +498,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
               height: `${shape.heightMm}mm`,
               transform: `rotate(${shape.rotation}deg)${shape.flipX || shape.flipY ? ` scale(${shape.flipX ? -1 : 1}, ${shape.flipY ? -1 : 1})` : ''}`,
               opacity: shape.opacity,
-              zIndex: 3,
+              zIndex: freeObjectZ(shape.z, 30),
               pointerEvents: 'none'
             }}
           >
@@ -547,7 +548,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
               border: image.border ? `0.5mm solid ${template.accentColor}` : 'none',
               boxSizing: 'border-box',
               overflow: 'hidden',
-              zIndex: 3,
+              zIndex: freeObjectZ(image.z, 30),
               pointerEvents: 'none'
             }}
           >
@@ -574,7 +575,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             className="absolute inset-0 h-full w-full"
             viewBox={`0 0 ${widthMm} ${heightMm}`}
             preserveAspectRatio="none"
-            style={{ opacity: stroke.opacity, zIndex: 6, pointerEvents: 'none' }}
+            style={{ opacity: stroke.opacity, zIndex: freeObjectZ(stroke.z, 60), pointerEvents: 'none' }}
           >
             <polyline
               points={stroke.points.map((p) => `${p.x},${p.y}`).join(' ')}
@@ -608,7 +609,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             lineHeight: 1.2,
             maxWidth: `${widthMm - ct.x - 2}mm`,
             pointerEvents: 'none',
-            zIndex: 5
+            zIndex: freeObjectZ(ct.z, 50)
           }}
         >
           {renderCardText(ct.text, variables)}
