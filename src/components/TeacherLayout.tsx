@@ -23,6 +23,7 @@ import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { errorMessage } from '../lib/supabase';
 import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib/displayMode';
 import { readText, writeText, STORAGE_KEYS } from '../lib/storage';
+import { ThemeToggle } from './ThemeToggle';
 
 const nav = [
   { to: '/teacher', label: 'Beranda', icon: Home, end: true },
@@ -196,6 +197,7 @@ export function TeacherLayout() {
         >
           <PanelLeft className="h-5 w-5" />
         </button>
+        <ThemeToggle />
         <div className="relative">
           <button
             type="button"

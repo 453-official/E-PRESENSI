@@ -27,6 +27,7 @@ import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { errorMessage } from '../lib/supabase';
 import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib/displayMode';
 import { readText, writeText, STORAGE_KEYS } from '../lib/storage';
+import { ThemeToggle } from './ThemeToggle';
 
 const nav = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -210,6 +211,7 @@ export function AdminLayout() {
         >
           <PanelLeft className="h-5 w-5" />
         </button>
+        <ThemeToggle />
         <div className="relative">
           <button
             type="button"

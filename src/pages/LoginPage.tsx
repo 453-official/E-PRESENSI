@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Button, ErrorBanner, Field, TextInput } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { emailError } from '../lib/validation';
 import { isSsoCallback, mulaiSsoPortal, selesaikanSsoCallback } from '../lib/portalSso';
@@ -128,6 +129,7 @@ export function LoginPage() {
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-slate-50">
+      <ThemeToggle className="absolute right-4 top-4 z-20 rounded-xl bg-white/85 p-2 text-brand-800 shadow-lg ring-1 ring-brand-950/10 backdrop-blur transition hover:bg-white lg:right-6 lg:top-6" />
       <div
         aria-hidden
         className="absolute inset-x-0 top-0 h-56 bg-gradient-to-br from-brand-950 via-brand-800 to-brand-600 lg:hidden"
