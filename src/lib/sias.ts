@@ -88,3 +88,74 @@ export function attendancePercent(counts: { hadir: number; sakit: number; izin: 
   const total = counts.hadir + counts.sakit + counts.izin + counts.alpa;
   return total === 0 ? 0 : Math.round((counts.hadir / total) * 100);
 }
+
+// ===== Fase 2: inventaris, agenda, pengumuman =====
+
+export type AssetCondition = 'baik' | 'rusak_ringan' | 'rusak_berat';
+
+export const ASSET_CONDITION_LABELS: Record<AssetCondition, string> = {
+  baik: 'Baik',
+  rusak_ringan: 'Rusak ringan',
+  rusak_berat: 'Rusak berat'
+};
+
+export interface SiasAsset {
+  id: string;
+  name: string;
+  category: string;
+  code: string;
+  quantity: number;
+  condition: AssetCondition;
+  location: string;
+  acquired_on: string | null;
+  note: string;
+  created_at: string;
+}
+
+export type AgendaKind = 'umum' | 'akademik' | 'rapat' | 'libur' | 'ujian' | 'kegiatan';
+
+export const AGENDA_KIND_LABELS: Record<AgendaKind, string> = {
+  umum: 'Umum',
+  akademik: 'Akademik',
+  rapat: 'Rapat',
+  libur: 'Libur',
+  ujian: 'Ujian',
+  kegiatan: 'Kegiatan'
+};
+
+export interface SiasAgenda {
+  id: string;
+  title: string;
+  kind: AgendaKind;
+  starts_on: string;
+  ends_on: string | null;
+  location: string;
+  note: string;
+  created_at: string;
+}
+
+export type AnnouncementTarget = 'semua' | 'guru' | 'siswa';
+
+export const TARGET_LABELS: Record<AnnouncementTarget, string> = {
+  semua: 'Semua',
+  guru: 'Guru',
+  siswa: 'Siswa'
+};
+
+export interface SiasAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  target: AnnouncementTarget;
+  published_on: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+/** Agenda yang belum lewat (tanggal >= hari ini), urut terdekat, maksimal `limit`. */
+export function upcomingAgenda<T extends { starts_on: string }>(items: T[], today: string, limit = 5): T[] {
+  return [...items]
+    .filter((item) => item.starts_on >= today)
+    .sort((a, b) => a.starts_on.localeCompare(b.starts_on))
+    .slice(0, limit);
+}

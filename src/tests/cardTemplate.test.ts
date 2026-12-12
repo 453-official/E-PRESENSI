@@ -50,7 +50,7 @@ import { sharpenPixels, reduceRedEyePixels, blurPixels, adjustBrightnessPixels }
 import { studioFeatureById } from '../lib/featureRegistry';
 import { booleanPathRings } from '../lib/pathBoolean';
 import { hashTemplateText, shouldApplyRemote } from '../lib/templateSync';
-import { attendancePercent, mutationStudentActive, nextLetterNumber } from '../lib/sias';
+import { attendancePercent, mutationStudentActive, nextLetterNumber, upcomingAgenda } from '../lib/sias';
 import { buildNarrativeReport } from '../lib/narrativeReport';
 import { decodeTemplateShare, encodeTemplateShare } from '../lib/templateShare';
 import { assembleBackup, isBackupData } from '../lib/backup';
@@ -1264,5 +1264,19 @@ describe('SIAS helper', () => {
   it('persentase kehadiran aman untuk total nol', () => {
     expect(attendancePercent({ hadir: 0, sakit: 0, izin: 0, alpa: 0 })).toBe(0);
     expect(attendancePercent({ hadir: 8, sakit: 1, izin: 0, alpa: 1 })).toBe(80);
+  });
+});
+
+describe('agenda SIAS', () => {
+  it('menyaring agenda lampau dan mengurutkan terdekat', () => {
+    const items = [
+      { id: 'c', starts_on: '2026-12-20' },
+      { id: 'a', starts_on: '2026-12-10' },
+      { id: 'b', starts_on: '2026-12-15' }
+    ];
+    expect(upcomingAgenda(items, '2026-12-12', 5).map((i) => i.id)).toEqual(['b', 'c']);
+    expect(upcomingAgenda(items, '2026-12-12', 1).map((i) => i.id)).toEqual(['b']);
+    expect(upcomingAgenda(items, '2026-12-10').map((i) => i.id)).toEqual(['a', 'b', 'c']);
+    expect(upcomingAgenda(items, '2027-01-01')).toEqual([]);
   });
 });

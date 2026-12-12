@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Building2, FileText, History, LibraryBig, Users } from 'lucide-react';
+import { Building2, CalendarDays, FileText, History, LibraryBig, Megaphone, Package, Users } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -20,25 +20,38 @@ import { getClasses, getStudents } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
 import {
+  AGENDA_KIND_LABELS,
+  ASSET_CONDITION_LABELS,
   EMPLOYMENT_LABELS,
   MUTATION_LABELS,
+  TARGET_LABELS,
+  upcomingAgenda,
   mutationStudentActive,
   nextLetterNumber,
   type EmploymentStatus,
   type LetterDirection,
+  type AgendaKind,
+  type AnnouncementTarget,
+  type AssetCondition,
   type MutationKind,
+  type SiasAgenda,
+  type SiasAnnouncement,
+  type SiasAsset,
   type SiasLetter,
   type SiasStaff,
   type StudentMutation
 } from '../../lib/sias';
 
-type Tab = 'ringkasan' | 'induk' | 'pegawai' | 'surat';
+type Tab = 'ringkasan' | 'induk' | 'pegawai' | 'surat' | 'inventaris' | 'agenda' | 'pengumuman';
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof Building2 }> = [
   { id: 'ringkasan', label: 'Ringkasan', icon: Building2 },
   { id: 'induk', label: 'Buku Induk', icon: LibraryBig },
   { id: 'pegawai', label: 'Kepegawaian', icon: Users },
-  { id: 'surat', label: 'Surat', icon: FileText }
+  { id: 'surat', label: 'Surat', icon: FileText },
+  { id: 'inventaris', label: 'Inventaris', icon: Package },
+  { id: 'agenda', label: 'Agenda', icon: CalendarDays },
+  { id: 'pengumuman', label: 'Pengumuman', icon: Megaphone }
 ];
 
 const MUTATION_KINDS: MutationKind[] = ['masuk', 'pindah_masuk', 'pindah_keluar', 'lulus', 'keluar'];
@@ -60,6 +73,37 @@ interface StaffForm {
   note: string;
 }
 
+interface AssetForm {
+  id: string | null;
+  name: string;
+  category: string;
+  code: string;
+  quantity: string;
+  condition: AssetCondition;
+  location: string;
+  acquired_on: string;
+  note: string;
+}
+
+interface AgendaForm {
+  id: string | null;
+  title: string;
+  kind: AgendaKind;
+  starts_on: string;
+  ends_on: string;
+  location: string;
+  note: string;
+}
+
+interface AnnouncementForm {
+  id: string | null;
+  title: string;
+  body: string;
+  target: AnnouncementTarget;
+  published_on: string;
+  is_active: boolean;
+}
+
 interface LetterForm {
   direction: LetterDirection;
   number: string;
@@ -78,22 +122,31 @@ export function SiasPage() {
 
   const { data, loading, error, reload } = useAsyncData(async () => {
     const client = requireSupabase();
-    const [students, classes, mutations, letters, staff] = await Promise.all([
+    const [students, classes, mutations, letters, staff, assets, agenda, announcements] = await Promise.all([
       getStudents(),
       getClasses(),
       client.from('student_mutations').select('*').order('effective_date', { ascending: false }),
       client.from('sias_letters').select('*').order('letter_date', { ascending: false }),
-      client.from('sias_staff').select('*').order('full_name')
+      client.from('sias_staff').select('*').order('full_name'),
+      client.from('sias_assets').select('*').order('name'),
+      client.from('sias_agenda').select('*').order('starts_on', { ascending: false }),
+      client.from('sias_announcements').select('*').order('published_on', { ascending: false })
     ]);
     if (mutations.error) throw new Error(mutations.error.message);
     if (letters.error) throw new Error(letters.error.message);
     if (staff.error) throw new Error(staff.error.message);
+    if (assets.error) throw new Error(assets.error.message);
+    if (agenda.error) throw new Error(agenda.error.message);
+    if (announcements.error) throw new Error(announcements.error.message);
     return {
       students,
       classes,
       mutations: (mutations.data ?? []) as StudentMutation[],
       letters: (letters.data ?? []) as SiasLetter[],
-      staff: (staff.data ?? []) as SiasStaff[]
+      staff: (staff.data ?? []) as SiasStaff[],
+      assets: (assets.data ?? []) as SiasAsset[],
+      agenda: (agenda.data ?? []) as SiasAgenda[],
+      announcements: (announcements.data ?? []) as SiasAnnouncement[]
     };
   }, []);
 
@@ -202,6 +255,9 @@ export function SiasPage() {
   // ---------- Surat ----------
   const [letterFilter, setLetterFilter] = useState<'all' | LetterDirection>('all');
   const [letterForm, setLetterForm] = useState<LetterForm | null>(null);
+  const [assetForm, setAssetForm] = useState<AssetForm | null>(null);
+  const [agendaForm, setAgendaForm] = useState<AgendaForm | null>(null);
+  const [announcementForm, setAnnouncementForm] = useState<AnnouncementForm | null>(null);
 
   const openLetterForm = (direction: LetterDirection) => {
     const numbers = (data?.letters ?? [])
@@ -260,6 +316,125 @@ export function SiasPage() {
     else reload();
   };
 
+  // ---------- Inventaris / Agenda / Pengumuman ----------
+  const saveAsset = async () => {
+    if (!assetForm || busy) return;
+    if (!assetForm.name.trim()) {
+      setActionError('Nama aset wajib diisi.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      const client = requireSupabase();
+      const payload = {
+        name: assetForm.name.trim(),
+        category: assetForm.category.trim() || 'lainnya',
+        code: assetForm.code.trim(),
+        quantity: Math.max(0, Math.round(Number(assetForm.quantity) || 0)),
+        condition: assetForm.condition,
+        location: assetForm.location.trim(),
+        acquired_on: assetForm.acquired_on || null,
+        note: assetForm.note.trim()
+      };
+      const result = assetForm.id
+        ? await client.from('sias_assets').update(payload).eq('id', assetForm.id)
+        : await client.from('sias_assets').insert(payload);
+      if (result.error) throw new Error(result.error.message);
+      setAssetForm(null);
+      reload();
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteAsset = async (id: string) => {
+    if (!window.confirm('Hapus aset ini?')) return;
+    setActionError(null);
+    const { error: deleteError } = await requireSupabase().from('sias_assets').delete().eq('id', id);
+    if (deleteError) setActionError(deleteError.message);
+    else reload();
+  };
+
+  const saveAgenda = async () => {
+    if (!agendaForm || busy) return;
+    if (!agendaForm.title.trim() || !agendaForm.starts_on) {
+      setActionError('Judul dan tanggal mulai agenda wajib diisi.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      const client = requireSupabase();
+      const payload = {
+        title: agendaForm.title.trim(),
+        kind: agendaForm.kind,
+        starts_on: agendaForm.starts_on,
+        ends_on: agendaForm.ends_on || null,
+        location: agendaForm.location.trim(),
+        note: agendaForm.note.trim()
+      };
+      const result = agendaForm.id
+        ? await client.from('sias_agenda').update(payload).eq('id', agendaForm.id)
+        : await client.from('sias_agenda').insert(payload);
+      if (result.error) throw new Error(result.error.message);
+      setAgendaForm(null);
+      reload();
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteAgenda = async (id: string) => {
+    if (!window.confirm('Hapus agenda ini?')) return;
+    setActionError(null);
+    const { error: deleteError } = await requireSupabase().from('sias_agenda').delete().eq('id', id);
+    if (deleteError) setActionError(deleteError.message);
+    else reload();
+  };
+
+  const saveAnnouncement = async () => {
+    if (!announcementForm || busy) return;
+    if (!announcementForm.title.trim()) {
+      setActionError('Judul pengumuman wajib diisi.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      const client = requireSupabase();
+      const payload = {
+        title: announcementForm.title.trim(),
+        body: announcementForm.body.trim(),
+        target: announcementForm.target,
+        published_on: announcementForm.published_on,
+        is_active: announcementForm.is_active
+      };
+      const result = announcementForm.id
+        ? await client.from('sias_announcements').update(payload).eq('id', announcementForm.id)
+        : await client.from('sias_announcements').insert(payload);
+      if (result.error) throw new Error(result.error.message);
+      setAnnouncementForm(null);
+      reload();
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteAnnouncement = async (id: string) => {
+    if (!window.confirm('Hapus pengumuman ini?')) return;
+    setActionError(null);
+    const { error: deleteError } = await requireSupabase().from('sias_announcements').delete().eq('id', id);
+    if (deleteError) setActionError(deleteError.message);
+    else reload();
+  };
+
   // ---------- Ringkasan ----------
   const year = todayInJakarta().slice(0, 4);
   const activeStudents = (data?.students ?? []).filter((s) => s.is_active).length;
@@ -306,6 +481,17 @@ export function SiasPage() {
                 <StatCard label="Mutasi tahun ini" value={mutationsThisYear} hint={year} />
                 <StatCard label="Surat bulan ini" value={lettersThisMonth} />
                 <StatCard label="Staf aktif" value={staffActive} hint={`${data.staff.length} tercatat`} />
+                <StatCard
+                  label="Inventaris"
+                  value={data.assets.reduce((total, asset) => total + asset.quantity, 0)}
+                  hint={`${data.assets.length} jenis aset`}
+                />
+                <StatCard label="Agenda mendatang" value={upcomingAgenda(data.agenda, todayInJakarta()).length} />
+                <StatCard
+                  label="Pengumuman aktif"
+                  value={data.announcements.filter((item) => item.is_active).length}
+                  hint={`${data.announcements.length} total`}
+                />
               </div>
               <Card>
                 <h2 className="font-semibold text-slate-900">Arsip terbaru</h2>
@@ -550,8 +736,423 @@ export function SiasPage() {
               )}
             </Card>
           )}
+
+          {tab === 'inventaris' && (
+            <Card>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-slate-900">Inventaris Sarana &amp; Prasarana</h2>
+                  <p className="mt-1 text-sm text-slate-500">Aset sekolah beserta jumlah, kondisi, dan lokasinya.</p>
+                </div>
+                <Button
+                  onClick={() =>
+                    setAssetForm({
+                      id: null,
+                      name: '',
+                      category: 'elektronik',
+                      code: '',
+                      quantity: '1',
+                      condition: 'baik',
+                      location: '',
+                      acquired_on: '',
+                      note: ''
+                    })
+                  }
+                >
+                  Tambah aset
+                </Button>
+              </div>
+              {data.assets.length === 0 ? (
+                <EmptyState title="Belum ada aset" description="Gunakan tombol Tambah aset untuk mencatat sarpras." />
+              ) : (
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full min-w-[640px] text-left text-sm">
+                    <thead className="text-xs uppercase text-slate-500">
+                      <tr>
+                        <th className="py-2">Nama</th>
+                        <th className="py-2">Kategori</th>
+                        <th className="py-2 text-center">Jumlah</th>
+                        <th className="py-2">Kondisi</th>
+                        <th className="py-2">Lokasi</th>
+                        <th className="py-2 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.assets.map((asset) => (
+                        <tr key={asset.id}>
+                          <td className="py-2 font-medium">
+                            {asset.name}
+                            {asset.code && <span className="block text-xs text-slate-400">{asset.code}</span>}
+                          </td>
+                          <td className="py-2 text-slate-500">{asset.category}</td>
+                          <td className="py-2 text-center tabular-nums">{asset.quantity}</td>
+                          <td className="py-2">
+                            <Badge
+                              tone={
+                                asset.condition === 'baik'
+                                  ? 'success'
+                                  : asset.condition === 'rusak_ringan'
+                                    ? 'warning'
+                                    : 'danger'
+                              }
+                            >
+                              {ASSET_CONDITION_LABELS[asset.condition]}
+                            </Badge>
+                          </td>
+                          <td className="py-2 text-slate-500">{asset.location || '-'}</td>
+                          <td className="py-2 text-right">
+                            <div className="flex justify-end gap-1.5">
+                              <Button
+                                variant="secondary"
+                                onClick={() =>
+                                  setAssetForm({
+                                    id: asset.id,
+                                    name: asset.name,
+                                    category: asset.category,
+                                    code: asset.code,
+                                    quantity: String(asset.quantity),
+                                    condition: asset.condition,
+                                    location: asset.location,
+                                    acquired_on: asset.acquired_on ?? '',
+                                    note: asset.note
+                                  })
+                                }
+                              >
+                                Ubah
+                              </Button>
+                              <Button variant="ghost" className="text-rose-700" onClick={() => void deleteAsset(asset.id)}>
+                                Hapus
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {tab === 'agenda' && (
+            <Card>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-slate-900">Agenda &amp; Kalender Akademik</h2>
+                  <p className="mt-1 text-sm text-slate-500">Rapat, ujian, libur, dan kegiatan sekolah.</p>
+                </div>
+                <Button
+                  onClick={() =>
+                    setAgendaForm({
+                      id: null,
+                      title: '',
+                      kind: 'umum',
+                      starts_on: todayInJakarta(),
+                      ends_on: '',
+                      location: '',
+                      note: ''
+                    })
+                  }
+                >
+                  Tambah agenda
+                </Button>
+              </div>
+              {data.agenda.length === 0 ? (
+                <EmptyState title="Belum ada agenda" description="Tambahkan agenda agar terlihat oleh seluruh pengelola." />
+              ) : (
+                <ul className="mt-3 divide-y divide-slate-100 text-sm">
+                  {data.agenda.map((item) => (
+                    <li key={item.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone="info">{AGENDA_KIND_LABELS[item.kind]}</Badge>
+                          <span className="font-medium text-slate-800">{item.title}</span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {formatDisplayDate(item.starts_on)}
+                          {item.ends_on ? ` – ${formatDisplayDate(item.ends_on)}` : ''}
+                          {item.location ? ` · ${item.location}` : ''}
+                        </p>
+                        {item.note && <p className="mt-1 text-xs text-slate-500">{item.note}</p>}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <Button
+                          variant="secondary"
+                          onClick={() =>
+                            setAgendaForm({
+                              id: item.id,
+                              title: item.title,
+                              kind: item.kind,
+                              starts_on: item.starts_on,
+                              ends_on: item.ends_on ?? '',
+                              location: item.location,
+                              note: item.note
+                            })
+                          }
+                        >
+                          Ubah
+                        </Button>
+                        <Button variant="ghost" className="text-rose-700" onClick={() => void deleteAgenda(item.id)}>
+                          Hapus
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+
+          {tab === 'pengumuman' && (
+            <Card>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-slate-900">Pengumuman Internal</h2>
+                  <p className="mt-1 text-sm text-slate-500">Informasi singkat untuk guru atau siswa di portal.</p>
+                </div>
+                <Button
+                  onClick={() =>
+                    setAnnouncementForm({
+                      id: null,
+                      title: '',
+                      body: '',
+                      target: 'semua',
+                      published_on: todayInJakarta(),
+                      is_active: true
+                    })
+                  }
+                >
+                  Tambah pengumuman
+                </Button>
+              </div>
+              {data.announcements.length === 0 ? (
+                <EmptyState title="Belum ada pengumuman" description="Tambahkan pengumuman pertama." />
+              ) : (
+                <ul className="mt-3 divide-y divide-slate-100 text-sm">
+                  {data.announcements.map((item) => (
+                    <li key={item.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone={item.is_active ? 'success' : 'neutral'}>
+                            {item.is_active ? 'Aktif' : 'Nonaktif'}
+                          </Badge>
+                          <Badge tone="info">{TARGET_LABELS[item.target]}</Badge>
+                          <span className="font-medium text-slate-800">{item.title}</span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">{formatDisplayDate(item.published_on)}</p>
+                        {item.body && <p className="mt-1 text-xs text-slate-500">{item.body}</p>}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <Button
+                          variant="secondary"
+                          onClick={() =>
+                            setAnnouncementForm({
+                              id: item.id,
+                              title: item.title,
+                              body: item.body,
+                              target: item.target,
+                              published_on: item.published_on,
+                              is_active: item.is_active
+                            })
+                          }
+                        >
+                          Ubah
+                        </Button>
+                        <Button variant="ghost" className="text-rose-700" onClick={() => void deleteAnnouncement(item.id)}>
+                          Hapus
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
         </>
       )}
+
+      {/* ---------- Inventaris modal ---------- */}
+      <Modal open={assetForm !== null} title={assetForm?.id ? 'Ubah aset' : 'Tambah aset'} onClose={() => setAssetForm(null)}>
+        {assetForm && (
+          <div className="space-y-3">
+            <Field label="Nama aset">
+              <TextInput value={assetForm.name} onChange={(event) => setAssetForm({ ...assetForm, name: event.target.value })} />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Kategori">
+                <TextInput
+                  value={assetForm.category}
+                  onChange={(event) => setAssetForm({ ...assetForm, category: event.target.value })}
+                  placeholder="elektronik / mebel / buku"
+                />
+              </Field>
+              <Field label="Kode / nomor aset">
+                <TextInput value={assetForm.code} onChange={(event) => setAssetForm({ ...assetForm, code: event.target.value })} />
+              </Field>
+              <Field label="Jumlah">
+                <TextInput
+                  type="number"
+                  min={0}
+                  value={assetForm.quantity}
+                  onChange={(event) => setAssetForm({ ...assetForm, quantity: event.target.value })}
+                />
+              </Field>
+              <Field label="Kondisi">
+                <SelectInput
+                  value={assetForm.condition}
+                  onChange={(event) => setAssetForm({ ...assetForm, condition: event.target.value as AssetCondition })}
+                >
+                  {(Object.keys(ASSET_CONDITION_LABELS) as AssetCondition[]).map((condition) => (
+                    <option key={condition} value={condition}>
+                      {ASSET_CONDITION_LABELS[condition]}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Lokasi">
+                <TextInput value={assetForm.location} onChange={(event) => setAssetForm({ ...assetForm, location: event.target.value })} />
+              </Field>
+              <Field label="Tanggal perolehan">
+                <TextInput
+                  type="date"
+                  value={assetForm.acquired_on}
+                  onChange={(event) => setAssetForm({ ...assetForm, acquired_on: event.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Catatan">
+              <TextInput value={assetForm.note} onChange={(event) => setAssetForm({ ...assetForm, note: event.target.value })} />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setAssetForm(null)}>
+                Batal
+              </Button>
+              <Button loading={busy} onClick={() => void saveAsset()}>
+                Simpan aset
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ---------- Agenda modal ---------- */}
+      <Modal open={agendaForm !== null} title={agendaForm?.id ? 'Ubah agenda' : 'Tambah agenda'} onClose={() => setAgendaForm(null)}>
+        {agendaForm && (
+          <div className="space-y-3">
+            <Field label="Judul agenda">
+              <TextInput value={agendaForm.title} onChange={(event) => setAgendaForm({ ...agendaForm, title: event.target.value })} />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Jenis">
+                <SelectInput
+                  value={agendaForm.kind}
+                  onChange={(event) => setAgendaForm({ ...agendaForm, kind: event.target.value as AgendaKind })}
+                >
+                  {(Object.keys(AGENDA_KIND_LABELS) as AgendaKind[]).map((kind) => (
+                    <option key={kind} value={kind}>
+                      {AGENDA_KIND_LABELS[kind]}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Lokasi">
+                <TextInput value={agendaForm.location} onChange={(event) => setAgendaForm({ ...agendaForm, location: event.target.value })} />
+              </Field>
+              <Field label="Mulai">
+                <TextInput
+                  type="date"
+                  value={agendaForm.starts_on}
+                  onChange={(event) => setAgendaForm({ ...agendaForm, starts_on: event.target.value })}
+                />
+              </Field>
+              <Field label="Selesai (opsional)">
+                <TextInput
+                  type="date"
+                  value={agendaForm.ends_on}
+                  onChange={(event) => setAgendaForm({ ...agendaForm, ends_on: event.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Catatan">
+              <TextInput value={agendaForm.note} onChange={(event) => setAgendaForm({ ...agendaForm, note: event.target.value })} />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setAgendaForm(null)}>
+                Batal
+              </Button>
+              <Button loading={busy} onClick={() => void saveAgenda()}>
+                Simpan agenda
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ---------- Pengumuman modal ---------- */}
+      <Modal
+        open={announcementForm !== null}
+        title={announcementForm?.id ? 'Ubah pengumuman' : 'Tambah pengumuman'}
+        onClose={() => setAnnouncementForm(null)}
+      >
+        {announcementForm && (
+          <div className="space-y-3">
+            <Field label="Judul">
+              <TextInput
+                value={announcementForm.title}
+                onChange={(event) => setAnnouncementForm({ ...announcementForm, title: event.target.value })}
+              />
+            </Field>
+            <Field label="Isi pengumuman">
+              <textarea
+                value={announcementForm.body}
+                onChange={(event) => setAnnouncementForm({ ...announcementForm, body: event.target.value })}
+                rows={4}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Sasaran">
+                <SelectInput
+                  value={announcementForm.target}
+                  onChange={(event) =>
+                    setAnnouncementForm({ ...announcementForm, target: event.target.value as AnnouncementTarget })
+                  }
+                >
+                  {(Object.keys(TARGET_LABELS) as AnnouncementTarget[]).map((target) => (
+                    <option key={target} value={target}>
+                      {TARGET_LABELS[target]}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Tanggal terbit">
+                <TextInput
+                  type="date"
+                  value={announcementForm.published_on}
+                  onChange={(event) => setAnnouncementForm({ ...announcementForm, published_on: event.target.value })}
+                />
+              </Field>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={announcementForm.is_active}
+                onChange={(event) => setAnnouncementForm({ ...announcementForm, is_active: event.target.checked })}
+                className="h-4 w-4 accent-brand-700"
+              />
+              Tampilkan (aktif)
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setAnnouncementForm(null)}>
+                Batal
+              </Button>
+              <Button loading={busy} onClick={() => void saveAnnouncement()}>
+                Simpan pengumuman
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* ---------- Mutasi modal ---------- */}
       <Modal open={mutationForm !== null} title="Catat mutasi siswa" onClose={() => setMutationForm(null)}>
