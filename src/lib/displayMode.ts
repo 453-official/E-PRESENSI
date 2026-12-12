@@ -97,9 +97,23 @@ export function resolveMode(width: number, touch: boolean): EffectiveMode {
   return 'desktop';
 }
 
+/**
+ * Lebar tata letak efektif: mode "situs desktop" di HP bisa melaporkan viewport 980 px
+ * padahal layar fisiknya sempit. Ukuran fisik layarlah yang menentukan mode perangkat.
+ */
+export function layoutWidth(viewportWidth: number, screenWidth: number, screenHeight: number): number {
+  const physicalShort =
+    screenWidth > 0 && screenHeight > 0 ? Math.min(screenWidth, screenHeight) : viewportWidth;
+  return Math.max(1, Math.min(viewportWidth, physicalShort));
+}
+
 /** Mode efektif: selalu mengikuti perangkat yang digunakan (override manual lama diabaikan). */
 export function useEffectiveMode(): EffectiveMode {
-  const width = useViewportWidth();
+  const viewportWidth = useViewportWidth();
+  const width =
+    typeof window !== 'undefined'
+      ? layoutWidth(viewportWidth, window.screen?.width ?? 0, window.screen?.height ?? 0)
+      : viewportWidth;
   const [touch, setTouch] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
   );

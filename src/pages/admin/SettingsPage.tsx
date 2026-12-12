@@ -367,7 +367,7 @@ export function SettingsPage() {
             <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold text-slate-900">Identitas sekolah</h2>
           <p className="mt-1 text-sm text-slate-500">Data ini dapat diubah oleh administrator.</p>
@@ -495,8 +495,8 @@ export function SettingsPage() {
       {tab === 'tampilan' && <DisplayModeSettings />}
 
       {tab === 'sistem' && (
-        <div className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-4">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="min-w-0 space-y-4">
           <Card>
             <h2 className="font-semibold text-slate-900">Status sistem</h2>
             <dl className="mt-3 space-y-2 text-sm">
@@ -545,7 +545,7 @@ export function SettingsPage() {
               Tempelkan kode ini di website sekolah untuk menampilkan statistik kehadiran hari ini (hanya agregat,
               tanpa data per siswa).
             </p>
-            <pre className="mt-3 overflow-x-auto rounded-xl bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-100">
+            <pre className="mt-3 max-w-full overflow-x-auto rounded-xl bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-100">
               {embedCode}
             </pre>
             <div className="mt-2 flex flex-wrap gap-2">
