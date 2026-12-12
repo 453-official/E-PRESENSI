@@ -47,20 +47,20 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'image-filters', phase: 2, title: 'Filter & penyesuaian gambar objek', status: 'tested', note: 'Preset + slider CSS; posterize/threshold via SVG pada kartu' },
   { id: 'background-lab-manual', phase: 2, title: 'Background Lab manual (kunci warna/pipet/kuas)', status: 'tested', note: 'Pratinjau checkerboard; AI tetap deferred' },
   { id: 'background-lab-ai', phase: 2, title: 'Background Lab AI (segmentasi otomatis)', status: 'deferred', note: 'Butuh layanan pemrosesan; wajib fallback lokal' },
-  { id: 'image-retouching', phase: 2, title: 'Retouching (mata merah, kulit, tajam, noise)', status: 'tested', note: 'Operasi piksel lokal; clone/healing belum' },
+  { id: 'image-retouching', phase: 2, title: 'Retouching (mata merah, kulit, tajam, noise)', status: 'tested', note: 'Mata merah/kulit/tajam/noise + kuas terang/gelap/blur/tajam/klona/sembuhkan' },
   { id: 'masking', phase: 2, title: 'Masking non-destruktif', status: 'tested', note: 'Mask grayscale per objek gambar; gambar asli utuh' },
 
   // Fase 3 — Vector & typography
   { id: 'vector-shapes-basic', phase: 3, title: 'Bentuk vektor (persegi s/d balon teks)', status: 'tested', note: '13 jenis; poligon/bintang dengan jumlah sisi diatur' },
-  { id: 'pen-bezier', phase: 3, title: 'Pen/Bezier & node editing', status: 'tested', note: 'Pena bebas halus (Catmull-Rom) + simpul seret/numerik; gagang Bezier per simpul belum' },
-  { id: 'path-operations', phase: 3, title: 'Operasi path (gabung, balik, sederhanakan, tutup)', status: 'tested', note: 'Boolean/offset belum' },
+  { id: 'pen-bezier', phase: 3, title: 'Pen/Bezier & node editing', status: 'tested', note: 'Pena bebas + gagang Bezier per simpul + simpul seret/numerik' },
+  { id: 'path-operations', phase: 3, title: 'Operasi path (gabung, balik, sederhanakan, tutup)', status: 'tested', note: 'Gabung, boolean union/irisan/potongan, balik, sederhanakan, tutup/buka' },
   { id: 'typography-basic', phase: 3, title: 'Tipografi dasar (font, ukuran, warna, rotasi, offset)', status: 'passed' },
   { id: 'text-effects', phase: 3, title: 'Efek teks (bayangan, outline, latar, coret, vertikal)', status: 'tested', note: 'Teks bebas; teks bawaan & gradasi/warp belum' },
   { id: 'font-import', phase: 3, title: 'Impor font khusus', status: 'implemented', note: 'WOFF/WOFF2/TTF/OTF maks 1,5 MB dari panel kartu' },
 
   // Fase 4 — Visual design system
-  { id: 'effects-lab', phase: 4, title: 'Effects & Filters Lab', status: 'tested', note: 'Bayangan & pendaran per objek; tumpukan efek belum' },
-  { id: 'color-gradient-studio', phase: 4, title: 'Color & Gradient Studio', status: 'tested', note: 'Preset gradasi, sudut, harmoni & palet dari gambar, rasio kontras' },
+  { id: 'effects-lab', phase: 4, title: 'Effects & Filters Lab', status: 'tested', note: 'Bayangan & pendaran + preset efek per objek; tumpukan efek belum' },
+  { id: 'color-gradient-studio', phase: 4, title: 'Color & Gradient Studio', status: 'tested', note: 'Preset gradasi, sudut, harmoni, palet, kontras + simulasi buta warna' },
   { id: 'asset-library', phase: 4, title: 'Pustaka aset & template buatan pengguna', status: 'implemented', note: 'Tab Aset: template, model, siswa, kelompok' },
   { id: 'smart-objects', phase: 4, title: 'Smart object & komponen terhubung', status: 'tested', note: 'Aset gambar tertaut terbarui serentak; komponen teks/bentuk belum' },
   { id: 'multi-artboard', phase: 4, title: 'Multi-artboard', status: 'planned', note: 'Sistem model/preset host menjadi pengganti sementara' },
@@ -83,7 +83,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'print-validation', phase: 7, title: 'Validasi pra-cetak (resolusi, overflow, terbaca QR)', status: 'tested', note: 'Di pengaturan cetak: overflow, QR kecil/kontras, font, resolusi, margin' },
 
   // Fase 8 — Advanced workspace
-  { id: 'workspace-menu-bar', phase: 8, title: 'Menu bar File/Edit/View/dst. & panel dockable', status: 'tested', note: 'Tombol Menu + panel vertikal (tanpa bilah geser) + Help/pencarian/mode fokus + panel auto-hide mobile; dockable panels belum' },
+  { id: 'workspace-menu-bar', phase: 8, title: 'Menu bar File/Edit/View/dst. & panel dockable', status: 'tested', note: 'Tombol Menu + panel vertikal (tanpa bilah geser) + Help/pencarian/mode fokus + panel auto-hide mobile; dockable panels belum; menu berlaku di kedua editor' },
   { id: 'plugins', phase: 8, title: 'Arsitektur plugin', status: 'deferred' },
   { id: 'keyboard-shortcuts', phase: 8, title: 'Shortcut editor (undo, hapus, geser, clipboard, pilih semua)', status: 'implemented', note: 'Daftar lengkap T belum semua' },
   { id: 'mobile-touch', phase: 8, title: 'Sentuh mobile (pinch, pan dua jari, panel bawah)', status: 'passed' }

@@ -41,12 +41,15 @@ import {
   cardPrintWarnings,
   contrastRatio,
   buildPathD,
+  flattenPathPoints,
   simplifyPathPoints,
   harmonyColors,
   extractPalette
 } from '../lib/cardTemplate';
-import { sharpenPixels, reduceRedEyePixels, blurPixels } from '../lib/cardImage';
+import { sharpenPixels, reduceRedEyePixels, blurPixels, adjustBrightnessPixels } from '../lib/cardImage';
 import { studioFeatureById } from '../lib/featureRegistry';
+import { booleanPathRings } from '../lib/pathBoolean';
+import { formatCertificateNumber, normalizeCertificateTemplate } from '../lib/certificateTemplate';
 import type { Student } from '../lib/types';
 
 const student = {
@@ -905,5 +908,86 @@ describe('cetak otomatis (audit)', () => {
   it('grid otomatis memaksimalkan isi halaman A4 untuk kartu ID', () => {
     const grid = effectiveGrid(normalizeCardTemplate({}));
     expect(grid).toEqual({ columns: 2, rows: 4, count: 8 });
+  });
+});
+
+describe('batch penutup semua fase', () => {
+  it('buildPathD bezier memakai gagang per simpul', () => {
+    const d = buildPathD({
+      points: [
+        { x: 0, y: 0, c2x: 10, c2y: 0 },
+        { x: 20, y: 0, c1x: 10, c1y: 10 }
+      ],
+      bezier: true,
+      closed: false,
+      smooth: false
+    });
+    expect(d).toContain('C10 0, 10 10, 20 0');
+  });
+
+  it('flattenPathPoints meratakan kurva halus tertutup', () => {
+    const flat = flattenPathPoints({
+      points: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+        { x: 0, y: 10 }
+      ],
+      closed: true,
+      smooth: true,
+      bezier: false
+    });
+    expect(flat.length).toBeGreaterThanOrEqual(40);
+    expect(flat[0]).toEqual({ x: 0, y: 0 });
+  });
+
+  it('boolean union dan irisan dua persegi yang tumpang tindih', async () => {
+    const square = (id: string, ox: number, oy: number) => ({
+      id,
+      points: [
+        { x: ox, y: oy },
+        { x: ox + 10, y: oy },
+        { x: ox + 10, y: oy + 10 },
+        { x: ox, y: oy + 10 }
+      ],
+      closed: true,
+      smooth: false,
+      bezier: false,
+      fill: '#000000',
+      stroke: '#000000',
+      strokeWidth: 1,
+      opacity: 1,
+      visible: true
+    });
+    const bbox = (rings: Array<Array<{ x: number; y: number }>>) => {
+      const pts = rings.flat();
+      return {
+        minX: Math.min(...pts.map((pt) => pt.x)),
+        maxX: Math.max(...pts.map((pt) => pt.x)),
+        minY: Math.min(...pts.map((pt) => pt.y)),
+        maxY: Math.max(...pts.map((pt) => pt.y))
+      };
+    };
+    const union = await booleanPathRings(square('a', 0, 0), square('b', 5, 5), 'union');
+    expect(union.length).toBeGreaterThanOrEqual(1);
+    expect(bbox(union)).toEqual({ minX: 0, maxX: 15, minY: 0, maxY: 15 });
+
+    const intersection = await booleanPathRings(square('a', 0, 0), square('b', 5, 5), 'intersection');
+    expect(bbox(intersection)).toEqual({ minX: 5, maxX: 10, minY: 5, maxY: 10 });
+  });
+
+  it('adjustBrightnessPixels menerangkan RGB saja', () => {
+    const out = adjustBrightnessPixels(new Uint8ClampedArray([100, 100, 100, 255]), 1.22);
+    expect(out[0]).toBe(122);
+    expect(out[3]).toBe(255);
+  });
+
+  it('penomoran sertifikat dari template', () => {
+    const tpl = normalizeCertificateTemplate({});
+    expect(tpl.certNumberStart).toBe(1);
+    expect(tpl.certNumberDigits).toBe(3);
+    expect(formatCertificateNumber(tpl, 8, '2026-12-12')).toBe('008/SMP45-3/XII/2026');
+    expect(formatCertificateNumber({ certNumberPrefix: 'SK-', certNumberStart: 10, certNumberDigits: 2 }, 1)).toBe('SK-10');
+    expect(formatCertificateNumber({ certNumberPrefix: 'SK-', certNumberStart: 10, certNumberDigits: 2 }, 3)).toBe('SK-12');
   });
 });

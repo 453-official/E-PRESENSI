@@ -54,9 +54,18 @@ import {
   Type,
   Undo2
 } from 'lucide-react';
-import { imageFileToDataUrl, portraitFileToBlob, processImageDataUrl, type ImageRetouchOperation } from '../lib/cardImage';
+import {
+  imageFileToDataUrl,
+  portraitFileToBlob,
+  processImageDataUrl,
+  blurPixels,
+  sharpenPixels,
+  adjustBrightnessPixels,
+  type ImageRetouchOperation
+} from '../lib/cardImage';
 import { formatDateTimeJakarta } from '../lib/time';
 import { APP_VERSION } from '../lib/version';
+import { booleanPathRings, type PathBooleanOperation } from '../lib/pathBoolean';
 import { loadDisplaySettings, saveDisplaySettings, useDisplaySettings } from '../lib/displayMode';
 import { SCHOOL_ASSETS_BUCKET } from '../lib/school';
 import { errorMessage, requireSupabase } from '../lib/supabase';
@@ -101,6 +110,12 @@ import {
 } from '../lib/cardTemplate';
 
 const BASE = 3.7795; // px per mm pada 96dpi
+
+const COLOR_VISION_MATRICES: Record<'protan' | 'deutan' | 'tritan', string> = {
+  protan: '0.567 0.433 0 0 0 0.558 0.442 0 0 0 0 0.242 0.758 0 0 0 0 0 1 0',
+  deutan: '0.625 0.375 0 0 0 0.7 0.3 0 0 0 0 0.3 0.7 0 0 0 0 0 1 0',
+  tritan: '0.95 0.05 0 0 0 0 0.433 0.567 0 0 0.475 0.525 0 0 0 0 0 1 0'
+};
 
 type ObjKind = 'code' | 'photo' | 'text' | 'custom' | 'shape' | 'image' | 'stroke' | 'path';
 
@@ -326,11 +341,27 @@ export function CardVisualEditor({
     origY: number;
     anchor: string;
     committed: boolean;
+    field?: 'c1' | 'c2';
   }>(null);
   const [retouchBusy, setRetouchBusy] = useState(false);
   const [labPalette, setLabPalette] = useState<string[]>([]);
   const smartAssetInputRef = useRef<HTMLInputElement>(null);
-  const [focusMode, setFocusMode] = useState(false);
+  const [retouchBrush, setRetouchBrush] = useState<'off' | 'dodge' | 'burn' | 'blur' | 'sharpen' | 'clone' | 'heal'>('off');
+  const [retouchBrushSize, setRetouchBrushSize] = useState(28);
+  const [retouchPreview, setRetouchPreview] = useState<string | null>(null);
+  const [clonePicking, setClonePicking] = useState(false);
+  const [cloneSource, setCloneSource] = useState<{ x: number; y: number } | null>(null);
+  const retouchCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const retouchSourceRef = useRef('');
+  const cloneDragRef = useRef<null | { stampX: number; stampY: number; srcX: number; srcY: number }>(null);
+  const [colorVision, setColorVision] = useState<'normal' | 'protan' | 'deutan' | 'tritan' | 'mono'>('normal');
+  const [focusMode, setFocusMode] = useState(() => {
+    try {
+      return (JSON.parse(localStorage.getItem('presensi-editor-workspace-v1') ?? '{}') as { focusMode?: boolean }).focusMode === true;
+    } catch {
+      return false;
+    }
+  });
   const [displaySettings, updateDisplay] = useDisplaySettings();
   const [panelAutoHidden, setPanelAutoHidden] = useState(
     () =>
@@ -396,7 +427,16 @@ export function CardVisualEditor({
   const [side, setSide] = useState<'front' | 'back'>('front');
   const [bgBusy, setBgBusy] = useState(false);
   const [dropActive, setDropActive] = useState(false);
-  const [tab, setTab] = useState<'properti' | 'layer' | 'tambah' | 'aset' | 'riwayat'>('properti');
+  const [tab, setTab] = useState<'properti' | 'layer' | 'tambah' | 'aset' | 'riwayat'>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('presensi-editor-workspace-v1') ?? '{}') as { tab?: string };
+      return saved.tab === 'layer' || saved.tab === 'tambah' || saved.tab === 'aset' || saved.tab === 'riwayat'
+        ? saved.tab
+        : 'properti';
+    } catch {
+      return 'properti';
+    }
+  });
   const [assetTab, setAssetTab] = useState<'template' | 'model' | 'siswa' | 'kelompok' | 'cetak'>('model');
   const [showGrid, setShowGrid] = useState(true);
   const [snapOn, setSnapOn] = useState(true);
@@ -630,6 +670,12 @@ export function CardVisualEditor({
     setLabPicking(false);
     setLabBrush('off');
     setLabMaskPreview(item?.maskDataUrl ?? null);
+    setRetouchBrush('off');
+    setRetouchPreview(null);
+    setCloneSource(null);
+    setClonePicking(false);
+    retouchCanvasRef.current = null;
+    retouchSourceRef.current = '';
     labCanvasRef.current = null;
     labSourceRef.current = '';
     labImageRef.current = null;
@@ -1230,9 +1276,12 @@ export function CardVisualEditor({
         if (current) {
           update(
             patchPath(nd.id, {
-              points: current.points.map((pt, idx) =>
-                idx === nd.index ? { x: clamp(nd.origX + dx, 0, 300), y: clamp(nd.origY + dy, 0, 300) } : pt
-              )
+              points: current.points.map((pt, idx) => {
+                if (idx !== nd.index) return pt;
+                if (nd.field === 'c1') return { ...pt, c1x: clamp(nd.origX + dx, -50, 350), c1y: clamp(nd.origY + dy, -50, 350) };
+                if (nd.field === 'c2') return { ...pt, c2x: clamp(nd.origX + dx, -50, 350), c2y: clamp(nd.origY + dy, -50, 350) };
+                return { ...pt, x: clamp(nd.origX + dx, 0, 300), y: clamp(nd.origY + dy, 0, 300) };
+              })
             })
           );
         }
@@ -1563,6 +1612,37 @@ export function CardVisualEditor({
         .map((item) => (item.id === first.id ? { ...item, points: [...item.points, ...second.points] } : item))
     });
     setSelectedIds([`path:${first.id}`]);
+  };
+
+  const applyBooleanPath = async (operation: PathBooleanOperation) => {
+    const sel = selectedIds
+      .map((id) => (template.paths ?? []).find((item) => `path:${item.id}` === id))
+      .filter((item): item is CardPathItem => !!item);
+    if (sel.length !== 2 || !sel[0].closed || !sel[1].closed) return;
+    try {
+      const rings = await booleanPathRings(sel[0], sel[1], operation);
+      if (rings.length === 0) {
+        setEditorError('Hasil boolean kosong untuk pasangan jalur ini.');
+        return;
+      }
+      const stamp = Date.now();
+      const created = rings.map((points, i) => ({
+        ...sel[0],
+        id: `path-${stamp}-${i}`,
+        points,
+        closed: true,
+        groupId: undefined
+      }));
+      commitUpdate({
+        paths: [
+          ...(template.paths ?? []).filter((item) => item.id !== sel[0].id && item.id !== sel[1].id),
+          ...created
+        ]
+      });
+      setSelectedIds(created.map((item) => `path:${item.id}`));
+    } catch {
+      setEditorError('Operasi boolean gagal dijalankan.');
+    }
   };
 
   const ungroupSelectedObjects = () => {
@@ -2476,6 +2556,29 @@ export function CardVisualEditor({
   ) => (
     <div className="space-y-2 border-t border-slate-100 pt-3">
       <p className="text-xs font-semibold text-slate-700">Efek objek</p>
+      <div className="flex flex-wrap gap-1.5">
+        {(
+          [
+            ['Normal', { fxShadowBlur: 0, fxGlowBlur: 0 }],
+            ['Bayangan lembut', { fxShadowBlur: 2, fxShadowOffsetX: 1, fxShadowOffsetY: 2, fxGlowBlur: 0 }],
+            ['Neon', { fxGlowBlur: 6, fxGlowColor: '#2563eb', fxShadowBlur: 0 }],
+            ['Timbul', { fxShadowBlur: 1, fxShadowOffsetX: 2, fxShadowOffsetY: 2, fxShadowColor: '#ffffff', fxGlowBlur: 0 }]
+          ] as Array<[string, Partial<ObjectFxFields>]>
+        ).map(([label, preset]) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => Object.entries(preset).forEach(([key, value]) => onField(key, value as number | string, true))}
+            className={`rounded-lg px-2 py-1 text-[11px] font-semibold ring-1 transition ${
+              Object.entries(preset).every(([key, value]) => item[key as keyof ObjectFxFields] === value)
+                ? 'bg-brand-600 text-white ring-brand-600'
+                : 'bg-brand-50 text-brand-800 ring-brand-200 hover:bg-brand-100'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {(
         [
           ['Blur bayangan', 'fxShadowBlur', 0, 10, 0],
@@ -2560,6 +2663,9 @@ export function CardVisualEditor({
         </label>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={!!path.smooth} onChange={(e) => commitUpdate(patchPath(path.id, { smooth: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Halus
+        </label>
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={!!path.bezier} onChange={(e) => commitUpdate(patchPath(path.id, { bezier: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Bezier
         </label>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={path.visible} onChange={(e) => commitUpdate(patchPath(path.id, { visible: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Tampil
@@ -2878,7 +2984,112 @@ export function CardVisualEditor({
     setLabPicking(false);
   };
 
+  const ensureRetouchCanvas = async (item: CardImageItem): Promise<HTMLCanvasElement | null> => {
+    if (retouchCanvasRef.current && retouchSourceRef.current === item.dataUrl) return retouchCanvasRef.current;
+    try {
+      const img = await loadLabImage(item.dataUrl);
+      const scale = Math.min(1, 1000 / Math.max(1, Math.max(img.naturalWidth, img.naturalHeight)));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      retouchCanvasRef.current = canvas;
+      retouchSourceRef.current = item.dataUrl;
+      return canvas;
+    } catch {
+      return null;
+    }
+  };
+
+  const stampRetouch = (
+    canvas: HTMLCanvasElement,
+    pt: { x: number; y: number; scale: number },
+    cloneDrag: { stampX: number; stampY: number; srcX: number; srcY: number } | null
+  ) => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx || retouchBrush === 'off') return;
+    const radius = Math.max(2, (retouchBrushSize / 2) * pt.scale);
+    const x0 = Math.max(0, Math.floor(pt.x - radius));
+    const y0 = Math.max(0, Math.floor(pt.y - radius));
+    const x1 = Math.min(canvas.width, Math.ceil(pt.x + radius));
+    const y1 = Math.min(canvas.height, Math.ceil(pt.y + radius));
+    const w = x1 - x0;
+    const h = y1 - y0;
+    if (w <= 0 || h <= 0) return;
+    const region = ctx.getImageData(x0, y0, w, h);
+    let processed: Uint8ClampedArray;
+    if (retouchBrush === 'dodge') processed = adjustBrightnessPixels(region.data, 1.22);
+    else if (retouchBrush === 'burn') processed = adjustBrightnessPixels(region.data, 0.78);
+    else if (retouchBrush === 'blur') processed = blurPixels(region.data, w, h, 2);
+    else if (retouchBrush === 'sharpen') processed = sharpenPixels(region.data, w, h, 1);
+    else {
+      const offX = cloneDrag ? cloneDrag.srcX - cloneDrag.stampX : -60;
+      const offY = cloneDrag ? cloneDrag.srcY - cloneDrag.stampY : -60;
+      const sx = Math.max(0, Math.min(canvas.width - w, Math.round(x0 + offX)));
+      const sy = Math.max(0, Math.min(canvas.height - h, Math.round(y0 + offY)));
+      const src = ctx.getImageData(sx, sy, w, h).data;
+      processed = retouchBrush === 'heal' ? blurPixels(src, w, h, 1) : new Uint8ClampedArray(src);
+    }
+    const out = new Uint8ClampedArray(region.data);
+    for (let yy = 0; yy < h; yy += 1) {
+      for (let xx = 0; xx < w; xx += 1) {
+        const dx = x0 + xx + 0.5 - pt.x;
+        const dy = y0 + yy + 0.5 - pt.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= radius) continue;
+        const falloff = 1 - dist / radius;
+        const a = falloff * falloff * 0.9;
+        const i = (yy * w + xx) * 4;
+        out[i] = region.data[i] * (1 - a) + processed[i] * a;
+        out[i + 1] = region.data[i + 1] * (1 - a) + processed[i + 1] * a;
+        out[i + 2] = region.data[i + 2] * (1 - a) + processed[i + 2] * a;
+      }
+    }
+    region.data.set(out);
+    ctx.putImageData(region, x0, y0);
+  };
+
+  const applyRetouch = (image: CardImageItem) => {
+    const canvas = retouchCanvasRef.current;
+    if (!canvas) return;
+    const out = canvas.toDataURL('image/jpeg', 0.92);
+    retouchSourceRef.current = out;
+    commitUpdate(patchImage(image.id, { dataUrl: out }));
+  };
+
   const labPointerDown = async (item: CardImageItem, event: ReactPointerEvent) => {
+    if (retouchBrush !== 'off') {
+      const canvas = await ensureRetouchCanvas(item);
+      const overlay = brushCanvasRef.current;
+      if (!canvas || !overlay) return;
+      if (overlay.width !== canvas.width || overlay.height !== canvas.height) {
+        overlay.width = canvas.width;
+        overlay.height = canvas.height;
+      }
+      const pt = labPointFor(overlay, event);
+      if (!pt) return;
+      if ((retouchBrush === 'clone' || retouchBrush === 'heal') && clonePicking) {
+        setCloneSource({ x: pt.x, y: pt.y });
+        setClonePicking(false);
+        return;
+      }
+      try {
+        (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+      } catch {
+        // Penangkapan tidak tersedia; gerakan tetap tercatat di dalam pratinjau.
+      }
+      if (retouchBrush === 'clone' || retouchBrush === 'heal') {
+        const src = cloneSource ?? { x: pt.x - 60, y: pt.y - 60 };
+        if (!cloneSource) setCloneSource(src);
+        cloneDragRef.current = { stampX: pt.x, stampY: pt.y, srcX: src.x, srcY: src.y };
+      }
+      labDrawingRef.current = true;
+      stampRetouch(canvas, pt, cloneDragRef.current);
+      drawTintStamp(overlay, pt.x, pt.y, (retouchBrushSize / 2) * pt.scale);
+      return;
+    }
     if (labPicking) {
       await sampleLabColor(item, event);
       return;
@@ -2904,6 +3115,17 @@ export function CardVisualEditor({
   };
 
   const labPointerMove = (event: ReactPointerEvent) => {
+    if (retouchBrush !== 'off') {
+      if (!labDrawingRef.current) return;
+      const canvas = retouchCanvasRef.current;
+      const overlay = brushCanvasRef.current;
+      if (!canvas || !overlay) return;
+      const pt = labPointFor(overlay, event);
+      if (!pt) return;
+      stampRetouch(canvas, pt, cloneDragRef.current);
+      drawTintStamp(overlay, pt.x, pt.y, (retouchBrushSize / 2) * pt.scale);
+      return;
+    }
     if (!labDrawingRef.current || labBrush === 'off') return;
     const canvas = labCanvasRef.current;
     const overlay = brushCanvasRef.current;
@@ -2918,8 +3140,13 @@ export function CardVisualEditor({
     if (!labDrawingRef.current) return;
     labDrawingRef.current = false;
     const overlay = brushCanvasRef.current;
-    const canvas = labCanvasRef.current;
     if (overlay) overlay.getContext('2d')?.clearRect(0, 0, overlay.width, overlay.height);
+    if (retouchBrush !== 'off') {
+      const rc = retouchCanvasRef.current;
+      if (rc) setRetouchPreview(rc.toDataURL('image/jpeg', 0.92));
+      return;
+    }
+    const canvas = labCanvasRef.current;
     if (canvas) setLabMaskPreview(canvas.toDataURL('image/png'));
   };
 
@@ -2939,14 +3166,14 @@ export function CardVisualEditor({
         style={{
           backgroundImage: 'conic-gradient(#cbd5e1 25%, #f8fafc 0 50%, #cbd5e1 0 75%, #f8fafc 0)',
           backgroundSize: '16px 16px',
-          touchAction: labBrush !== 'off' || labPicking ? 'none' : 'auto'
+          touchAction: labBrush !== 'off' || labPicking || retouchBrush !== 'off' || clonePicking ? 'none' : 'auto'
         }}
         onPointerDown={(event) => void labPointerDown(image, event)}
         onPointerMove={labPointerMove}
         onPointerUp={labPointerUp}
       >
         <img
-          src={image.dataUrl}
+          src={retouchPreview ?? image.dataUrl}
           alt=""
           draggable={false}
           className="block w-full"
@@ -3043,7 +3270,7 @@ export function CardVisualEditor({
             <button
               key={mode}
               type="button"
-              onClick={() => setLabBrush(mode)}
+              onClick={() => { setLabBrush(mode); setRetouchBrush('off'); }}
               className={`flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold ring-1 transition ${
                 labBrush === mode
                   ? 'bg-brand-600 text-white ring-brand-600'
@@ -3099,6 +3326,71 @@ export function CardVisualEditor({
           <p className="text-[11px] text-slate-500">Klik warna untuk menerapkannya sebagai aksen kartu.</p>
         </>
       )}
+      <div className="space-y-2 border-t border-slate-200 pt-2">
+        <p className="text-xs font-semibold text-slate-700">Kuas sentuhan foto</p>
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              ['off', 'Mati'],
+              ['dodge', 'Terang'],
+              ['burn', 'Gelap'],
+              ['blur', 'Blur'],
+              ['sharpen', 'Tajam'],
+              ['clone', 'Klona'],
+              ['heal', 'Sembuhkan']
+            ] as const
+          ).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => {
+                setRetouchBrush(mode);
+                if (mode !== 'off') setLabBrush('off');
+              }}
+              className={`rounded-lg px-2 py-1 text-[11px] font-semibold ring-1 transition ${
+                retouchBrush === mode
+                  ? 'bg-brand-600 text-white ring-brand-600'
+                  : 'bg-white text-brand-800 ring-brand-200 hover:bg-brand-50'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {retouchBrush !== 'off' && (
+          <>
+            <label className="block text-xs font-medium text-slate-600">
+              <span className="flex justify-between">
+                <span>Ukuran kuas sentuhan</span>
+                <span className="text-slate-400">{retouchBrushSize}px</span>
+              </span>
+              <input
+                type="range"
+                min={6}
+                max={80}
+                value={retouchBrushSize}
+                aria-label="Ukuran kuas sentuhan"
+                onChange={(event) => setRetouchBrushSize(Number(event.target.value))}
+                className="mt-1 w-full accent-brand-600"
+              />
+            </label>
+            {(retouchBrush === 'clone' || retouchBrush === 'heal') && (
+              <div className="flex items-center gap-2">
+                <Button variant="secondary" onClick={() => setClonePicking((value) => !value)}>
+                  {clonePicking ? 'Klik gambar untuk sumber…' : 'Atur sumber klona'}
+                </Button>
+                {cloneSource && <span className="text-[11px] text-slate-500">Sumber klona aktif</span>}
+              </div>
+            )}
+            <p className="text-[11px] text-slate-500">
+              Lukis di gambar untuk menyentuh foto; hasil belum tersimpan sampai diterapkan.
+            </p>
+          </>
+        )}
+        <Button variant="primary" className="w-full" disabled={!retouchPreview} onClick={() => applyRetouch(image)}>
+          Terapkan sentuhan ke kartu
+        </Button>
+      </div>
       <div className="flex items-center gap-2">
         <label className="flex flex-1 items-center gap-2 text-sm text-slate-700">
           <input
@@ -3475,6 +3767,14 @@ export function CardVisualEditor({
       </div>
     </div>
   );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('presensi-editor-workspace-v1', JSON.stringify({ tab, focusMode }));
+    } catch {
+      // Penyimpanan tidak tersedia; workspace hanya untuk sesi ini.
+    }
+  }, [tab, focusMode]);
 
   const renderBackgroundProps = () => (
     <div className="space-y-3">
@@ -3892,6 +4192,25 @@ export function CardVisualEditor({
                 Gabung path
               </button>
             )}
+            {(() => {
+              const selPaths = selectedIds
+                .map((id) => (template.paths ?? []).find((item) => `path:${item.id}` === id))
+                .filter((item): item is CardPathItem => !!item);
+              if (selPaths.length !== 2 || !selPaths[0].closed || !selPaths[1].closed) return null;
+              return (
+                <>
+                  <button type="button" onClick={() => void applyBooleanPath('union')} className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-100">
+                    Union
+                  </button>
+                  <button type="button" onClick={() => void applyBooleanPath('intersection')} className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-100">
+                    Irisan
+                  </button>
+                  <button type="button" onClick={() => void applyBooleanPath('difference')} className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-100">
+                    Potongan
+                  </button>
+                </>
+              );
+            })()}
 <button
               type="button"
               onClick={groupSelectedObjects}
@@ -4790,6 +5109,20 @@ export function CardVisualEditor({
           onClick: () => updateDisplay({ orientation: 'auto' })
         },
         'sep',
+        ...(
+          [
+            ['normal', 'Penglihatan warna: Normal'],
+            ['protan', 'Penglihatan warna: Protanopia'],
+            ['deutan', 'Penglihatan warna: Deuteranopia'],
+            ['tritan', 'Penglihatan warna: Tritanopia'],
+            ['mono', 'Penglihatan warna: Abu-abu']
+          ] as const
+        ).map(([id, label]) => ({
+          label,
+          checked: colorVision === id,
+          onClick: () => setColorVision(id)
+        })),
+        'sep',
         { label: 'Tab Properti', checked: tab === 'properti', onClick: () => setTab('properti') },
         { label: 'Tab Layer', checked: tab === 'layer', onClick: () => setTab('layer') },
         { label: 'Tab Aset', checked: tab === 'aset', onClick: () => setTab('aset') },
@@ -5047,6 +5380,9 @@ export function CardVisualEditor({
       ]
     }
   ];
+
+  const visionCss =
+    colorVision === 'normal' ? undefined : colorVision === 'mono' ? 'grayscale(1)' : `url(#ep-${colorVision})`;
 
   const searchResults = menus
     .flatMap((menu) =>
@@ -5502,7 +5838,16 @@ export function CardVisualEditor({
               <span className="text-xs font-semibold whitespace-nowrap text-slate-600">{brushWidth} mm</span>
             </div>
           )}
-          <div
+                <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+        <defs>
+          {(['protan', 'deutan', 'tritan'] as const).map((kind) => (
+            <filter key={kind} id={`ep-${kind}`}>
+              <feColorMatrix type="matrix" values={COLOR_VISION_MATRICES[kind]} />
+            </filter>
+          ))}
+        </defs>
+      </svg>
+<div
             className="absolute shadow-2xl shadow-black/60"
             style={{
               left: pan.x,
@@ -5510,7 +5855,7 @@ export function CardVisualEditor({
               width: cardW,
               height: cardH,
               transform: `scale(${zoom})`,
-              transformOrigin: '0 0'
+              transformOrigin: '0 0', ...(visionCss ? { filter: visionCss } : {})
             }}
           >
             <div ref={measureRef} className="relative" style={{ width: cardW, height: cardH }}>
@@ -5585,6 +5930,54 @@ export function CardVisualEditor({
                     style={{ left: pt.x * BASE, top: pt.y * BASE, zIndex: 45 }}
                   />
                 ))}
+              {side === 'front' &&
+                selPathItem?.bezier &&
+                selectedNodeIndex != null &&
+                selPathItem.points[selectedNodeIndex] &&
+                (() => {
+                  const pt = selPathItem.points[selectedNodeIndex];
+                  const handles: Array<{ field: 'c1' | 'c2'; x: number; y: number; label: string }> = [
+                    { field: 'c1', x: pt.c1x ?? pt.x, y: pt.c1y ?? pt.y, label: 'Gagang masuk simpul' },
+                    { field: 'c2', x: pt.c2x ?? pt.x, y: pt.c2y ?? pt.y, label: 'Gagang keluar simpul' }
+                  ];
+                  return (
+                    <>
+                      <svg
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 h-full w-full"
+                        viewBox={`0 0 ${dims.widthMm} ${dims.heightMm}`}
+                        preserveAspectRatio="none"
+                        style={{ zIndex: 44 }}
+                      >
+                        <line x1={pt.x} y1={pt.y} x2={handles[0].x} y2={handles[0].y} stroke="#f59e0b" strokeWidth={0.4} />
+                        <line x1={pt.x} y1={pt.y} x2={handles[1].x} y2={handles[1].y} stroke="#f59e0b" strokeWidth={0.4} />
+                      </svg>
+                      {handles.map((handle) => (
+                        <button
+                          key={handle.field}
+                          type="button"
+                          aria-label={handle.label}
+                          onPointerDown={(event) => {
+                            event.stopPropagation();
+                            nodeDragRef.current = {
+                              id: selPathItem.id,
+                              index: selectedNodeIndex,
+                              field: handle.field,
+                              startX: event.clientX,
+                              startY: event.clientY,
+                              origX: handle.x,
+                              origY: handle.y,
+                              anchor: JSON.stringify(template),
+                              committed: false
+                            };
+                          }}
+                          className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border-2 border-amber-500 bg-amber-300"
+                          style={{ left: handle.x * BASE, top: handle.y * BASE, zIndex: 46 }}
+                        />
+                      ))}
+                    </>
+                  );
+                })()}
               {side === 'front' && defs.map((def) => {
                 const rect = rects[def.id];
                 if (!rect) return null;

@@ -102,11 +102,21 @@ export interface LinkedAsset {
   dataUrl: string;
 }
 
+export interface CardPathPoint {
+  x: number;
+  y: number;
+  c1x?: number;
+  c1y?: number;
+  c2x?: number;
+  c2y?: number;
+}
+
 export interface CardPathItem extends ObjectFxFields {
   id: string;
-  points: Array<{ x: number; y: number }>;
+  points: CardPathPoint[];
   closed?: boolean;
   smooth?: boolean;
+  bezier?: boolean;
   fill: string;
   stroke: string;
   strokeWidth: number;
@@ -1457,13 +1467,25 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
         .map((path, i) => {
           const points = (Array.isArray(path?.points) ? path.points : [])
             .slice(0, 500)
-            .map((pt: any) => ({ x: numberIn(pt?.x, 0, 300, 0), y: numberIn(pt?.y, 0, 300, 0) }))
+            .map((pt: any) => {
+              const px = numberIn(pt?.x, 0, 300, 0);
+              const py = numberIn(pt?.y, 0, 300, 0);
+              return {
+                x: px,
+                y: py,
+                c1x: numberIn(pt?.c1x, -50, 350, px),
+                c1y: numberIn(pt?.c1y, -50, 350, py),
+                c2x: numberIn(pt?.c2x, -50, 350, px),
+                c2y: numberIn(pt?.c2y, -50, 350, py)
+              };
+            })
             .filter((pt: { x: number; y: number }) => Number.isFinite(pt.x) && Number.isFinite(pt.y));
           return {
             id: typeof path?.id === 'string' && path.id ? path.id.slice(0, 60) : `path-${i}`,
             points,
             closed: boolOr(path?.closed, false),
             smooth: boolOr(path?.smooth, true),
+            bezier: boolOr(path?.bezier, false),
             fill: colorOr(path?.fill, '#1e4fd6'),
             stroke: colorOr(path?.stroke, '#101e46'),
             strokeWidth: numberIn(path?.strokeWidth, 0, 12, 1.5),
@@ -1796,31 +1818,76 @@ export function cardPrintWarnings(
   return warnings;
 }
 
-/** Bangun atribut `d` SVG dari titik path (halus = kurva Catmull-Rom menjadi kubik). */
-export function buildPathD(item: Pick<CardPathItem, 'points' | 'closed' | 'smooth'>): string {
+/** Segmen kubik path: bezier memakai gagang per simpul, halus memakai Catmull-Rom. null = garis lurus. */
+function pathCubics(item: Pick<CardPathItem, 'points' | 'closed' | 'smooth' | 'bezier'>) {
+  const pts = item.points;
+  if (pts.length < 2 || (!item.bezier && !item.smooth) || (!item.bezier && pts.length < 3)) return null;
+  const get = (i: number) =>
+    item.closed ? pts[((i % pts.length) + pts.length) % pts.length] : pts[Math.max(0, Math.min(pts.length - 1, i))];
+  const segs: Array<{ p1: CardPathPoint; c1: { x: number; y: number }; c2: { x: number; y: number }; p2: CardPathPoint }> = [];
+  const segCount = item.closed ? pts.length : pts.length - 1;
+  for (let i = 0; i < segCount; i += 1) {
+    const p1 = get(i);
+    const p2 = get(i + 1);
+    let c1: { x: number; y: number };
+    let c2: { x: number; y: number };
+    if (item.bezier) {
+      c1 = { x: p1.c2x ?? p1.x, y: p1.c2y ?? p1.y };
+      c2 = { x: p2.c1x ?? p2.x, y: p2.c1y ?? p2.y };
+    } else {
+      const p0 = get(i - 1);
+      const p3 = get(i + 2);
+      c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
+      c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
+    }
+    segs.push({ p1, c1, c2, p2 });
+  }
+  return segs;
+}
+
+/** Bangun atribut `d` SVG dari titik path (bezier/halus menjadi kurva kubik). */
+export function buildPathD(item: Pick<CardPathItem, 'points' | 'closed' | 'smooth' | 'bezier'>): string {
   const pts = item.points;
   if (pts.length === 0) return '';
   const f = (n: number) => Math.round(n * 100) / 100;
   const head = `M${f(pts[0].x)} ${f(pts[0].y)}`;
-  if (!item.smooth || pts.length < 3) {
-    return head + pts.slice(1).map((p) => ` L${f(p.x)} ${f(p.y)}`).join('') + (item.closed ? ' Z' : '');
+  const cubics = pathCubics(item);
+  if (!cubics) {
+    return head + pts.slice(1).map((pt) => ` L${f(pt.x)} ${f(pt.y)}`).join('') + (item.closed ? ' Z' : '');
   }
-  const get = (i: number) =>
-    item.closed ? pts[((i % pts.length) + pts.length) % pts.length] : pts[Math.max(0, Math.min(pts.length - 1, i))];
   let d = head;
-  const segCount = item.closed ? pts.length : pts.length - 1;
-  for (let i = 0; i < segCount; i += 1) {
-    const p0 = get(i - 1);
-    const p1 = get(i);
-    const p2 = get(i + 1);
-    const p3 = get(i + 2);
-    const c1x = f(p1.x + (p2.x - p0.x) / 6);
-    const c1y = f(p1.y + (p2.y - p0.y) / 6);
-    const c2x = f(p2.x - (p3.x - p1.x) / 6);
-    const c2y = f(p2.y - (p3.y - p1.y) / 6);
-    d += ` C${c1x} ${c1y}, ${c2x} ${c2y}, ${f(p2.x)} ${f(p2.y)}`;
+  for (const seg of cubics) {
+    d += ` C${f(seg.c1.x)} ${f(seg.c1.y)}, ${f(seg.c2.x)} ${f(seg.c2.y)}, ${f(seg.p2.x)} ${f(seg.p2.y)}`;
   }
   return d + (item.closed ? ' Z' : '');
+}
+
+/** Ratakan path menjadi poligon titik (untuk operasi boolean). */
+export function flattenPathPoints(
+  item: Pick<CardPathItem, 'points' | 'closed' | 'smooth' | 'bezier'>,
+  stepsPerSegment = 14
+): Array<{ x: number; y: number }> {
+  const pts = item.points;
+  if (pts.length === 0) return [];
+  const cubics = pathCubics(item);
+  if (!cubics) return pts.map((pt) => ({ x: pt.x, y: pt.y }));
+  const f = (n: number) => Math.round(n * 100) / 100;
+  const out: Array<{ x: number; y: number }> = [{ x: pts[0].x, y: pts[0].y }];
+  for (const seg of cubics) {
+    for (let s = 1; s <= stepsPerSegment; s += 1) {
+      const u = 1 - s / stepsPerSegment;
+      const v = s / stepsPerSegment;
+      const x = u * u * u * seg.p1.x + 3 * u * u * v * seg.c1.x + 3 * u * v * v * seg.c2.x + v * v * v * seg.p2.x;
+      const y = u * u * u * seg.p1.y + 3 * u * u * v * seg.c1.y + 3 * u * v * v * seg.c2.y + v * v * v * seg.p2.y;
+      out.push({ x: f(x), y: f(y) });
+    }
+  }
+  if (item.closed && out.length > 1) {
+    const first = out[0];
+    const last = out[out.length - 1];
+    if (Math.hypot(first.x - last.x, first.y - last.y) < 0.01) out.pop();
+  }
+  return out;
 }
 
 /** Sederhanakan path: buang titik yang hampir segaris dengan tetangganya. */

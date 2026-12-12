@@ -84,6 +84,9 @@ export interface CertificateTemplate {
   headingColor: string;
   extraLogos: CertificateLogo[];
   signers: CertificateSigner[];
+  certNumberPrefix?: string;
+  certNumberStart?: number;
+  certNumberDigits?: number;
   blockTransforms: Record<CertBlockId, CertBlockTransform>;
 }
 
@@ -183,6 +186,9 @@ export function normalizeCertificateTemplate(
     borderColor: colorOr(value.borderColor, DEFAULT_CERTIFICATE_TEMPLATE.borderColor),
     borderWidth: numberIn(value.borderWidth, 0, 8, DEFAULT_CERTIFICATE_TEMPLATE.borderWidth),
     borderStyle: oneOf(value.borderStyle, ['double', 'single', 'none'] as const, 'double'),
+    certNumberPrefix: typeof value.certNumberPrefix === 'string' ? value.certNumberPrefix.slice(0, 40) : '',
+    certNumberStart: numberIn(value.certNumberStart, 0, 999999, 1),
+    certNumberDigits: numberIn(value.certNumberDigits, 0, 8, 3),
     titleText: textOr(value.titleText, DEFAULT_CERTIFICATE_TEMPLATE.titleText),
     subtitleText: textOr(value.subtitleText, DEFAULT_CERTIFICATE_TEMPLATE.subtitleText),
     bodyText: textOr(value.bodyText, DEFAULT_CERTIFICATE_TEMPLATE.bodyText, 600),
@@ -414,3 +420,19 @@ export const CERTIFICATE_PRESETS: CertificatePreset[] = [
     }
   }
 ];
+
+/** Format nomor sertifikat berikutnya dari pengaturan template (sequence mulai dari 1). */
+export function formatCertificateNumber(
+  template: Pick<CertificateTemplate, 'certNumberPrefix' | 'certNumberStart' | 'certNumberDigits'>,
+  sequence: number,
+  dateIso?: string
+): string {
+  const digits = Math.max(0, Math.min(8, Math.round(template.certNumberDigits ?? 3)));
+  const num = String(Math.max(0, template.certNumberStart ?? 1) + Math.max(0, sequence - 1)).padStart(digits, '0');
+  const prefix = (template.certNumberPrefix ?? '').trim();
+  if (prefix) return `${prefix}${num}`;
+  const months = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  const date = dateIso ? new Date(`${dateIso}T00:00:00`) : new Date();
+  const valid = Number.isFinite(date.getTime());
+  return `${num.padStart(Math.max(3, digits), '0')}/SMP45-3/${months[valid ? date.getMonth() : 0]}/${valid ? date.getFullYear() : new Date().getFullYear()}`;
+}

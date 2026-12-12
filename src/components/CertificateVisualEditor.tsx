@@ -4,13 +4,16 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent
+  type PointerEvent as ReactPointerEvent,
+  type ChangeEvent
 } from 'react';
 import {
   Printer,
   ArrowLeft,
   Check,
   Expand,
+  Menu as MenuIcon,
+  X,
   Layers,
   LayoutGrid,
   Lock,
@@ -30,8 +33,11 @@ import {
   CERT_BLOCKS,
   CERT_SIZES,
   type CertBlockId,
+  normalizeCertificateTemplate,
   type CertificateTemplate
 } from '../lib/certificateTemplate';
+import { loadDisplaySettings, saveDisplaySettings, useDisplaySettings } from '../lib/displayMode';
+import { APP_VERSION } from '../lib/version';
 
 const BASE = 3.7795;
 
@@ -93,6 +99,10 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
       (window.matchMedia('(max-width: 1023px)').matches || window.matchMedia('(pointer: coarse)').matches)
   );
   const panelLastActivityRef = useRef(Date.now());
+  const [displaySettings, updateDisplay] = useDisplaySettings();
+  const [certMenuOpen, setCertMenuOpen] = useState(false);
+  const [certHelpOpen, setCertHelpOpen] = useState(false);
+  const certImportRef = useRef<HTMLInputElement>(null);
 
   // Panel bawah (mobile) otomatis bersembunyi setelah 3 detik tanpa interaksi
   // agar kanvas tampil penuh; interaksi apa pun memunculkannya kembali.
@@ -476,6 +486,35 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
     setInlineEdit(null);
   };
 
+  // Rotasi sensor: lepas kunci orientasi manual saat masuk editor dan refit saat berputar.
+  useEffect(() => {
+    const stored = loadDisplaySettings();
+    if (stored.orientation !== 'auto') {
+      saveDisplaySettings({ device: stored.device, orientation: 'auto' });
+    }
+    try {
+      screen.orientation?.unlock?.();
+    } catch {
+      // Tidak semua browser mendukung unlock; tidak fatal.
+    }
+    let wasLandscape = window.innerWidth >= window.innerHeight;
+    let refitTimer: number | null = null;
+    const onResize = () => {
+      const nowLandscape = window.innerWidth >= window.innerHeight;
+      if (nowLandscape === wasLandscape) return;
+      wasLandscape = nowLandscape;
+      if (refitTimer != null) window.clearTimeout(refitTimer);
+      refitTimer = window.setTimeout(() => fitView(), 150);
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      if (refitTimer != null) window.clearTimeout(refitTimer);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, [fitView]);
+
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void rootRef.current?.requestFullscreen().catch(() => {});
@@ -647,6 +686,72 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
     </button>
   );
 
+  const exportCertTemplate = () => {
+    const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchorEl = document.createElement('a');
+    anchorEl.href = url;
+    anchorEl.download = 'template-piagam.json';
+    anchorEl.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const importCertTemplate = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text()) as Partial<CertificateTemplate>;
+      commitUpdate(normalizeCertificateTemplate(parsed));
+    } catch {
+      // Berkas tidak valid diabaikan; template aktif tidak berubah.
+    }
+  };
+
+  type CertMenuEntry =
+    | { label: string; checked?: boolean; disabled?: boolean; onClick: () => void }
+    | 'sep';
+
+  const certMenus: Array<{ id: string; label: string; items: CertMenuEntry[] }> = [
+    {
+      id: 'file',
+      label: 'File',
+      items: [
+        { label: 'Ekspor template (JSON)', onClick: exportCertTemplate },
+        { label: 'Impor template (JSON)…', onClick: () => certImportRef.current?.click() }
+      ]
+    },
+    {
+      id: 'edit',
+      label: 'Edit',
+      items: [
+        { label: 'Urungkan', disabled: past.length === 0, onClick: undo },
+        { label: 'Ulangi', disabled: future.length === 0, onClick: redo }
+      ]
+    },
+    {
+      id: 'view',
+      label: 'View',
+      items: [
+        { label: 'Pas ke layar', onClick: fitView },
+        { label: 'Zoom 100%', onClick: () => setZoom(1) },
+        { label: 'Grid pembantu', checked: showGrid, onClick: () => setShowGrid((v) => !v) },
+        { label: 'Magnet snap', checked: snapOn, onClick: () => setSnapOn((v) => !v) },
+        { label: 'Layar penuh', onClick: toggleFullscreen },
+        {
+          label: 'Rotasi sensor layar',
+          checked: displaySettings.orientation === 'auto',
+          onClick: () => updateDisplay({ orientation: 'auto' })
+        }
+      ]
+    },
+    {
+      id: 'help',
+      label: 'Help',
+      items: [{ label: 'Panduan shortcut', onClick: () => setCertHelpOpen(true) }]
+    }
+  ];
+
   return (
     <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-brand-950 text-white">
       <header className="flex items-center gap-1.5 border-b border-white/10 bg-brand-900 px-3 py-2 sm:gap-2 sm:px-4">
@@ -703,11 +808,110 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
         <button type="button" onClick={toggleFullscreen} aria-label="Layar penuh" title="Layar penuh" className={toolBtn}>
           <Expand className="h-5 w-5" />
         </button>
+        <button
+          type="button"
+          onClick={() => setCertMenuOpen((value) => !value)}
+          aria-haspopup="menu"
+          aria-expanded={certMenuOpen}
+          aria-label="Menu editor piagam"
+          title="Menu editor piagam"
+          className={`${toolBtn} ${certMenuOpen ? 'bg-white/15 text-cyan-soft' : ''}`}
+        >
+          <MenuIcon className="h-5 w-5" />
+        </button>
         <Button onClick={() => window.print()} className="ml-1 inline-flex">
           <Printer className="h-4 w-4" aria-hidden /> Cetak
         </Button>
       </header>
 
+      {certMenuOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Tutup menu"
+            className="fixed inset-0 z-[60] cursor-default bg-brand-950/40"
+            onClick={() => setCertMenuOpen(false)}
+          />
+          <div
+            className="fixed top-16 right-2 z-[65] max-h-[78vh] w-[min(88vw,320px)] overflow-y-auto rounded-2xl bg-white p-2 text-slate-800 shadow-2xl ring-1 ring-slate-200"
+            role="menu"
+            aria-label="Menu editor piagam"
+          >
+            <input
+              ref={certImportRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(event) => void importCertTemplate(event)}
+              aria-label="Impor template piagam JSON"
+            />
+            {certMenus.map((menu) => (
+              <div key={menu.id} className="mb-1.5">
+                <p className="px-2 pt-1.5 pb-0.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                  {menu.label}
+                </p>
+                {menu.items.map((item, itemIdx) =>
+                  item === 'sep' ? (
+                    <div key={itemIdx} className="my-1 border-t border-slate-100" />
+                  ) : (
+                    <button
+                      key={itemIdx}
+                      type="button"
+                      role="menuitem"
+                      disabled={item.disabled}
+                      onClick={() => {
+                        item.onClick();
+                        setCertMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <span className="w-4 shrink-0 text-center font-bold text-brand-700">{item.checked ? '✓' : ''}</span>
+                      <span className="flex-1">{item.label}</span>
+                    </button>
+                  )
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {certHelpOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-brand-950/60 p-3 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Panduan shortcut editor piagam"
+          onClick={() => setCertHelpOpen(false)}
+        >
+          <div
+            className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 text-slate-800 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="font-heading text-base font-bold text-slate-900">Panduan Editor Piagam</p>
+              <button type="button" aria-label="Tutup dialog" onClick={() => setCertHelpOpen(false)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-2 text-sm text-slate-600">
+              {(
+                [
+                  ['Ctrl+Z / Ctrl+Shift+Z', 'Urungkan / Ulangi'],
+                  ['Panah (Alt = halus)', 'Geser blok terpilih'],
+                  ['Scroll / cubit', 'Zoom kanvas'],
+                  ['Dua jari seret', 'Geser kanvas (HP)']
+                ] as Array<[string, string]>
+              ).map(([key, desc]) => (
+                <div key={key} className="flex gap-3">
+                  <span className="w-48 shrink-0 font-semibold text-slate-800">{key}</span>
+                  <span>{desc}</span>
+                </div>
+              ))}
+              <p className="pt-2 text-xs text-slate-500">E-PRESENSI Visual Editor — versi {APP_VERSION}</p>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[240px_minmax(0,1fr)_320px]">
         <section
           ref={viewportRef}

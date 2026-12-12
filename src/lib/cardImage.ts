@@ -221,3 +221,14 @@ export async function processImageDataUrl(src: string, operation: ImageRetouchOp
   ctx.putImageData(outImage, 0, 0);
   return canvas.toDataURL(src.startsWith('data:image/png') ? 'image/png' : 'image/jpeg', 0.92);
 }
+
+/** Terangkan piksel RGB dengan faktor (>1 lebih terang, <1 lebih gelap). */
+export function adjustBrightnessPixels(data: Uint8ClampedArray, factor: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(data);
+  for (let i = 0; i + 2 < out.length; i += 4) {
+    out[i] = clamp255(data[i] * factor);
+    out[i + 1] = clamp255(data[i + 1] * factor);
+    out[i + 2] = clamp255(data[i + 2] * factor);
+  }
+  return out;
+}

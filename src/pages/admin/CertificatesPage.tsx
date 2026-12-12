@@ -39,7 +39,8 @@ import {
   loadCertificateTemplate,
   saveCertificateTemplate,
   type CertificateSigner,
-  type CertificateTemplate
+  type CertificateTemplate,
+  formatCertificateNumber
 } from '../../lib/certificateTemplate';
 import { errorMessage } from '../../lib/supabase';
 import { todayInJakarta } from '../../lib/time';
@@ -287,15 +288,7 @@ export function CertificatesPage() {
     reader.readAsDataURL(file);
   };
 
-  const generateCertNumber = () => {
-    const months = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-    const date = new Date(`${certDate}T00:00:00`);
-    const valid = Number.isFinite(date.getTime());
-    const seq = String((data?.certificates.length ?? 0) + 1).padStart(3, '0');
-    const year = valid ? date.getFullYear() : new Date().getFullYear();
-    const month = valid ? date.getMonth() : 0;
-    return `${seq}/SMP45-3/${months[month]}/${year}`;
-  };
+  const generateCertNumber = () => formatCertificateNumber(template, (data?.certificates.length ?? 0) + 1, certDate);
 
   const saveToVault = async () => {
     if (!student) return;
@@ -434,6 +427,40 @@ export function CertificatesPage() {
                       </Button>
                     </div>
                   </Field>
+                  <div className="grid grid-cols-3 gap-2">
+                    <Field label="Awalan nomor">
+                      <TextInput
+                        value={template.certNumberPrefix ?? ''}
+                        onChange={(event) => update({ certNumberPrefix: event.target.value.slice(0, 40) })}
+                        placeholder="Kosong = format lama"
+                        maxLength={40}
+                      />
+                    </Field>
+                    <Field label="Mulai dari">
+                      <TextInput
+                        type="number"
+                        value={String(template.certNumberStart ?? 1)}
+                        onChange={(event) =>
+                          update({ certNumberStart: Math.max(0, Math.round(Number(event.target.value) || 0)) })
+                        }
+                      />
+                    </Field>
+                    <Field label="Digit">
+                      <TextInput
+                        type="number"
+                        value={String(template.certNumberDigits ?? 3)}
+                        onChange={(event) =>
+                          update({
+                            certNumberDigits: Math.max(0, Math.min(8, Math.round(Number(event.target.value) || 0)))
+                          })
+                        }
+                      />
+                    </Field>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Nomor otomatis memakai awalan, nomor mulai, dan jumlah digit ini (urutan mengikuti jumlah piagam
+                    di brankas). Kosongkan awalan untuk format lama SMP45-3.
+                  </p>
                   <Field label="Tanggal terbit">
                     <TextInput type="date" value={certDate} onChange={(event) => setCertDate(event.target.value)} />
                   </Field>
