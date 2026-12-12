@@ -34,7 +34,9 @@ import {
   shapePoints,
   HEART_PATH,
   CALLOUT_PATH,
-  customTextEffectsStyle
+  customTextEffectsStyle,
+  objectEffectsStyle,
+  CARD_GRADIENT_PRESETS
 } from '../lib/cardTemplate';
 import type { Student } from '../lib/types';
 
@@ -642,5 +644,76 @@ describe('bentuk vektor dan efek teks', () => {
 
     const badBg = normalizeCardTemplate({ customTexts: [{ ...item, bgColor: 'red' }] });
     expect(badBg.customTexts[0].bgColor).toBeUndefined();
+  });
+});
+
+describe('efek objek dan gradasi', () => {
+  const shapeItem = {
+    id: 'sh-1',
+    type: 'rect' as const,
+    x: 10,
+    y: 5,
+    widthMm: 30,
+    heightMm: 20,
+    rotation: 0,
+    fill: '#1e4fd6',
+    stroke: '#101e46',
+    strokeWidth: 1,
+    opacity: 1,
+    visible: true
+  };
+  const imageItem = {
+    id: 'im-1',
+    dataUrl: 'data:image/png;base64,AA',
+    x: 20,
+    y: 10,
+    widthMm: 40,
+    heightMm: 30,
+    rotation: 0,
+    opacity: 1,
+    border: false,
+    visible: true,
+    cropX: 50,
+    cropY: 50
+  };
+
+  it('memberi nilai bawaan efek dan mempertahankan yang diatur', () => {
+    const base = normalizeCardTemplate({ shapes: [shapeItem], images: [imageItem] });
+    expect(base.shapes[0].fxShadowBlur).toBe(0);
+    expect(base.shapes[0].fxGlowBlur).toBe(0);
+    expect(base.images[0].fxShadowColor).toBe('#000000');
+
+    const custom = normalizeCardTemplate({
+      shapes: [{ ...shapeItem, fxShadowBlur: 3.5, fxGlowBlur: 99, fxGlowColor: '#ff0000' }],
+      images: [{ ...imageItem, fxShadowOffsetX: 2 }]
+    });
+    expect(custom.shapes[0].fxShadowBlur).toBe(3.5);
+    expect(custom.shapes[0].fxGlowBlur).toBe(15);
+    expect(custom.images[0].fxShadowOffsetX).toBe(2);
+  });
+
+  it('objectEffectsStyle menyusun drop-shadow dan kosong bila mati', () => {
+    expect(objectEffectsStyle({})).toEqual({});
+    expect(objectEffectsStyle({ fxShadowBlur: 0, fxGlowBlur: 0 })).toEqual({});
+    expect(
+      objectEffectsStyle({ fxShadowBlur: 2, fxShadowOffsetX: 1, fxShadowOffsetY: -1, fxShadowColor: '#ff0000' }).filter
+    ).toBe('drop-shadow(1mm -1mm 2mm #ff0000)');
+    const both = objectEffectsStyle({ fxShadowBlur: 2, fxGlowBlur: 5, fxGlowColor: '#00ff00' }).filter ?? '';
+    expect(both).toContain('drop-shadow(0mm 0mm 5mm #00ff00)');
+    expect(both).toContain('drop-shadow(0mm 0mm 2mm #000000)');
+  });
+
+  it('sudut gradasi bawaan 135 dan preset gradasi valid', () => {
+    expect(normalizeCardTemplate({}).backgroundGradientAngle).toBe(135);
+    expect(normalizeCardTemplate({}).backBackgroundGradientAngle).toBe(135);
+    expect(normalizeCardTemplate({ backgroundGradientAngle: 45 }).backgroundGradientAngle).toBe(45);
+    expect(normalizeCardTemplate({ backgroundGradientAngle: 999 }).backgroundGradientAngle).toBe(360);
+
+    const navy = CARD_GRADIENT_PRESETS.find((p) => p.id === 'navy');
+    expect(navy?.from).toBe('#16264d');
+    for (const preset of CARD_GRADIENT_PRESETS) {
+      expect(preset.from).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(preset.to).toMatch(/^#[0-9a-f]{6}$/i);
+    }
   });
 });

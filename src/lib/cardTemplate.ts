@@ -83,8 +83,18 @@ export type PrintMode = 'front' | 'front-back';
 
 export type CardShapeType = 'rect' | 'circle' | 'ellipse' | 'line' | 'arrow' | 'triangle' | 'diamond' | 'heart' | 'hexagon' | 'octagon' | 'polygon' | 'star' | 'callout';
 
+/** Efek visual objek (bayangan jatuh & pendaran) — dipakai bentuk dan gambar. */
+export interface ObjectFxFields {
+  fxShadowBlur?: number;
+  fxShadowColor?: string;
+  fxShadowOffsetX?: number;
+  fxShadowOffsetY?: number;
+  fxGlowBlur?: number;
+  fxGlowColor?: string;
+}
+
 /** Objek bentuk bebas yang bisa digeser, diubah ukuran, dan diputar di editor visual. */
-export interface CardShapeItem {
+export interface CardShapeItem extends ObjectFxFields {
   id: string;
   type: CardShapeType;
   x: number;
@@ -105,7 +115,7 @@ export interface CardShapeItem {
 }
 
 /** Objek gambar yang bisa digeser, diubah ukuran, dan diputar di editor visual. */
-export interface CardImageItem {
+export interface CardImageItem extends ObjectFxFields {
   id: string;
   dataUrl: string;
   x: number;
@@ -164,6 +174,7 @@ export interface CardTemplate {
   backgroundStyle: CardBackgroundStyle;
   backgroundColor: string;
   backgroundGradientTo: string;
+  backgroundGradientAngle?: number;
   backgroundImageDataUrl: string | null;
   backgroundImageOpacity: number;
   backgroundImageFit: BackgroundImageFit;
@@ -233,6 +244,7 @@ export interface CardTemplate {
   backBackgroundStyle: CardBackgroundStyle;
   backBackgroundColor: string;
   backBackgroundGradientTo: string;
+  backBackgroundGradientAngle?: number;
   backBackgroundImageDataUrl: string | null;
   backBackgroundImageOpacity: number;
   backBackgroundImageFit: BackgroundImageFit;
@@ -437,6 +449,7 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   backgroundStyle: 'gradient',
   backgroundColor: '#f0fdfa',
   backgroundGradientTo: '#ccfbf1',
+  backgroundGradientAngle: 135,
   backgroundImageDataUrl: null,
   backgroundImageOpacity: 0.35,
   backgroundImageFit: 'cover',
@@ -558,6 +571,7 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   backBackgroundStyle: 'gradient',
   backBackgroundColor: '#101e46',
   backBackgroundGradientTo: '#1e4fd6',
+  backBackgroundGradientAngle: 135,
   backBackgroundImageDataUrl: null,
   backBackgroundImageOpacity: 0.35,
   backBackgroundImageFit: 'cover',
@@ -1171,6 +1185,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     backgroundStyle: oneOf(value.backgroundStyle, ['solid', 'gradient', 'image'] as const, 'gradient'),
     backgroundColor: colorOr(value.backgroundColor, DEFAULT_CARD_TEMPLATE.backgroundColor),
     backgroundGradientTo: colorOr(value.backgroundGradientTo, DEFAULT_CARD_TEMPLATE.backgroundGradientTo),
+    backgroundGradientAngle: numberIn(value.backgroundGradientAngle, 0, 360, 135),
     backgroundImageDataUrl:
       typeof value.backgroundImageDataUrl === 'string' &&
       value.backgroundImageDataUrl.startsWith('data:image/') &&
@@ -1253,6 +1268,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     ),
     backBackgroundColor: colorOr(value.backBackgroundColor, DEFAULT_CARD_TEMPLATE.backBackgroundColor),
     backBackgroundGradientTo: colorOr(value.backBackgroundGradientTo, DEFAULT_CARD_TEMPLATE.backBackgroundGradientTo),
+    backBackgroundGradientAngle: numberIn(value.backBackgroundGradientAngle, 0, 360, 135),
     backBackgroundImageDataUrl:
       typeof value.backBackgroundImageDataUrl === 'string' &&
       value.backBackgroundImageDataUrl.startsWith('data:image/') &&
@@ -1296,6 +1312,12 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
         visible: boolOr(shape?.visible, true),
         flipX: boolOr(shape?.flipX, false),
         flipY: boolOr(shape?.flipY, false),
+        fxShadowBlur: numberIn(shape?.fxShadowBlur, 0, 10, 0),
+        fxShadowColor: colorOr(shape?.fxShadowColor, '#000000'),
+        fxShadowOffsetX: numberIn(shape?.fxShadowOffsetX, -10, 10, 0),
+        fxShadowOffsetY: numberIn(shape?.fxShadowOffsetY, -10, 10, 0),
+        fxGlowBlur: numberIn(shape?.fxGlowBlur, 0, 15, 0),
+        fxGlowColor: colorOr(shape?.fxGlowColor, '#2563eb'),
         z: numberIn(shape?.z, -1000, 1000, 30),
         groupId: typeof shape?.groupId === 'string' && shape.groupId ? shape.groupId.slice(0, 60) : undefined
       }));
@@ -1348,6 +1370,12 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
           visible: boolOr(image?.visible, true),
           flipX: boolOr(image?.flipX, false),
           flipY: boolOr(image?.flipY, false),
+          fxShadowBlur: numberIn(image?.fxShadowBlur, 0, 10, 0),
+          fxShadowColor: colorOr(image?.fxShadowColor, '#000000'),
+          fxShadowOffsetX: numberIn(image?.fxShadowOffsetX, -10, 10, 0),
+          fxShadowOffsetY: numberIn(image?.fxShadowOffsetY, -10, 10, 0),
+          fxGlowBlur: numberIn(image?.fxGlowBlur, 0, 15, 0),
+          fxGlowColor: colorOr(image?.fxGlowColor, '#2563eb'),
           z: numberIn(image?.z, -1000, 1000, 30),
           groupId: typeof image?.groupId === 'string' && image.groupId ? image.groupId.slice(0, 60) : undefined
         }))
@@ -1548,6 +1576,40 @@ export function customTextEffectsStyle(item: CustomTextItem): Record<string, str
   if (item.vertical) style.writingMode = 'vertical-rl';
   return style;
 }
+
+/** Gaya efek objek (drop-shadow mengikuti bentuk asli) — kosong bila semua efek mati. */
+export function objectEffectsStyle(item: ObjectFxFields): { filter?: string } {
+  const parts: string[] = [];
+  const shadowBlur = item.fxShadowBlur ?? 0;
+  if (shadowBlur > 0) {
+    parts.push(
+      `drop-shadow(${item.fxShadowOffsetX ?? 0}mm ${item.fxShadowOffsetY ?? 0}mm ${shadowBlur}mm ${item.fxShadowColor ?? '#000000'})`
+    );
+  }
+  const glowBlur = item.fxGlowBlur ?? 0;
+  if (glowBlur > 0) {
+    parts.push(`drop-shadow(0mm 0mm ${glowBlur}mm ${item.fxGlowColor ?? '#2563eb'})`);
+  }
+  return parts.length > 0 ? { filter: parts.join(' ') } : {};
+}
+
+export interface CardGradientPreset {
+  id: string;
+  label: string;
+  from: string;
+  to: string;
+}
+
+export const CARD_GRADIENT_PRESETS: CardGradientPreset[] = [
+  { id: 'navy', label: 'Navy sekolah', from: '#16264d', to: '#1e4fd6' },
+  { id: 'samudra', label: 'Samudra', from: '#0a1533', to: '#0ea5b7' },
+  { id: 'zamrud', label: 'Zamrud', from: '#064e3b', to: '#10b981' },
+  { id: 'ungu', label: 'Ungu', from: '#2e1065', to: '#7c3aed' },
+  { id: 'senja', label: 'Senja', from: '#7f1d1d', to: '#f97316' },
+  { id: 'emas', label: 'Emas', from: '#7c4a12', to: '#f5c542' },
+  { id: 'mono', label: 'Mono', from: '#111827', to: '#4b5563' },
+  { id: 'terang', label: 'Terang', from: '#f8fafc', to: '#dbeafe' }
+];
 
 /** Filter CSS pas foto dari pengaturan editor (brightness/contrast/dll). */
 export function cardPhotoFilter(template: CardTemplate): string {

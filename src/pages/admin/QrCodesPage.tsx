@@ -1602,7 +1602,7 @@ export function QrCodesPage() {
                 </InfoBanner>
               </TemplateSection>
       <p className="text-xs text-slate-500">
-        Tombol <strong>Cetak</strong> tersedia di bagian atas editor. Atur kertas dan tata letak di sini sebelum mencetak.
+        Tombol <strong>Cetak kartu</strong> ada di header halaman ini. Atur kertas dan tata letak di sini sebelum mencetak.
       </p>
     </div>
   );
@@ -3309,7 +3309,7 @@ export function QrCodesPage() {
               Batal
             </Button>
             <Button onClick={() => window.print()}>
-              <Printer className="h-4 w-4" aria-hidden /> Cetak
+              <Printer className="h-4 w-4" aria-hidden /> Cetak QR
             </Button>
           </div>
           <p className="text-xs text-slate-500">

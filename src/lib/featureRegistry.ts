@@ -59,8 +59,8 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'font-import', phase: 3, title: 'Impor font khusus', status: 'implemented', note: 'WOFF/WOFF2/TTF/OTF maks 1,5 MB dari panel kartu' },
 
   // Fase 4 — Visual design system
-  { id: 'effects-lab', phase: 4, title: 'Effects & Filters Lab', status: 'planned' },
-  { id: 'color-gradient-studio', phase: 4, title: 'Color & Gradient Studio', status: 'planned', note: 'Pemilih warna dasar sudah ada di panel' },
+  { id: 'effects-lab', phase: 4, title: 'Effects & Filters Lab', status: 'tested', note: 'Bayangan & pendaran per objek; tumpukan efek belum' },
+  { id: 'color-gradient-studio', phase: 4, title: 'Color & Gradient Studio', status: 'tested', note: 'Preset gradasi sekolah + sudut gradasi; harmoni/aksesibilitas belum' },
   { id: 'asset-library', phase: 4, title: 'Pustaka aset & template buatan pengguna', status: 'implemented', note: 'Tab Aset: template, model, siswa, kelompok' },
   { id: 'smart-objects', phase: 4, title: 'Smart object & komponen terhubung', status: 'planned' },
   { id: 'multi-artboard', phase: 4, title: 'Multi-artboard', status: 'planned' },

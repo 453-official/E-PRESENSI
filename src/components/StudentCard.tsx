@@ -10,6 +10,7 @@ import {
   HEART_PATH,
   CALLOUT_PATH,
   customTextEffectsStyle,
+  objectEffectsStyle,
   cardTextColor,
   cardTextFontStack,
   cardTextStyle,
@@ -61,7 +62,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
 
   const background =
     template.backgroundStyle === 'gradient'
-      ? `linear-gradient(135deg, ${template.backgroundColor}, ${template.backgroundGradientTo})`
+      ? `linear-gradient(${(template.backgroundGradientAngle ?? 135)}deg, ${template.backgroundColor}, ${template.backgroundGradientTo})`
       : template.backgroundColor;
 
   const showCode = template.showCode;
@@ -504,6 +505,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
               transform: `rotate(${shape.rotation}deg)${shape.flipX || shape.flipY ? ` scale(${shape.flipX ? -1 : 1}, ${shape.flipY ? -1 : 1})` : ''}`,
               opacity: shape.opacity,
               zIndex: freeObjectZ(shape.z, 30),
+              ...objectEffectsStyle(shape),
               pointerEvents: 'none'
             }}
           >
@@ -579,6 +581,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
               boxSizing: 'border-box',
               overflow: 'hidden',
               zIndex: freeObjectZ(image.z, 30),
+              ...objectEffectsStyle(image),
               pointerEvents: 'none'
             }}
           >

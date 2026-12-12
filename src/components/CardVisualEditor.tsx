@@ -41,7 +41,6 @@ import {
   Maximize,
   Minus,
   Plus,
-  Printer,
   Redo2,
   RotateCcw,
   RotateCw,
@@ -70,6 +69,8 @@ import {
   removeTemplateObjects,
   type TemplateObjectClipboard,
   CARD_IMAGE_FILTER_PRESETS,
+  CARD_GRADIENT_PRESETS,
+  type ObjectFxFields,
   freeObjectZ,
   groupTemplateObjects,
   ungroupTemplateObjects,
@@ -2144,6 +2145,65 @@ export function CardVisualEditor({
     });
   };
 
+  /** Kontrol efek objek (bayangan & pendaran) untuk bentuk dan gambar. */
+  const renderObjectEffects = (
+    item: ObjectFxFields,
+    onField: (key: string, value: number | string, commit: boolean) => void
+  ) => (
+    <div className="space-y-2 border-t border-slate-100 pt-3">
+      <p className="text-xs font-semibold text-slate-700">Efek objek</p>
+      {(
+        [
+          ['Blur bayangan', 'fxShadowBlur', 0, 10, 0],
+          ['Geser bayangan X', 'fxShadowOffsetX', -10, 10, 0],
+          ['Geser bayangan Y', 'fxShadowOffsetY', -10, 10, 0],
+          ['Blur pendaran', 'fxGlowBlur', 0, 15, 0]
+        ] as const
+      ).map(([label, key, min, max, def]) => (
+        <label key={key} className="block text-xs font-medium text-slate-600">
+          <span className="flex justify-between">
+            <span>{label}</span>
+            <span className="text-slate-400">
+              {item[key] ?? def} mm
+            </span>
+          </span>
+          <input
+            type="range"
+            min={min}
+            max={max}
+            step={0.5}
+            value={item[key] ?? def}
+            aria-label={label}
+            onPointerDown={anchorHistory}
+            onPointerUp={commitAnchored}
+            onChange={(event) => onField(key, Number(event.target.value), false)}
+            className="mt-1 w-full accent-brand-600"
+          />
+        </label>
+      ))}
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Warna bayangan">
+          <input
+            type="color"
+            aria-label="Warna bayangan objek"
+            value={item.fxShadowColor ?? '#000000'}
+            onChange={(event) => onField('fxShadowColor', event.target.value, true)}
+            className="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+          />
+        </Field>
+        <Field label="Warna pendaran">
+          <input
+            type="color"
+            aria-label="Warna pendaran objek"
+            value={item.fxGlowColor ?? '#2563eb'}
+            onChange={(event) => onField('fxGlowColor', event.target.value, true)}
+            className="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+          />
+        </Field>
+      </div>
+    </div>
+  );
+
   const renderShapeProps = (shape: CardShapeItem) => (
     <div className="space-y-3">
       <Field label="Bentuk">
@@ -2210,6 +2270,11 @@ export function CardVisualEditor({
       <label className="flex items-center gap-2 text-sm text-slate-700">
         <input type="checkbox" checked={shape.visible} onChange={(e) => commitUpdate(patchShape(shape.id, { visible: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Tampil
       </label>
+      {renderObjectEffects(shape, (key, value, useCommit) => {
+        const patch = patchShape(shape.id, { [key]: value } as Partial<CardShapeItem>);
+        if (useCommit) commitUpdate(patch);
+        else update(patch);
+      })}
       <div className="flex gap-2">
         <Button variant="secondary" onClick={() => duplicateShape(shape)}>
           <Copy className="h-4 w-4" aria-hidden /> Duplikat
@@ -2658,36 +2723,6 @@ export function CardVisualEditor({
         </Button>
       </div>
       <div className="space-y-2">
-        <p className="text-xs font-semibold text-slate-700">Geser isi gambar (crop)</p>
-        {(
-          [
-            ['Geser isi X', 'cropX'],
-            ['Geser isi Y', 'cropY']
-          ] as const
-        ).map(([label, key]) => (
-          <label key={key} className="block text-xs font-medium text-slate-600">
-            <span className="flex justify-between">
-              <span>{label}</span>
-              <span className="text-slate-400">{Math.round(image[key])}%</span>
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={image[key]}
-              aria-label={label}
-              onPointerDown={anchorHistory}
-              onPointerUp={commitAnchored}
-              onChange={(event) => update(patchImage(image.id, { [key]: Number(event.target.value) } as Partial<CardImageItem>))}
-              className="mt-1 w-full accent-brand-600"
-            />
-          </label>
-        ))}
-        <Button variant="secondary" onClick={() => commitUpdate(patchImage(image.id, { cropX: 50, cropY: 50 }))}>
-          Tengahkan crop
-        </Button>
-      </div>
-      <div className="space-y-2">
         <p className="text-xs font-semibold text-slate-700">Filter & penyesuaian gambar</p>
         <div className="flex flex-wrap gap-1.5">
           {CARD_IMAGE_FILTER_PRESETS.map((preset) => {
@@ -2748,6 +2783,11 @@ export function CardVisualEditor({
         ))}
       </div>
       {renderImageLab(image)}
+      {renderObjectEffects(image, (key, value, useCommit) => {
+        const patch = patchImage(image.id, { [key]: value } as Partial<CardImageItem>);
+        if (useCommit) commitUpdate(patch);
+        else update(patch);
+      })}
       <label className="flex items-center gap-2 text-sm text-slate-700">
         <input type="checkbox" checked={image.border} onChange={(e) => commitUpdate(patchImage(image.id, { border: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Bingkai gambar
       </label>
@@ -2846,6 +2886,25 @@ export function CardVisualEditor({
   );
 
   /** Kontrol latar kartu: jenis, warna, tema gambar dari perangkat, cara mengisi, dan ketajaman. */
+  const renderGradientPresets = (onPick: (from: string, to: string) => void) => (
+    <div>
+      <p className="mb-1.5 text-xs font-semibold text-slate-700">Preset gradasi</p>
+      <div className="flex flex-wrap gap-1.5">
+        {CARD_GRADIENT_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            title={preset.label}
+            aria-label={`Gradasi ${preset.label}`}
+            onClick={() => onPick(preset.from, preset.to)}
+            className="h-8 w-12 rounded-lg ring-1 ring-slate-300 transition hover:ring-brand-500"
+            style={{ background: `linear-gradient(135deg, ${preset.from}, ${preset.to})` }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+
   const renderBackgroundProps = () => (
     <div className="space-y-3">
       <Field label="Jenis latar kartu">
@@ -2870,15 +2929,35 @@ export function CardVisualEditor({
         />
       </Field>
       {template.backgroundStyle === 'gradient' && (
-        <Field label="Warna background akhir">
-          <input
-            type="color"
-            value={template.backgroundGradientTo}
-            onChange={(event) => commitUpdate({ backgroundGradientTo: event.target.value })}
-            className="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
-            aria-label="Warna background akhir"
-          />
-        </Field>
+        <>
+          <Field label="Warna background akhir">
+            <input
+              type="color"
+              value={template.backgroundGradientTo}
+              onChange={(event) => commitUpdate({ backgroundGradientTo: event.target.value })}
+              className="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+              aria-label="Warna background akhir"
+            />
+          </Field>
+          {renderGradientPresets((from, to) =>
+            commitUpdate({ backgroundStyle: 'gradient', backgroundColor: from, backgroundGradientTo: to })
+          )}
+          <label className="block text-xs font-medium text-slate-600">
+            <span className="flex justify-between">
+              <span>Sudut gradasi</span>
+              <span className="text-slate-400">{template.backgroundGradientAngle ?? 135}°</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={360}
+              value={template.backgroundGradientAngle ?? 135}
+              aria-label="Sudut gradasi latar"
+              onChange={(event) => commitUpdate({ backgroundGradientAngle: Number(event.target.value) })}
+              className="mt-1 w-full accent-brand-600"
+            />
+          </label>
+        </>
       )}
       <input
         ref={bgInputRef}
@@ -2950,15 +3029,9 @@ export function CardVisualEditor({
   /** Kontrol sisi belakang kartu: mode cetak, latar/tema, teks, dan elemen yang tampil. */
   const renderBackProps = () => (
     <div className="space-y-3">
-      <Field label="Sisi yang dicetak" hint="Sisi belakang hanya tercetak bila mode bolak-balik aktif.">
-        <SelectInput
-          value={template.printMode}
-          onChange={(event) => commitUpdate({ printMode: event.target.value as CardTemplate['printMode'] })}
-        >
-          <option value="front">Satu sisi (depan saja)</option>
-          <option value="front-back">Bolak-balik (depan + belakang)</option>
-        </SelectInput>
-      </Field>
+      <p className="rounded-xl bg-brand-50 p-3 text-xs leading-relaxed text-brand-800 ring-1 ring-brand-200">
+        Sisi belakang hanya tercetak bila mode cetak <strong>Bolak-balik</strong> aktif di Aset → Cetak.
+      </p>
       <Field label="Jenis background belakang">
         <SelectInput
           value={template.backBackgroundStyle}
@@ -2981,15 +3054,35 @@ export function CardVisualEditor({
         />
       </Field>
       {template.backBackgroundStyle === 'gradient' && (
-        <Field label="Warna akhir belakang">
-          <input
-            type="color"
-            value={template.backBackgroundGradientTo}
-            onChange={(event) => commitUpdate({ backBackgroundGradientTo: event.target.value })}
-            className="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
-            aria-label="Warna akhir belakang"
-          />
-        </Field>
+        <>
+          <Field label="Warna akhir belakang">
+            <input
+              type="color"
+              value={template.backBackgroundGradientTo}
+              onChange={(event) => commitUpdate({ backBackgroundGradientTo: event.target.value })}
+              className="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+              aria-label="Warna akhir belakang"
+            />
+          </Field>
+          {renderGradientPresets((from, to) =>
+            commitUpdate({ backBackgroundStyle: 'gradient', backBackgroundColor: from, backBackgroundGradientTo: to })
+          )}
+          <label className="block text-xs font-medium text-slate-600">
+            <span className="flex justify-between">
+              <span>Sudut gradasi belakang</span>
+              <span className="text-slate-400">{template.backBackgroundGradientAngle ?? 135}°</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={360}
+              value={template.backBackgroundGradientAngle ?? 135}
+              aria-label="Sudut gradasi belakang"
+              onChange={(event) => commitUpdate({ backBackgroundGradientAngle: Number(event.target.value) })}
+              className="mt-1 w-full accent-brand-600"
+            />
+          </label>
+        </>
       )}
       <input
         ref={backBgInputRef}
@@ -3793,7 +3886,28 @@ export function CardVisualEditor({
       </Button>
       <div className="rounded-xl bg-brand-50 p-3 ring-1 ring-brand-200">
         <p className="mb-2 text-xs font-semibold text-brand-800">Tema latar kartu</p>
-        {renderBackgroundProps()}
+        <input
+          ref={bgInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(event) => void handleThemeImage(event)}
+          aria-label="Pilih tema latar dari perangkat"
+        />
+        <Button
+          variant="secondary"
+          className="w-full"
+          onClick={() => bgInputRef.current?.click()}
+          disabled={bgBusy}
+        >
+          <ImageIcon className="h-4 w-4" aria-hidden />{' '}
+          {template.backgroundImageDataUrl ? 'Ganti tema dari perangkat' : 'Impor tema dari perangkat'}
+        </Button>
+        {bgBusy && <p className="mt-1 text-xs text-slate-500">Memproses gambar…</p>}
+        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+          Jenis latar, preset gradasi, cara gambar mengisi, dan ketajaman diatur lengkap di tab Properti (ketuk area
+          kosong kanvas).
+        </p>
       </div>
       {editorError && <p className="text-xs font-medium text-rose-600">{editorError}</p>}
       <div>
@@ -3988,12 +4102,6 @@ export function CardVisualEditor({
         </span>
         <button type="button" onClick={toggleFullscreen} aria-label="Layar penuh" title="Layar penuh" className={toolBtn}>
           <Expand className="h-5 w-5" />
-        </button>
-        <Button onClick={() => window.print()} className="ml-1 hidden sm:inline-flex">
-          <Printer className="h-4 w-4" aria-hidden /> Cetak
-        </Button>
-        <button type="button" onClick={() => window.print()} aria-label="Cetak" title="Cetak kartu" className={`${toolBtn} sm:hidden`}>
-          <Printer className="h-5 w-5" />
         </button>
       </header>
 

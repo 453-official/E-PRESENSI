@@ -31,7 +31,7 @@ export function StudentCardBack({ student, qr, classNameLabel, template, schoolN
   });
   const background =
     template.backBackgroundStyle === 'gradient'
-      ? `linear-gradient(135deg, ${template.backBackgroundColor}, ${template.backBackgroundGradientTo})`
+      ? `linear-gradient(${(template.backBackgroundGradientAngle ?? 135)}deg, ${template.backBackgroundColor}, ${template.backBackgroundGradientTo})`
       : template.backBackgroundColor;
   const heightPx = heightMm * 3.7795;
 
