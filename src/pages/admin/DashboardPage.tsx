@@ -1,27 +1,39 @@
 import { Link } from 'react-router-dom';
+import { AlertTriangle, EyeOff, QrCode, RefreshCw } from 'lucide-react';
 import { Card, EmptyState, ErrorBanner, LoadingState, PageHeader, StatCard, Badge } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { countRows, getAcademicYears, getRecords, getStudents, getTeachers } from '../../lib/api';
+import { countRows, getAcademicYears, getQrCodes, getRecords, getStudents, getTeachers } from '../../lib/api';
 import { formatTimeJakarta, todayInJakarta } from '../../lib/time';
 import { sessionLabel, statusLabel } from '../../lib/validation';
 
 export function DashboardPage() {
   const today = todayInJakarta();
   const { data, loading, error } = useAsyncData(async () => {
-    const [students, teachers, classCount, years, todayRecords] = await Promise.all([
+    const [students, teachers, classCount, years, todayRecords, codes] = await Promise.all([
       getStudents(),
       getTeachers(),
       countRows('classes'),
       getAcademicYears(),
-      getRecords({ from: today, to: today, limit: 5 })
+      getRecords({ from: today, to: today, limit: 5 }),
+      getQrCodes()
     ]);
+    const activeStudents = students.filter((student) => student.is_active);
+    const activeCodes = codes.filter((code) => code.is_active);
+    const studentsWithActiveCode = new Set(activeCodes.map((code) => code.student_id));
+    const staleLimit = Date.now() - 365 * 24 * 3600 * 1000;
     return {
-      studentCount: students.filter((student) => student.is_active).length,
+      studentCount: activeStudents.length,
       teacherCount: teachers.filter((teacher) => teacher.is_active).length,
       classCount,
       activeYear: years.find((year) => year.is_active) ?? null,
       students,
-      todayRecords
+      todayRecords,
+      qr: {
+        active: activeCodes.length,
+        inactive: codes.filter((code) => !code.is_active).length,
+        without: activeStudents.filter((student) => !studentsWithActiveCode.has(student.id)).length,
+        stale: activeCodes.filter((code) => new Date(code.issued_at).getTime() < staleLimit).length
+      }
     };
   }, []);
 
@@ -45,6 +57,42 @@ export function DashboardPage() {
               hint="5 catatan terakhir ditampilkan di bawah"
             />
           </div>
+
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-semibold text-slate-900">Ringkasan QR Code</h2>
+                <p className="mt-1 text-sm text-slate-500">Status kartu QR siswa langsung dari database.</p>
+              </div>
+              <Link to="/admin/studio/kartu" className="text-sm font-semibold text-brand-700 hover:underline">
+                Buka Kartu QR
+              </Link>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {(
+                [
+                  { label: 'QR aktif', value: data.qr.active, note: 'siap dipindai', icon: QrCode, tone: 'text-emerald-700 bg-emerald-50' },
+                  { label: 'QR nonaktif', value: data.qr.inactive, note: 'sudah dicabut', icon: EyeOff, tone: 'text-slate-600 bg-slate-100' },
+                  { label: 'Belum punya QR', value: data.qr.without, note: 'perlu diterbitkan', icon: AlertTriangle, tone: 'text-amber-700 bg-amber-50' },
+                  { label: 'Perlu diperbarui', value: data.qr.stale, note: 'QR aktif > 1 tahun', icon: RefreshCw, tone: 'text-rose-700 bg-rose-50' }
+                ] as const
+              ).map((stat) => {
+                const Icon = stat.icon;
+                return (
+                  <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white/80 p-3">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[10px] font-bold tracking-wide text-slate-500 uppercase">{stat.label}</p>
+                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${stat.tone}`}>
+                        <Icon className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                    </div>
+                    <p className="mt-1.5 font-heading text-2xl font-extrabold text-brand-950">{stat.value}</p>
+                    <p className="text-[11px] text-slate-400">{stat.note}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
 
           <Card>
             <h2 className="font-semibold text-slate-900">Tahun pelajaran aktif</h2>

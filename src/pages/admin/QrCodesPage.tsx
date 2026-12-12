@@ -14,7 +14,6 @@ import {
   EyeOff,
   FileSpreadsheet,
   FlipHorizontal2,
-  GraduationCap,
   History,
   Image as ImageIcon,
   Minus,
@@ -431,17 +430,6 @@ export function QrCodesPage() {
   const activeCodeFor = (studentId: string) => codesByStudent.get(studentId)?.find((code) => code.is_active) ?? null;
   const qrStatusOf = (studentId: string): 'aktif' | 'nonaktif' | 'tanpa' =>
     activeCodeFor(studentId) ? 'aktif' : latestCode(studentId) ? 'nonaktif' : 'tanpa';
-
-  const activeQrCount = (data?.codes ?? []).filter((code) => code.is_active).length;
-  const inactiveQrCount = (data?.codes ?? []).filter((code) => !code.is_active).length;
-  const activeStudentTotal = (data?.students ?? []).filter((student) => student.is_active).length;
-  const withoutQrCount = (data?.students ?? []).filter(
-    (student) => student.is_active && !activeCodeFor(student.id)
-  ).length;
-  const staleLimit = Date.now() - 365 * 24 * 3600 * 1000;
-  const staleQrCount = (data?.codes ?? []).filter(
-    (code) => code.is_active && new Date(code.issued_at).getTime() < staleLimit
-  ).length;
 
   const filteredCodes = activeCodes.filter((code) => studentMatches(code.student_id) && !removedIds.includes(code.student_id));
   const filteredStudents = (data?.students ?? [])
@@ -2517,6 +2505,29 @@ export function QrCodesPage() {
                 >
                   <Download className="h-4 w-4" aria-hidden /> Unduh ZIP
                 </Button>
+                <Button variant="secondary" onClick={() => setHistoryOpen(true)}>
+                  <History className="h-4 w-4" aria-hidden /> Riwayat QR
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    reload();
+                    setStudioPick(readStudioPick());
+                    setNotice('Data ditarik ulang dari database.');
+                  }}
+                >
+                  <Database className="h-4 w-4" aria-hidden /> Tarik data
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setImportOpen(true);
+                    setImportError(null);
+                    setImportResult(null);
+                  }}
+                >
+                  <Upload className="h-4 w-4" aria-hidden /> Impor siswa
+                </Button>
               </div>
             </div>
 
@@ -2812,70 +2823,7 @@ export function QrCodesPage() {
             wideEditor ? 'xl:grid-cols-[minmax(0,1fr)_400px]' : 'grid-cols-1'
           }`}
         >
-          <Card className={`xl:col-span-2 ${previewOnly ? 'hidden' : ''}`}>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="font-heading font-semibold text-slate-900">Ringkasan QR Code</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Data langsung dari database: {activeStudentTotal} siswa aktif, {data.teachers.length} guru/tenaga
-                  kependidikan, {data.codes.length} token QR tercatat.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" onClick={() => setHistoryOpen(true)}>
-                  <History className="h-4 w-4" aria-hidden /> Riwayat QR
-                </Button>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    reload();
-                    setStudioPick(readStudioPick());
-                    setNotice('Data ditarik ulang dari database.');
-                  }}
-                >
-                  <Database className="h-4 w-4" aria-hidden /> Tarik data
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setImportOpen(true);
-                    setImportError(null);
-                    setImportResult(null);
-                  }}
-                >
-                  <Upload className="h-4 w-4" aria-hidden /> Impor siswa
-                </Button>
-              </div>
-              </div>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-              {(
-                [
-                  { label: 'Siswa aktif', value: activeStudentTotal, note: 'data siswa', icon: Users, tone: 'text-brand-700 bg-brand-50' },
-                  { label: 'Guru & tendik', value: data.teachers.length, note: 'akun guru', icon: GraduationCap, tone: 'text-indigo-700 bg-indigo-50' },
-                  { label: 'QR aktif', value: activeQrCount, note: 'siap dipindai', icon: QrCode, tone: 'text-emerald-700 bg-emerald-50' },
-                  { label: 'QR nonaktif', value: inactiveQrCount, note: 'sudah dicabut', icon: EyeOff, tone: 'text-slate-600 bg-slate-100' },
-                  { label: 'Belum punya QR', value: withoutQrCount, note: 'perlu diterbitkan', icon: AlertTriangle, tone: 'text-amber-700 bg-amber-50' },
-                  { label: 'Perlu diperbarui', value: staleQrCount, note: 'QR aktif > 1 tahun', icon: RefreshCw, tone: 'text-rose-700 bg-rose-50' }
-                ] as const
-              ).map((stat) => {
-                const Icon = stat.icon;
-                return (
-                  <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white/80 p-3">
-                    <div className="flex items-center justify-between gap-1">
-                      <p className="text-[10px] font-bold tracking-wide text-slate-500 uppercase">{stat.label}</p>
-                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${stat.tone}`}>
-                        <Icon className="h-3.5 w-3.5" aria-hidden />
-                      </span>
-                    </div>
-                    <p className="mt-1.5 font-heading text-2xl font-extrabold text-brand-950">{stat.value}</p>
-                    <p className="text-[11px] text-slate-400">{stat.note}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
+          
           
 
           
