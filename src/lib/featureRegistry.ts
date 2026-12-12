@@ -1,0 +1,92 @@
+/**
+ * Feature registry ekosistem visual editor (Master Prompt V2, kriteria AC).
+ * Status jujur: fitur tidak diklaim selesai sebelum berfungsi dan teruji.
+ */
+export type StudioFeatureStatus =
+  | 'planned'
+  | 'in-development'
+  | 'implemented'
+  | 'tested'
+  | 'passed'
+  | 'failed'
+  | 'deferred'
+  | 'unsupported';
+
+export interface StudioFeature {
+  id: string;
+  phase: number;
+  title: string;
+  status: StudioFeatureStatus;
+  note?: string;
+}
+
+export const STUDIO_FEATURES: StudioFeature[] = [
+  // Fase 1 — Core editor engine
+  { id: 'canvas-unified', phase: 1, title: 'Satu kanvas editor kartu (Depan/Belakang)', status: 'passed' },
+  { id: 'object-move-resize-rotate', phase: 1, title: 'Geser, ubah ukuran, putar objek', status: 'passed' },
+  { id: 'card-rotation', phase: 1, title: 'Rotasi seluruh kartu 90/180/270 derajat', status: 'passed' },
+  { id: 'flip-horizontal-vertical', phase: 1, title: 'Balik horizontal/vertikal per objek', status: 'tested', note: 'Foto, teks bebas, bentuk, gambar' },
+  { id: 'reset-transformation', phase: 1, title: 'Atur ulang rotasi & balik objek', status: 'tested' },
+  { id: 'clipboard-objects', phase: 1, title: 'Salin/potong/tempel/duplikat objek (Ctrl+C/X/V/D)', status: 'tested', note: 'Teks bebas, bentuk, gambar, goresan' },
+  { id: 'select-all', phase: 1, title: 'Pilih semua objek (Ctrl+A)', status: 'tested' },
+  { id: 'marquee-selection', phase: 1, title: 'Seleksi area (marquee/lasso)', status: 'planned' },
+  { id: 'align-distribute', phase: 1, title: 'Ratakan & sebarkan objek', status: 'passed' },
+  { id: 'layer-panel', phase: 1, title: 'Panel layer: tampil/sembunyi, kunci, urutan', status: 'passed', note: 'Urutan naik/turun saat ini per jenis objek' },
+  { id: 'layer-search-filter', phase: 1, title: 'Pencarian & filter layer', status: 'planned' },
+  { id: 'cross-type-zorder', phase: 1, title: 'Urutan layer lintas jenis objek (z-order terpadu)', status: 'planned' },
+  { id: 'group-ungroup', phase: 1, title: 'Grup & lepas grup objek', status: 'planned' },
+  { id: 'history-undo-redo', phase: 1, title: 'Undo/redo 50 langkah', status: 'passed' },
+  { id: 'history-timeline', phase: 1, title: 'Timeline riwayat & checkpoint bernama', status: 'planned' },
+  { id: 'autosave-recovery', phase: 1, title: 'Autosave & pemulihan sesi editor', status: 'implemented', note: 'Template tersimpan lokal di perangkat' },
+  { id: 'front-back-mode', phase: 1, title: 'Mode Depan/Belakang di editor', status: 'passed' },
+  { id: 'theme-import-device', phase: 1, title: 'Tema latar dari perangkat (depan & belakang)', status: 'passed' },
+
+  // Fase 2 — Image & background studio
+  { id: 'image-import', phase: 2, title: 'Impor gambar: berkas, drag-drop, paste', status: 'passed' },
+  { id: 'image-adjustments-photo', phase: 2, title: 'Penyesuaian pas foto (terang/kontras/saturasi/blur/abu/opasitas/crop)', status: 'implemented' },
+  { id: 'image-filters', phase: 2, title: 'Filter gambar objek (sepia, duotone, pixelate, dst.)', status: 'planned', note: 'Baru tersedia pada pas foto (abu-abu, blur)' },
+  { id: 'background-lab-manual', phase: 2, title: 'Background Lab manual (eraser/polygon/warna)', status: 'planned' },
+  { id: 'background-lab-ai', phase: 2, title: 'Background Lab AI (segmentasi otomatis)', status: 'deferred', note: 'Butuh layanan pemrosesan; wajib fallback lokal' },
+  { id: 'masking', phase: 2, title: 'Masking non-destruktif', status: 'planned' },
+
+  // Fase 3 — Vector & typography
+  { id: 'vector-shapes-basic', phase: 3, title: 'Bentuk dasar (persegi, lingkaran, elips, garis, panah)', status: 'implemented' },
+  { id: 'pen-bezier', phase: 3, title: 'Pen/Bezier & node editing', status: 'planned' },
+  { id: 'path-operations', phase: 3, title: 'Operasi path (boolean, offset, simplify)', status: 'planned' },
+  { id: 'typography-basic', phase: 3, title: 'Tipografi dasar (font, ukuran, warna, rotasi, offset)', status: 'passed' },
+  { id: 'text-effects', phase: 3, title: 'Efek teks (bayangan, outline, gradasi, warp)', status: 'planned' },
+  { id: 'font-import', phase: 3, title: 'Impor font khusus', status: 'implemented', note: 'WOFF/WOFF2/TTF/OTF maks 1,5 MB dari panel kartu' },
+
+  // Fase 4 — Visual design system
+  { id: 'effects-lab', phase: 4, title: 'Effects & Filters Lab', status: 'planned' },
+  { id: 'color-gradient-studio', phase: 4, title: 'Color & Gradient Studio', status: 'planned', note: 'Pemilih warna dasar sudah ada di panel' },
+  { id: 'asset-library', phase: 4, title: 'Pustaka aset & template buatan pengguna', status: 'implemented', note: 'Tab Aset: template, model, siswa, kelompok' },
+  { id: 'smart-objects', phase: 4, title: 'Smart object & komponen terhubung', status: 'planned' },
+  { id: 'multi-artboard', phase: 4, title: 'Multi-artboard', status: 'planned' },
+
+  // Fase 5 — AI design lab
+  { id: 'ai-image-tools', phase: 5, title: 'AI image tools (enhance, upscale, denoise)', status: 'deferred', note: 'Opsional; tidak boleh menyentuh data dinamis/QR' },
+  { id: 'ai-design-assistant', phase: 5, title: 'AI design assistant', status: 'deferred' },
+
+  // Fase 6 — Document & data studio
+  { id: 'qr-barcode', phase: 6, title: 'QR & barcode Code 128', status: 'passed' },
+  { id: 'dynamic-fields', phase: 6, title: 'Field dinamis pada kartu & sertifikat', status: 'passed' },
+  { id: 'data-merge-csv', phase: 6, title: 'Data merge CSV/TSV siswa', status: 'passed' },
+  { id: 'excel-import', phase: 6, title: 'Impor Excel', status: 'planned' },
+  { id: 'certificate-automation', phase: 6, title: 'Otomatisasi sertifikat/piagam massal', status: 'passed' },
+
+  // Fase 7 — Print production
+  { id: 'print-imposition-basic', phase: 7, title: 'Imposition dasar (kartu per halaman, bolak-balik)', status: 'passed' },
+  { id: 'pdf-export', phase: 7, title: 'Ekspor PDF siap cetak', status: 'planned' },
+  { id: 'print-validation', phase: 7, title: 'Validasi pra-cetak (resolusi, overflow, terbaca QR)', status: 'planned' },
+
+  // Fase 8 — Advanced workspace
+  { id: 'workspace-menu-bar', phase: 8, title: 'Menu bar File/Edit/View/dst. & panel dockable', status: 'planned' },
+  { id: 'plugins', phase: 8, title: 'Arsitektur plugin', status: 'deferred' },
+  { id: 'keyboard-shortcuts', phase: 8, title: 'Shortcut editor (undo, hapus, geser, clipboard, pilih semua)', status: 'implemented', note: 'Daftar lengkap T belum semua' },
+  { id: 'mobile-touch', phase: 8, title: 'Sentuh mobile (pinch, pan dua jari, panel bawah)', status: 'passed' }
+];
+
+export function studioFeatureById(id: string): StudioFeature | undefined {
+  return STUDIO_FEATURES.find((feature) => feature.id === id);
+}

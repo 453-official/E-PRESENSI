@@ -23,7 +23,10 @@ import {
   normalizeCardTemplate,
   pageDimensions,
   renderCardText,
-  rotateCardTemplate
+  rotateCardTemplate,
+  collectTemplateObjects,
+  pasteTemplateObjects,
+  removeTemplateObjects
 } from '../lib/cardTemplate';
 import type { Student } from '../lib/types';
 
@@ -351,5 +354,68 @@ describe('rotasi kartu', () => {
     expect(full.customTexts[0].x).toBe(10);
     expect(full.customTexts[0].y).toBe(5);
     expect(full.shapes[0].rotation).toBe(0);
+  });
+});
+
+describe('flip dan clipboard objek', () => {
+  const base = normalizeCardTemplate({
+    ...DEFAULT_CARD_TEMPLATE,
+    photoFlipX: true,
+    customTexts: [
+      { id: 'ct-1', text: 'Halo', font: 'sans', customFont: '', color: '#111111', fontSize: 10, rotation: 0, align: 'left', x: 10, y: 5, bold: false, italic: false, visible: true, flipY: true }
+    ],
+    shapes: [
+      { id: 'sh-1', type: 'rect', x: 10, y: 5, widthMm: 30, heightMm: 20, rotation: 0, fill: '#1e4fd6', stroke: '#101e46', strokeWidth: 1, opacity: 1, visible: true, flipX: true }
+    ],
+    images: [
+      { id: 'im-1', dataUrl: 'data:image/png;base64,AA', x: 20, y: 10, widthMm: 40, heightMm: 30, rotation: 0, opacity: 1, border: false, visible: true, cropX: 50, cropY: 50 }
+    ],
+    strokes: [{ id: 'st-1', points: [{ x: 0, y: 0 }, { x: 10, y: 5 }], color: '#1e4fd6', widthMm: 1.5, opacity: 1, visible: true }]
+  });
+
+  it('flipX/flipY dipertahankan bila diatur dan bernilai false secara bawaan', () => {
+    expect(base.photoFlipX).toBe(true);
+    expect(base.photoFlipY).toBe(false);
+    expect(base.shapes[0].flipX).toBe(true);
+    expect(base.shapes[0].flipY).toBe(false);
+    expect(base.images[0].flipX).toBe(false);
+    expect(base.customTexts[0].flipY).toBe(true);
+    expect(normalizeCardTemplate({}).photoFlipX).toBe(false);
+  });
+
+  it('collect hanya mengambil objek terpilih sebagai salinan baru', () => {
+    const collected = collectTemplateObjects(base, ['custom:ct-1', 'shape:sh-1']);
+    expect(collected.customTexts).toHaveLength(1);
+    expect(collected.shapes).toHaveLength(1);
+    expect(collected.images).toHaveLength(0);
+    expect(collected.strokes).toHaveLength(0);
+    expect(collected.customTexts[0]).not.toBe(base.customTexts[0]);
+    expect(collected.customTexts[0].flipY).toBe(true);
+  });
+
+  it('paste membuat objek baru bergeser 4 mm tanpa mengubah template asal', () => {
+    const clip = collectTemplateObjects(base, ['custom:ct-1', 'stroke:st-1']);
+    const pasted = pasteTemplateObjects(base, clip);
+
+    const patchedCustoms = pasted.patch.customTexts ?? [];
+    const patchedStrokes = pasted.patch.strokes ?? [];
+    expect(patchedCustoms).toHaveLength(2);
+    expect(patchedStrokes).toHaveLength(2);
+    expect(pasted.patch.shapes).toHaveLength(1);
+    expect(pasted.ids).toHaveLength(2);
+    expect(pasted.ids[0]).toMatch(/^custom:ct-/);
+    expect(patchedCustoms[1].id).not.toBe('ct-1');
+    expect(patchedCustoms[1].x).toBe(14);
+    expect(patchedCustoms[1].y).toBe(9);
+    expect(patchedStrokes[1].points[1]).toEqual({ x: 14, y: 9 });
+    expect(base.customTexts).toHaveLength(1);
+  });
+
+  it('remove menghapus hanya objek terpilih dari koleksinya', () => {
+    const patch = removeTemplateObjects(base, ['shape:sh-1', 'stroke:st-1']);
+    expect(patch.shapes).toHaveLength(0);
+    expect(patch.strokes).toHaveLength(0);
+    expect(patch.customTexts).toHaveLength(1);
+    expect(patch.images).toHaveLength(1);
   });
 });

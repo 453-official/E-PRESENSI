@@ -54,6 +54,10 @@ import {
   calculateCodeLayout,
   cardDimensions,
   rotateCardTemplate,
+  collectTemplateObjects,
+  pasteTemplateObjects,
+  removeTemplateObjects,
+  type TemplateObjectClipboard,
   cardTextFontStack,
   customTextFontStack,
   type CardFont,
@@ -266,6 +270,7 @@ export function CardVisualEditor({
     committed: boolean;
   }>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const clipboardRef = useRef<TemplateObjectClipboard | null>(null);
   const bgInputRef = useRef<HTMLInputElement>(null);
   const backBgInputRef = useRef<HTMLInputElement>(null);
   const [side, setSide] = useState<'front' | 'back'>('front');
@@ -1097,6 +1102,67 @@ export function CardVisualEditor({
     }
   };
 
+  /** Balik horizontal/vertikal satu objek (foto, teks bebas, bentuk, gambar). */
+  const flipSelected = (axis: 'x' | 'y') => {
+    if (!selected || selectedIds.length !== 1) return;
+    const kind = kindOf(selected);
+    const key = axis === 'x' ? 'flipX' : 'flipY';
+    if (kind === 'custom') {
+      const ct = (template.customTexts ?? []).find((item) => `custom:${item.id}` === selected);
+      if (ct) commitUpdate(patchCustom(ct.id, { [key]: !ct[key] } as Partial<CustomTextItem>));
+    } else if (kind === 'shape') {
+      const shape = (template.shapes ?? []).find((item) => `shape:${item.id}` === selected);
+      if (shape) commitUpdate(patchShape(shape.id, { [key]: !shape[key] } as Partial<CardShapeItem>));
+    } else if (kind === 'image') {
+      const image = (template.images ?? []).find((item) => `image:${item.id}` === selected);
+      if (image) commitUpdate(patchImage(image.id, { [key]: !image[key] } as Partial<CardImageItem>));
+    } else if (kind === 'photo') {
+      commitUpdate(axis === 'x' ? { photoFlipX: !template.photoFlipX } : { photoFlipY: !template.photoFlipY });
+    }
+  };
+
+  /** Kembalikan rotasi dan pembalikan objek terpilih ke nilai awal (posisi/ukuran tetap). */
+  const resetSelectedTransform = () => {
+    if (!selected || selectedIds.length !== 1) return;
+    const kind = kindOf(selected);
+    if (kind === 'custom') {
+      const ct = (template.customTexts ?? []).find((item) => `custom:${item.id}` === selected);
+      if (ct) commitUpdate(patchCustom(ct.id, { rotation: 0, flipX: false, flipY: false }));
+    } else if (kind === 'shape') {
+      const shape = (template.shapes ?? []).find((item) => `shape:${item.id}` === selected);
+      if (shape) commitUpdate(patchShape(shape.id, { rotation: 0, flipX: false, flipY: false }));
+    } else if (kind === 'image') {
+      const image = (template.images ?? []).find((item) => `image:${item.id}` === selected);
+      if (image) commitUpdate(patchImage(image.id, { rotation: 0, flipX: false, flipY: false }));
+    } else if (kind === 'photo') {
+      commitUpdate({ photoRotation: 0, photoFlipX: false, photoFlipY: false });
+    }
+  };
+
+  /** Salin objek terpilih ke clipboard internal editor; kembalikan true bila ada yang tersalin. */
+  const copySelectedObjects = (cut = false): boolean => {
+    if (selectedIds.length === 0) return false;
+    const collected = collectTemplateObjects(template, selectedIds);
+    if (!collected.customTexts.length && !collected.shapes.length && !collected.images.length && !collected.strokes.length) {
+      return false;
+    }
+    clipboardRef.current = collected;
+    if (cut) {
+      commitUpdate(removeTemplateObjects(template, selectedIds));
+      setSelectedIds([]);
+    }
+    return true;
+  };
+
+  const pasteCopiedObjects = () => {
+    const clip = clipboardRef.current;
+    if (!clip) return;
+    const pasted = pasteTemplateObjects(template, clip);
+    commitUpdate(pasted.patch);
+    setSelectedIds(pasted.ids);
+    setTab('properti');
+  };
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -1114,6 +1180,36 @@ export function CardVisualEditor({
         return;
       }
       if (inField) return;
+      if (side !== 'back' && (event.ctrlKey || event.metaKey)) {
+        const keyName = event.key.toLowerCase();
+        if (keyName === 'a') {
+          event.preventDefault();
+          setSelectedIds(defs.filter((def) => def.visible).map((def) => def.id));
+          return;
+        }
+        if (keyName === 'c') {
+          if (copySelectedObjects(false)) event.preventDefault();
+          return;
+        }
+        if (keyName === 'x') {
+          if (copySelectedObjects(true)) event.preventDefault();
+          return;
+        }
+        if (keyName === 'v') {
+          if (clipboardRef.current) {
+            event.preventDefault();
+            pasteCopiedObjects();
+          }
+          return;
+        }
+        if (keyName === 'd') {
+          if (copySelectedObjects(false)) {
+            event.preventDefault();
+            pasteCopiedObjects();
+          }
+          return;
+        }
+      }
       if ((event.key === 'Delete' || event.key === 'Backspace') && selectedIds.length > 0) {
         const hasDeletable = selectedIds.some(
           (id) => id.startsWith('custom:') || id.startsWith('shape:') || id.startsWith('image:') || id.startsWith('stroke:')
@@ -2376,6 +2472,47 @@ export function CardVisualEditor({
         </div>
       ) : null;
 
+    const flipState = ((): { x: boolean; y: boolean } | null => {
+      if (selectedIds.length !== 1) return null;
+      const kind = selectedDef.kind;
+      if (kind === 'photo') return { x: !!template.photoFlipX, y: !!template.photoFlipY };
+      if (kind === 'custom') {
+        const ct = (template.customTexts ?? []).find((item) => `custom:${item.id}` === selectedDef.id);
+        return ct ? { x: !!ct.flipX, y: !!ct.flipY } : null;
+      }
+      if (kind === 'shape') {
+        const shape = (template.shapes ?? []).find((item) => `shape:${item.id}` === selectedDef.id);
+        return shape ? { x: !!shape.flipX, y: !!shape.flipY } : null;
+      }
+      if (kind === 'image') {
+        const image = (template.images ?? []).find((item) => `image:${item.id}` === selectedDef.id);
+        return image ? { x: !!image.flipX, y: !!image.flipY } : null;
+      }
+      return null;
+    })();
+    const flipBtn = (active: boolean) =>
+      `rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ring-1 transition ${
+        active
+          ? 'bg-brand-600 text-white ring-brand-600'
+          : 'bg-brand-50 text-brand-800 ring-brand-200 hover:bg-brand-100'
+      }`;
+    const flipBar = flipState ? (
+      <div className="mb-3">
+        <p className="mb-1.5 text-xs font-semibold text-slate-700">Balik &amp; rotasi objek</p>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={() => flipSelected('x')} className={flipBtn(flipState.x)}>
+            Balik horizontal
+          </button>
+          <button type="button" onClick={() => flipSelected('y')} className={flipBtn(flipState.y)}>
+            Balik vertikal
+          </button>
+          <button type="button" onClick={resetSelectedTransform} className={flipBtn(false)}>
+            Atur ulang rotasi &amp; balik
+          </button>
+        </div>
+      </div>
+    ) : null;
+
     let content: ReactNode;
     if (selectedDef.kind === 'code') content = renderCodeProps();
     else if (selectedDef.kind === 'photo') content = renderPhotoProps();
@@ -2399,6 +2536,7 @@ export function CardVisualEditor({
       <div className="space-y-3">
         {multiBar}
         {alignBar}
+        {flipBar}
         {content}
       </div>
     );

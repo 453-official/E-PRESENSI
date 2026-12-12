@@ -97,6 +97,8 @@ export interface CardShapeItem {
   strokeWidth: number;
   opacity: number;
   visible: boolean;
+  flipX?: boolean;
+  flipY?: boolean;
 }
 
 /** Objek gambar yang bisa digeser, diubah ukuran, dan diputar di editor visual. */
@@ -111,6 +113,8 @@ export interface CardImageItem {
   opacity: number;
   border: boolean;
   visible: boolean;
+  flipX?: boolean;
+  flipY?: boolean;
   cropX: number;
   cropY: number;
 }
@@ -205,6 +209,8 @@ export interface CardTemplate {
   photoOffsetYmm: number;
   photoBorder: boolean;
   photoRotation: number;
+  photoFlipX?: boolean;
+  photoFlipY?: boolean;
   printMode: PrintMode;
   backBackgroundStyle: CardBackgroundStyle;
   backBackgroundColor: string;
@@ -355,6 +361,8 @@ export interface CustomTextItem {
   bold: boolean;
   italic: boolean;
   visible: boolean;
+  flipX?: boolean;
+  flipY?: boolean;
 }
 
 export const CARD_TEXT_ELEMENTS: { key: CardTextElement; label: string }[] = [
@@ -515,6 +523,8 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   photoOffsetYmm: 4,
   photoBorder: true,
   photoRotation: 0,
+  photoFlipX: false,
+  photoFlipY: false,
   printMode: 'front',
   backBackgroundStyle: 'gradient',
   backBackgroundColor: '#101e46',
@@ -1108,6 +1118,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     bold: boolOr(c?.bold, false),
     italic: boolOr(c?.italic, false),
     visible: boolOr(c?.visible, true),
+    flipX: boolOr(c?.flipX, false),
+    flipY: boolOr(c?.flipY, false),
   }));
 
   return {
@@ -1191,6 +1203,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     photoOffsetYmm: numberIn(value.photoOffsetYmm, 0, 160, DEFAULT_CARD_TEMPLATE.photoOffsetYmm),
     photoBorder: boolOr(value.photoBorder, DEFAULT_CARD_TEMPLATE.photoBorder),
     photoRotation: numberIn(value.photoRotation, -180, 180, DEFAULT_CARD_TEMPLATE.photoRotation),
+    photoFlipX: boolOr(value.photoFlipX, false),
+    photoFlipY: boolOr(value.photoFlipY, false),
     printMode: oneOf(value.printMode, ['front', 'front-back'] as const, DEFAULT_CARD_TEMPLATE.printMode),
     backBackgroundStyle: oneOf(
       value.backBackgroundStyle,
@@ -1238,7 +1252,9 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
         stroke: colorOr(shape?.stroke, '#101e46'),
         strokeWidth: numberIn(shape?.strokeWidth, 0, 12, 1),
         opacity: numberIn(shape?.opacity, 0.05, 1, 1),
-        visible: boolOr(shape?.visible, true)
+        visible: boolOr(shape?.visible, true),
+        flipX: boolOr(shape?.flipX, false),
+        flipY: boolOr(shape?.flipY, false)
       }));
     })(),
     photoBrightness: numberIn(value.photoBrightness, 50, 200, DEFAULT_CARD_TEMPLATE.photoBrightness),
@@ -1270,7 +1286,9 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
           rotation: numberIn(image?.rotation, -180, 180, 0),
           opacity: numberIn(image?.opacity, 0.05, 1, 1),
           border: boolOr(image?.border, false),
-          visible: boolOr(image?.visible, true)
+          visible: boolOr(image?.visible, true),
+          flipX: boolOr(image?.flipX, false),
+          flipY: boolOr(image?.flipY, false)
         }))
         .filter((image) => image.dataUrl.length > 0);
     })(),
@@ -1449,6 +1467,82 @@ export function rotateCardTemplate(template: CardTemplate, quarterTurns: CardQua
     photoOffsetXmm,
     photoOffsetYmm,
     photoRotation: normalizeCardAngle(template.photoRotation + add)
+  };
+}
+
+export interface TemplateObjectClipboard {
+  customTexts: CustomTextItem[];
+  shapes: CardShapeItem[];
+  images: CardImageItem[];
+  strokes: CardStroke[];
+}
+
+/** Salin objek terpilih (teks bebas, bentuk, gambar, goresan) untuk clipboard editor. */
+export function collectTemplateObjects(template: CardTemplate, ids: readonly string[]): TemplateObjectClipboard {
+  const has = (prefix: string, id: string) => ids.includes(`${prefix}:${id}`);
+  const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+  return {
+    customTexts: clone((template.customTexts ?? []).filter((item) => has('custom', item.id))),
+    shapes: clone((template.shapes ?? []).filter((item) => has('shape', item.id))),
+    images: clone((template.images ?? []).filter((item) => has('image', item.id))),
+    strokes: clone((template.strokes ?? []).filter((item) => has('stroke', item.id)))
+  };
+}
+
+/** Hapus objek terpilih dari keempat koleksi objek bebas. */
+export function removeTemplateObjects(template: CardTemplate, ids: readonly string[]): Partial<CardTemplate> {
+  const has = (prefix: string, id: string) => ids.includes(`${prefix}:${id}`);
+  return {
+    customTexts: (template.customTexts ?? []).filter((item) => !has('custom', item.id)),
+    shapes: (template.shapes ?? []).filter((item) => !has('shape', item.id)),
+    images: (template.images ?? []).filter((item) => !has('image', item.id)),
+    strokes: (template.strokes ?? []).filter((item) => !has('stroke', item.id))
+  };
+}
+
+/** Tempel hasil salinan sebagai objek baru bergeser 4 mm; mengembalikan patch dan id objek baru. */
+export function pasteTemplateObjects(
+  template: CardTemplate,
+  clipboard: TemplateObjectClipboard
+): { patch: Partial<CardTemplate>; ids: string[] } {
+  const stamp = Date.now();
+  const add = (v: number) => Math.min(300, Math.round((v + 4) * 100) / 100);
+  const customTexts = clipboard.customTexts.map((item, index) => ({
+    ...item,
+    id: `ct-${stamp}-${index}`,
+    x: add(item.x),
+    y: add(item.y)
+  }));
+  const shapes = clipboard.shapes.map((item, index) => ({
+    ...item,
+    id: `shape-${stamp}-${index}`,
+    x: add(item.x),
+    y: add(item.y)
+  }));
+  const images = clipboard.images.map((item, index) => ({
+    ...item,
+    id: `img-${stamp}-${index}`,
+    x: add(item.x),
+    y: add(item.y)
+  }));
+  const strokes = clipboard.strokes.map((item, index) => ({
+    ...item,
+    id: `stroke-${stamp}-${index}`,
+    points: item.points.map((pt) => ({ x: add(pt.x), y: add(pt.y) }))
+  }));
+  return {
+    patch: {
+      customTexts: [...(template.customTexts ?? []), ...customTexts],
+      shapes: [...(template.shapes ?? []), ...shapes],
+      images: [...(template.images ?? []), ...images],
+      strokes: [...(template.strokes ?? []), ...strokes]
+    },
+    ids: [
+      ...customTexts.map((item) => `custom:${item.id}`),
+      ...shapes.map((item) => `shape:${item.id}`),
+      ...images.map((item) => `image:${item.id}`),
+      ...strokes.map((item) => `stroke:${item.id}`)
+    ]
   };
 }
 
