@@ -1611,6 +1611,93 @@ export const CARD_GRADIENT_PRESETS: CardGradientPreset[] = [
   { id: 'terang', label: 'Terang', from: '#f8fafc', to: '#dbeafe' }
 ];
 
+/** Luminans relatif WCAG dari warna hex (#rgb/#rrggbb); warna tak valid dianggap 0. */
+export function relativeLuminance(hex: string): number {
+  const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex.trim());
+  if (!m) return 0;
+  let h = m[1];
+  if (h.length === 3)
+    h = h
+      .split('')
+      .map((c) => c + c)
+      .join('');
+  const channel = (i: number) => {
+    const v = parseInt(h.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+}
+
+/** Rasio kontras WCAG antara dua warna (1 sampai 21). */
+export function contrastRatio(a: string, b: string): number {
+  const l1 = relativeLuminance(a);
+  const l2 = relativeLuminance(b);
+  const [hi, lo] = l1 >= l2 ? [l1, l2] : [l2, l1];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+export interface CardBackgroundResolution {
+  width: number;
+  height: number;
+}
+
+/** Peringatan pra-cetak untuk template kartu (tampilan di pengaturan cetak). */
+export function cardPrintWarnings(
+  template: CardTemplate,
+  background?: { front?: CardBackgroundResolution; back?: CardBackgroundResolution }
+): string[] {
+  const warnings: string[] = [];
+  const dims = cardDimensions(template);
+
+  if (template.fontFamily === 'custom' && !template.customFontFace) {
+    warnings.push('Font khusus dipilih, tetapi berkas font belum diunggah.');
+  }
+
+  let outside = 0;
+  for (const s of template.shapes ?? []) {
+    if (s.visible && (s.x < 0 || s.y < 0 || s.x + s.widthMm > dims.widthMm + 0.01 || s.y + s.heightMm > dims.heightMm + 0.01)) outside += 1;
+  }
+  for (const im of template.images ?? []) {
+    if (im.visible && (im.x < 0 || im.y < 0 || im.x + im.widthMm > dims.widthMm + 0.01 || im.y + im.heightMm > dims.heightMm + 0.01)) outside += 1;
+  }
+  for (const ct of template.customTexts ?? []) {
+    if (ct.visible && ct.text.trim() && (ct.x > dims.widthMm || ct.y > dims.heightMm)) outside += 1;
+  }
+  for (const st of template.strokes ?? []) {
+    if (st.visible && st.points.some((pt) => pt.x > dims.widthMm + 0.01 || pt.y > dims.heightMm + 0.01)) outside += 1;
+  }
+  if (template.showPhoto) {
+    const photoW = template.photoWidthMm;
+    const photoH = (photoW * 4) / 3;
+    const left = dims.widthMm - template.photoOffsetXmm - photoW;
+    const top = template.photoOffsetYmm;
+    if (left < 0 || top < 0 || left + photoW > dims.widthMm + 0.01 || top + photoH > dims.heightMm + 0.01) outside += 1;
+  }
+  if (outside > 0) {
+    warnings.push(`${outside} objek melewati batas kartu (${dims.widthMm}×${dims.heightMm} mm).`);
+  }
+
+  const codeSize = effectiveCodeSize(template);
+  if (codeSize > 0 && codeSize < 12) {
+    warnings.push('QR/barcode berukuran kecil (di bawah 12 mm) — berisiko sulit dipindai.');
+  }
+  if (template.showCode && contrastRatio(template.qrColor, template.qrBackgroundColor) < 3) {
+    warnings.push('Kontras QR terhadap latarnya rendah (di bawah 3:1) — berisiko tidak terbaca pemindai.');
+  }
+  if (template.pageMarginMm < 4) {
+    warnings.push('Margin halaman sangat kecil (di bawah 4 mm) — berisiko terpotong printer.');
+  }
+
+  const neededWidth = (dims.widthMm / 25.4) * 150;
+  if (template.backgroundStyle === 'image' && background?.front && background.front.width < neededWidth * 0.75) {
+    warnings.push('Gambar latar depan beresolusi rendah untuk ukuran kartu ini (disarankan minimal 150 DPI).');
+  }
+  if (template.backBackgroundStyle === 'image' && background?.back && background.back.width < neededWidth * 0.75) {
+    warnings.push('Gambar latar belakang beresolusi rendah untuk ukuran kartu ini (disarankan minimal 150 DPI).');
+  }
+  return warnings;
+}
+
 /** Filter CSS pas foto dari pengaturan editor (brightness/contrast/dll). */
 export function cardPhotoFilter(template: CardTemplate): string {
   return [

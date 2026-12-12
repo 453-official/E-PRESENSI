@@ -78,8 +78,8 @@ export const STUDIO_FEATURES: StudioFeature[] = [
 
   // Fase 7 — Print production
   { id: 'print-imposition-basic', phase: 7, title: 'Imposition dasar (kartu per halaman, bolak-balik)', status: 'passed' },
-  { id: 'pdf-export', phase: 7, title: 'Ekspor PDF siap cetak', status: 'planned' },
-  { id: 'print-validation', phase: 7, title: 'Validasi pra-cetak (resolusi, overflow, terbaca QR)', status: 'planned' },
+  { id: 'pdf-export', phase: 7, title: 'Ekspor PDF siap cetak', status: 'tested', note: 'jsPDF dimuat malas; halaman cetak dirender JPEG 3x' },
+  { id: 'print-validation', phase: 7, title: 'Validasi pra-cetak (resolusi, overflow, terbaca QR)', status: 'tested', note: 'Di pengaturan cetak: overflow, QR kecil/kontras, font, resolusi, margin' },
 
   // Fase 8 — Advanced workspace
   { id: 'workspace-menu-bar', phase: 8, title: 'Menu bar File/Edit/View/dst. & panel dockable', status: 'planned' },

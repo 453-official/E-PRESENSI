@@ -77,6 +77,7 @@ import {
   cardDimensions,
   effectiveCodeSize,
   effectiveGrid,
+  cardPrintWarnings,
   gridForCount,
   pageDimensions,
   resolveCodePosition,
@@ -343,6 +344,30 @@ export function QrCodesPage() {
   const [previewStudentId, setPreviewStudentId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [zipBusy, setZipBusy] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [bgResolution, setBgResolution] = useState<{
+    front?: { width: number; height: number };
+    back?: { width: number; height: number };
+  }>({});
+
+  useEffect(() => {
+    let alive = true;
+    const load = (url: string | null, slot: 'front' | 'back') => {
+      if (!url) return;
+      const img = new Image();
+      img.onload = () => {
+        if (alive) {
+          setBgResolution((prev) => ({ ...prev, [slot]: { width: img.naturalWidth, height: img.naturalHeight } }));
+        }
+      };
+      img.src = url;
+    };
+    load(template.backgroundImageDataUrl, 'front');
+    load(template.backBackgroundImageDataUrl, 'back');
+    return () => {
+      alive = false;
+    };
+  }, [template.backgroundImageDataUrl, template.backBackgroundImageDataUrl]);
   const [toasts, setToasts] = useState<Array<{ id: number; message: string; tone: 'success' | 'error' | 'info' }>>(
     []
   );
@@ -860,6 +885,36 @@ export function QrCodesPage() {
       pushToast(`Kartu diekspor sebagai ${kind === 'jpeg' ? 'JPG' : 'PNG'}.`);
     } catch {
       pushToast('Ekspor gambar gagal di perangkat ini. Gunakan Cetak → Simpan sebagai PDF.', 'error');
+    }
+  };
+
+  const exportCardsPdf = async () => {
+    if (pdfBusy || printItems.length === 0) return;
+    setPdfBusy(true);
+    let addedClass = false;
+    try {
+      const { jsPDF } = await import('jspdf');
+      const pageSize = pageDimensions(template);
+      document.body.classList.add('pdf-exporting');
+      addedClass = true;
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      const pageEls = Array.from(document.querySelectorAll<HTMLElement>('.print-page'));
+      if (pageEls.length === 0) throw new Error('Lembar cetak tidak ditemukan. Coba muat ulang halaman.');
+      const orientation = pageSize.widthMm >= pageSize.heightMm ? 'landscape' : 'portrait';
+      const doc = new jsPDF({ orientation, unit: 'mm', format: [pageSize.widthMm, pageSize.heightMm] });
+      for (let i = 0; i < pageEls.length; i += 1) {
+        if (i > 0) doc.addPage([pageSize.widthMm, pageSize.heightMm], orientation);
+        const dataUrl = await toJpeg(pageEls[i], { pixelRatio: 3, quality: 0.92, backgroundColor: '#ffffff' });
+        doc.addImage(dataUrl, 'JPEG', 0, 0, pageSize.widthMm, pageSize.heightMm);
+      }
+      const stamp = new Date().toISOString().slice(0, 10);
+      doc.save(`kartu-${template.pageFormat.toLowerCase()}-${stamp}.pdf`);
+      pushToast(`PDF kartu (${pageEls.length} halaman) dibuat.`);
+    } catch (caught) {
+      pushToast(errorMessage(caught) || 'Pembuatan PDF gagal.', 'error');
+    } finally {
+      if (addedClass) document.body.classList.remove('pdf-exporting');
+      setPdfBusy(false);
     }
   };
 
@@ -1505,6 +1560,8 @@ export function QrCodesPage() {
           </Card>
     </>
   ) : null;
+  const printWarnings = cardPrintWarnings(template, bgResolution);
+
   const printSettingsSlot = (
     <div className="space-y-2">
       <TemplateSection
@@ -1600,6 +1657,16 @@ export function QrCodesPage() {
                   otomatis diperkecil agar tetap berada dalam halaman. Nonaktifkan “Headers and footers” pada dialog cetak
                   bila ingin hasil tanpa header browser.
                 </InfoBanner>
+                {printWarnings.length > 0 && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                    <p className="font-semibold">Periksa sebelum mencetak:</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                      {printWarnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </TemplateSection>
       <p className="text-xs text-slate-500">
         Tombol <strong>Cetak kartu</strong> ada di header halaman ini. Atur kertas dan tata letak di sini sebelum mencetak.
@@ -2821,9 +2888,14 @@ export function QrCodesPage() {
         title="Kartu QR Code"
         subtitle="Kartu QR unik per siswa. Template bisa diatur, lalu dicetak langsung dari browser."
         action={
-          <Button onClick={() => window.print()} disabled={!printItems.length}>
-            Cetak {printItems.length} kartu
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => void exportCardsPdf()} loading={pdfBusy} disabled={!printItems.length}>
+              Unduh PDF
+            </Button>
+            <Button onClick={() => window.print()} disabled={!printItems.length}>
+              Cetak {printItems.length} kartu
+            </Button>
+          </div>
         }
       />
       <ErrorBanner message={error ?? actionError ?? imageError ?? fontError ?? groupError} />

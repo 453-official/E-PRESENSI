@@ -36,7 +36,9 @@ import {
   CALLOUT_PATH,
   customTextEffectsStyle,
   objectEffectsStyle,
-  CARD_GRADIENT_PRESETS
+  CARD_GRADIENT_PRESETS,
+  cardPrintWarnings,
+  contrastRatio
 } from '../lib/cardTemplate';
 import type { Student } from '../lib/types';
 
@@ -715,5 +717,59 @@ describe('efek objek dan gradasi', () => {
       expect(preset.from).toMatch(/^#[0-9a-f]{6}$/i);
       expect(preset.to).toMatch(/^#[0-9a-f]{6}$/i);
     }
+  });
+});
+
+describe('validasi pra-cetak', () => {
+  const shapeItem = {
+    id: 'sh-1',
+    type: 'rect' as const,
+    x: 80,
+    y: 5,
+    widthMm: 30,
+    heightMm: 20,
+    rotation: 0,
+    fill: '#1e4fd6',
+    stroke: '#101e46',
+    strokeWidth: 1,
+    opacity: 1,
+    visible: true
+  };
+
+  it('menghitung rasio kontras WCAG', () => {
+    expect(contrastRatio('#000000', '#ffffff')).toBeGreaterThan(20.9);
+    expect(contrastRatio('#123456', '#123456')).toBe(1);
+    expect(contrastRatio('#ffffff', '#fefefe')).toBeLessThan(1.1);
+  });
+
+  it('template bawaan tidak menghasilkan peringatan', () => {
+    expect(cardPrintWarnings(normalizeCardTemplate({}))).toEqual([]);
+  });
+
+  it('memperingatkan objek keluar batas, font hilang, QR dan margin', () => {
+    const outOfBounds = cardPrintWarnings(normalizeCardTemplate({ shapes: [shapeItem] })).join(' ');
+    expect(outOfBounds).toContain('melewati batas kartu');
+
+    const missingFont = cardPrintWarnings(normalizeCardTemplate({ fontFamily: 'custom' })).join(' ');
+    expect(missingFont).toContain('Font khusus dipilih');
+
+    const lowContrast = cardPrintWarnings(
+      normalizeCardTemplate({ qrColor: '#ffffff', qrBackgroundColor: '#fefefe' })
+    ).join(' ');
+    expect(lowContrast).toContain('Kontras QR');
+
+    const smallMargin = cardPrintWarnings(normalizeCardTemplate({ pageMarginMm: 2 })).join(' ');
+    expect(smallMargin).toContain('Margin halaman sangat kecil');
+  });
+
+  it('memperingatkan resolusi latar rendah berdasarkan ukuran asli gambar', () => {
+    const tpl = normalizeCardTemplate({
+      backgroundStyle: 'image',
+      backgroundImageDataUrl: 'data:image/png;base64,AA'
+    });
+    const warnings = cardPrintWarnings(tpl, { front: { width: 100, height: 100 } }).join(' ');
+    expect(warnings).toContain('resolusi rendah');
+    const fine = cardPrintWarnings(tpl, { front: { width: 2000, height: 1200 } }).join(' ');
+    expect(fine).not.toContain('resolusi rendah');
   });
 });
