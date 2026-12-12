@@ -110,6 +110,7 @@ import {
   STUDENT_IMPORT_SAMPLE_CSV,
   parseDelimited,
   parseStudentRows,
+  parseStudentImportFile,
   studentWriteRows,
   type StudentImportPreview
 } from '../../lib/studentImport';
@@ -900,12 +901,15 @@ export function QrCodesPage() {
       await new Promise((resolve) => setTimeout(resolve, 80));
       const pageEls = Array.from(document.querySelectorAll<HTMLElement>('.print-page'));
       if (pageEls.length === 0) throw new Error('Lembar cetak tidak ditemukan. Coba muat ulang halaman.');
-      const orientation = pageSize.widthMm >= pageSize.heightMm ? 'landscape' : 'portrait';
-      const doc = new jsPDF({ orientation, unit: 'mm', format: [pageSize.widthMm, pageSize.heightMm] });
+      const bleed = template.bleedMm ?? 0;
+      const totalW = pageSize.widthMm + bleed * 2;
+      const totalH = pageSize.heightMm + bleed * 2;
+      const orientation = totalW >= totalH ? 'landscape' : 'portrait';
+      const doc = new jsPDF({ orientation, unit: 'mm', format: [totalW, totalH] });
       for (let i = 0; i < pageEls.length; i += 1) {
-        if (i > 0) doc.addPage([pageSize.widthMm, pageSize.heightMm], orientation);
+        if (i > 0) doc.addPage([totalW, totalH], orientation);
         const dataUrl = await toJpeg(pageEls[i], { pixelRatio: 3, quality: 0.92, backgroundColor: '#ffffff' });
-        doc.addImage(dataUrl, 'JPEG', 0, 0, pageSize.widthMm, pageSize.heightMm);
+        doc.addImage(dataUrl, 'JPEG', bleed, bleed, pageSize.widthMm, pageSize.heightMm);
       }
       const stamp = new Date().toISOString().slice(0, 10);
       doc.save(`kartu-${template.pageFormat.toLowerCase()}-${stamp}.pdf`);
@@ -1034,7 +1038,7 @@ export function QrCodesPage() {
       return;
     }
     try {
-      setImportText(await file.text());
+      setImportText(await parseStudentImportFile(file));
       setImportFileName(file.name);
     } catch (caught) {
       setImportError(`Gagal membaca berkas: ${errorMessage(caught)}`);
@@ -1636,6 +1640,24 @@ export function QrCodesPage() {
                     step={0.5}
                     value={template.pageMarginMm}
                     onChange={(pageMarginMm) => update({ pageMarginMm })}
+                  />
+                  <NumberField
+                    label="Bleed (tambahan tepi PDF)"
+                    unit="mm"
+                    min={0}
+                    max={10}
+                    step={0.5}
+                    value={template.bleedMm ?? 0}
+                    onChange={(bleedMm) => update({ bleedMm })}
+                  />
+                  <NumberField
+                    label="Batas aman (safe area)"
+                    unit="mm"
+                    min={0}
+                    max={15}
+                    step={0.5}
+                    value={template.safeAreaMm ?? 0}
+                    onChange={(safeAreaMm) => update({ safeAreaMm })}
                   />
                   <NumberField
                     label="Jarak antar kartu"
@@ -3102,7 +3124,7 @@ export function QrCodesPage() {
           <input
             ref={importFileRef}
             type="file"
-            accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+            accept=".csv,.tsv,.txt,.xlsx,.xls,text/csv,text/tab-separated-values,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
             className="hidden"
             onChange={(event) => void handleImportFile(event)}
             aria-label="Pilih berkas impor siswa"

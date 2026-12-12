@@ -7,10 +7,11 @@ interface CardBarcodeProps {
   maxHeight: number;
   color: string;
   background: string;
+  format?: string;
 }
 
 /** Barcode Code 128 yang otomatis menyusut mengikuti ruang kartu. */
-export function CardBarcode({ value, maxWidth, maxHeight, color, background }: CardBarcodeProps) {
+export function CardBarcode({ value, maxWidth, maxHeight, color, background, format = 'CODE128' }: CardBarcodeProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -19,7 +20,7 @@ export function CardBarcode({ value, maxWidth, maxHeight, color, background }: C
     if (!svg) return;
     try {
       JsBarcode(svg, value, {
-        format: 'CODE128',
+        format: format as never,
         width: 2,
         height: Math.max(30, Math.round(maxHeight)),
         displayValue: false,
@@ -32,7 +33,7 @@ export function CardBarcode({ value, maxWidth, maxHeight, color, background }: C
     } catch {
       setFailed(true);
     }
-  }, [value, maxHeight, color, background]);
+  }, [value, maxHeight, color, background, format]);
 
   if (failed) {
     return (

@@ -94,6 +94,28 @@ export interface ObjectFxFields {
 }
 
 /** Objek bentuk bebas yang bisa digeser, diubah ukuran, dan diputar di editor visual. */
+export type BarcodeFormat = 'CODE128' | 'CODE39' | 'EAN13' | 'EAN8' | 'UPC' | 'CODE93' | 'CODABAR';
+
+export interface LinkedAsset {
+  id: string;
+  label: string;
+  dataUrl: string;
+}
+
+export interface CardPathItem extends ObjectFxFields {
+  id: string;
+  points: Array<{ x: number; y: number }>;
+  closed?: boolean;
+  smooth?: boolean;
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  opacity: number;
+  visible: boolean;
+  z?: number;
+  groupId?: string;
+}
+
 export interface CardShapeItem extends ObjectFxFields {
   id: string;
   type: CardShapeType;
@@ -130,6 +152,7 @@ export interface CardImageItem extends ObjectFxFields {
   flipY?: boolean;
   z?: number;
   groupId?: string;
+  assetId?: string;
   brightness?: number;
   contrast?: number;
   saturation?: number;
@@ -221,12 +244,16 @@ export interface CardTemplate {
   qrColor: string;
   qrErrorCorrection: QrErrorCorrection;
   codeType: CardCodeType;
+  barcodeFormat?: BarcodeFormat;
+  qrLogoEnabled?: boolean;
   codeSizing: CodeSizing;
   pageFormat: PageFormat;
   pageOrientation: PageOrientation;
   cardsPerPage: number;
   cardsPerPageAuto: boolean;
   pageMarginMm: number;
+  bleedMm?: number;
+  safeAreaMm?: number;
   gapMm: number;
   cutMarks: boolean;
   textStyles: Record<CardTextElement, TextStyle>;
@@ -267,6 +294,8 @@ export interface CardTemplate {
   photoCropY: number;
   images: CardImageItem[];
   strokes: CardStroke[];
+  paths?: CardPathItem[];
+  linkedAssets?: LinkedAsset[];
 }
 
 export const CARD_TEMPLATE_STORAGE_KEY = STORAGE_KEYS.cardTemplate;
@@ -550,12 +579,16 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   qrColor: '#000000',
   qrErrorCorrection: 'M',
   codeType: 'qr',
+  barcodeFormat: 'CODE128',
+  qrLogoEnabled: false,
   codeSizing: 'auto',
   pageFormat: 'A4',
   pageOrientation: 'portrait',
   cardsPerPage: 4,
   cardsPerPageAuto: false,
   pageMarginMm: 10,
+  bleedMm: 0,
+  safeAreaMm: 0,
   gapMm: 5,
   cutMarks: true,
   showPhoto: false,
@@ -594,7 +627,9 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   photoCropX: 50,
   photoCropY: 50,
   images: [],
-  strokes: []
+  strokes: [],
+  paths: [],
+  linkedAssets: []
 };
 
 /** Batas aman data URL agar tidak melebihi kuota localStorage browser. */
@@ -1241,12 +1276,16 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     qrColor: colorOr(value.qrColor, DEFAULT_CARD_TEMPLATE.qrColor),
     qrErrorCorrection: oneOf(value.qrErrorCorrection, ['L', 'M', 'Q', 'H'] as const, 'M'),
     codeType: oneOf(value.codeType, ['qr', 'barcode'] as const, 'qr'),
+    barcodeFormat: oneOf(value.barcodeFormat, ['CODE128', 'CODE39', 'EAN13', 'EAN8', 'UPC', 'CODE93', 'CODABAR'] as const, 'CODE128'),
+    qrLogoEnabled: boolOr(value.qrLogoEnabled, false),
     codeSizing: oneOf(value.codeSizing, ['auto', 'fixed'] as const, 'auto'),
     pageFormat: pageSize,
     pageOrientation: oneOf(value.pageOrientation, ['portrait', 'landscape'] as const, 'portrait'),
     cardsPerPage: numberIn(value.cardsPerPage, 1, 24, DEFAULT_CARD_TEMPLATE.cardsPerPage),
     cardsPerPageAuto: boolOr(value.cardsPerPageAuto, DEFAULT_CARD_TEMPLATE.cardsPerPageAuto),
     pageMarginMm: numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm),
+    bleedMm: numberIn(value.bleedMm, 0, 10, 0),
+    safeAreaMm: numberIn(value.safeAreaMm, 0, 15, 0),
     gapMm: numberIn(value.gapMm, 0, 20, DEFAULT_CARD_TEMPLATE.gapMm),
     cutMarks: boolOr(value.cutMarks, DEFAULT_CARD_TEMPLATE.cutMarks),
     textStyles,
@@ -1377,7 +1416,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
           fxGlowBlur: numberIn(image?.fxGlowBlur, 0, 15, 0),
           fxGlowColor: colorOr(image?.fxGlowColor, '#2563eb'),
           z: numberIn(image?.z, -1000, 1000, 30),
-          groupId: typeof image?.groupId === 'string' && image.groupId ? image.groupId.slice(0, 60) : undefined
+          groupId: typeof image?.groupId === 'string' && image.groupId ? image.groupId.slice(0, 60) : undefined,
+          assetId: typeof image?.assetId === 'string' && image.assetId ? image.assetId.slice(0, 60) : undefined
         }))
         .filter((image) => image.dataUrl.length > 0);
     })(),
@@ -1402,6 +1442,53 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
           groupId: typeof stroke?.groupId === 'string' && stroke.groupId ? stroke.groupId.slice(0, 60) : undefined
         }))
         .filter((stroke) => stroke.points.length >= 2);
+    })(),
+    paths: (() => {
+      const rawPaths = Array.isArray((value as any).paths) ? ((value as any).paths as any[]) : [];
+      return rawPaths
+        .slice(0, 30)
+        .map((path, i) => {
+          const points = (Array.isArray(path?.points) ? path.points : [])
+            .slice(0, 500)
+            .map((pt: any) => ({ x: numberIn(pt?.x, 0, 300, 0), y: numberIn(pt?.y, 0, 300, 0) }))
+            .filter((pt: { x: number; y: number }) => Number.isFinite(pt.x) && Number.isFinite(pt.y));
+          return {
+            id: typeof path?.id === 'string' && path.id ? path.id.slice(0, 60) : `path-${i}`,
+            points,
+            closed: boolOr(path?.closed, false),
+            smooth: boolOr(path?.smooth, true),
+            fill: colorOr(path?.fill, '#1e4fd6'),
+            stroke: colorOr(path?.stroke, '#101e46'),
+            strokeWidth: numberIn(path?.strokeWidth, 0, 12, 1.5),
+            opacity: numberIn(path?.opacity, 0.05, 1, 1),
+            visible: boolOr(path?.visible, true),
+            z: numberIn(path?.z, -1000, 1000, 60),
+            groupId: typeof path?.groupId === 'string' && path.groupId ? path.groupId.slice(0, 60) : undefined,
+            fxShadowBlur: numberIn(path?.fxShadowBlur, 0, 10, 0),
+            fxShadowColor: colorOr(path?.fxShadowColor, '#000000'),
+            fxShadowOffsetX: numberIn(path?.fxShadowOffsetX, -10, 10, 0),
+            fxShadowOffsetY: numberIn(path?.fxShadowOffsetY, -10, 10, 0),
+            fxGlowBlur: numberIn(path?.fxGlowBlur, 0, 15, 0),
+            fxGlowColor: colorOr(path?.fxGlowColor, '#2563eb')
+          };
+        })
+        .filter((path) => path.points.length >= 2);
+    })(),
+    linkedAssets: (() => {
+      const rawAssets = Array.isArray((value as any).linkedAssets) ? ((value as any).linkedAssets as any[]) : [];
+      return rawAssets
+        .slice(0, 20)
+        .map((asset, i) => ({
+          id: typeof asset?.id === 'string' && asset.id ? asset.id.slice(0, 60) : `asset-${i}`,
+          label: typeof asset?.label === 'string' && asset.label ? asset.label.slice(0, 60) : 'Aset gambar',
+          dataUrl:
+            typeof asset?.dataUrl === 'string' &&
+            asset.dataUrl.startsWith('data:image/') &&
+            asset.dataUrl.length <= MAX_BACKGROUND_DATA_URL
+              ? asset.dataUrl
+              : ''
+        }))
+        .filter((asset) => asset.dataUrl.length > 0);
     })(),
     customFontFace: (() => {
       const face = value.customFontFace;
@@ -1436,7 +1523,8 @@ export function groupTemplateObjects(
     (template.customTexts ?? []).filter((i) => has('custom', i.id)).length +
     (template.shapes ?? []).filter((i) => has('shape', i.id)).length +
     (template.images ?? []).filter((i) => has('image', i.id)).length +
-    (template.strokes ?? []).filter((i) => has('stroke', i.id)).length;
+    (template.strokes ?? []).filter((i) => has('stroke', i.id)).length +
+    (template.paths ?? []).filter((i) => has('path', i.id)).length;
   if (count < 2) return null;
   const groupId = `grp-${Date.now()}`;
   const tag = <T extends { id: string }>(items: T[] | undefined, prefix: string) =>
@@ -1447,7 +1535,8 @@ export function groupTemplateObjects(
       customTexts: tag(template.customTexts, 'custom') as CustomTextItem[],
       shapes: tag(template.shapes, 'shape') as CardShapeItem[],
       images: tag(template.images, 'image') as CardImageItem[],
-      strokes: tag(template.strokes, 'stroke') as CardStroke[]
+      strokes: tag(template.strokes, 'stroke') as CardStroke[],
+      paths: tag(template.paths, 'path') as CardPathItem[]
     }
   };
 }
@@ -1465,13 +1554,15 @@ export function ungroupTemplateObjects(template: CardTemplate, ids: readonly str
   collect(template.shapes, 'shape');
   collect(template.images, 'image');
   collect(template.strokes, 'stroke');
+  collect(template.paths, 'path');
   const clear = <T extends { groupId?: string }>(items: T[] | undefined) =>
     (items ?? []).map((item) => (item.groupId && groupIds.has(item.groupId) ? { ...item, groupId: undefined } : item));
   return {
     customTexts: clear(template.customTexts) as CustomTextItem[],
     shapes: clear(template.shapes) as CardShapeItem[],
     images: clear(template.images) as CardImageItem[],
-    strokes: clear(template.strokes) as CardStroke[]
+    strokes: clear(template.strokes) as CardStroke[],
+    paths: clear(template.paths) as CardPathItem[]
   };
 }
 
@@ -1698,6 +1789,131 @@ export function cardPrintWarnings(
   return warnings;
 }
 
+/** Bangun atribut `d` SVG dari titik path (halus = kurva Catmull-Rom menjadi kubik). */
+export function buildPathD(item: Pick<CardPathItem, 'points' | 'closed' | 'smooth'>): string {
+  const pts = item.points;
+  if (pts.length === 0) return '';
+  const f = (n: number) => Math.round(n * 100) / 100;
+  const head = `M${f(pts[0].x)} ${f(pts[0].y)}`;
+  if (!item.smooth || pts.length < 3) {
+    return head + pts.slice(1).map((p) => ` L${f(p.x)} ${f(p.y)}`).join('') + (item.closed ? ' Z' : '');
+  }
+  const get = (i: number) =>
+    item.closed ? pts[((i % pts.length) + pts.length) % pts.length] : pts[Math.max(0, Math.min(pts.length - 1, i))];
+  let d = head;
+  const segCount = item.closed ? pts.length : pts.length - 1;
+  for (let i = 0; i < segCount; i += 1) {
+    const p0 = get(i - 1);
+    const p1 = get(i);
+    const p2 = get(i + 1);
+    const p3 = get(i + 2);
+    const c1x = f(p1.x + (p2.x - p0.x) / 6);
+    const c1y = f(p1.y + (p2.y - p0.y) / 6);
+    const c2x = f(p2.x - (p3.x - p1.x) / 6);
+    const c2y = f(p2.y - (p3.y - p1.y) / 6);
+    d += ` C${c1x} ${c1y}, ${c2x} ${c2y}, ${f(p2.x)} ${f(p2.y)}`;
+  }
+  return d + (item.closed ? ' Z' : '');
+}
+
+/** Sederhanakan path: buang titik yang hampir segaris dengan tetangganya. */
+export function simplifyPathPoints(points: CardPathItem['points'], tolerance = 1): CardPathItem['points'] {
+  if (points.length <= 2) return [...points];
+  const kept: CardPathItem['points'] = [points[0]];
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const prev = kept[kept.length - 1];
+    const cur = points[i];
+    const next = points[i + 1];
+    const dx = next.x - prev.x;
+    const dy = next.y - prev.y;
+    const len = Math.hypot(dx, dy);
+    const dist = len === 0 ? Math.hypot(cur.x - prev.x, cur.y - prev.y) : Math.abs((cur.x - prev.x) * dy - (cur.y - prev.y) * dx) / len;
+    if (dist > tolerance) kept.push(cur);
+  }
+  kept.push(points[points.length - 1]);
+  return kept;
+}
+
+function parseHexTriplet(hex: string): { r: number; g: number; b: number } {
+  const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex.trim());
+  if (!m) return { r: 0, g: 0, b: 0 };
+  let h = m[1];
+  if (h.length === 3)
+    h = h
+      .split('')
+      .map((c) => c + c)
+      .join('');
+  const n = parseInt(h, 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const c = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return `#${c(r)}${c(g)}${c(b)}`;
+}
+
+function shiftHue(hex: string, degrees: number): string {
+  const { r, g, b } = parseHexTriplet(hex);
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const light = (max + min) / 2;
+  const delta = max - min;
+  let hue = 0;
+  if (delta > 0) {
+    if (max === rn) hue = ((gn - bn) / delta) % 6;
+    else if (max === gn) hue = (bn - rn) / delta + 2;
+    else hue = (rn - gn) / delta + 4;
+    hue *= 60;
+    if (hue < 0) hue += 360;
+  }
+  const sat = delta === 0 ? 0 : delta / (1 - Math.abs(2 * light - 1));
+  const h = (((hue + degrees) % 360) + 360) % 360;
+  const chroma = (1 - Math.abs(2 * light - 1)) * sat;
+  const x = chroma * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = light - chroma / 2;
+  const [rr, gg, bb] =
+    h < 60 ? [chroma, x, 0] : h < 120 ? [x, chroma, 0] : h < 180 ? [0, chroma, x] : h < 240 ? [0, x, chroma] : h < 300 ? [x, 0, chroma] : [chroma, 0, x];
+  return rgbToHex((rr + m) * 255, (gg + m) * 255, (bb + m) * 255);
+}
+
+/** Warna harmoni dari satu warna dasar: komplementer, analog, dan triadik. */
+export function harmonyColors(hex: string): { complementary: string; analogous: string[]; triadic: string[] } {
+  return {
+    complementary: shiftHue(hex, 180),
+    analogous: [shiftHue(hex, -30), shiftHue(hex, 30)],
+    triadic: [shiftHue(hex, 120), shiftHue(hex, 240)]
+  };
+}
+
+/** Ekstrak palet warna dominan dari piksel gambar (bucket kuantisasi 32 tingkat). */
+export function extractPalette(pixels: ArrayLike<number>, count = 6): string[] {
+  const buckets = new Map<string, { r: number; g: number; b: number; n: number }>();
+  for (let i = 0; i + 2 < pixels.length; i += 4) {
+    const r = pixels[i];
+    const g = pixels[i + 1];
+    const b = pixels[i + 2];
+    const key = `${r >> 5},${g >> 5},${b >> 5}`;
+    const bucket = buckets.get(key) ?? { r: 0, g: 0, b: 0, n: 0 };
+    bucket.r += r;
+    bucket.g += g;
+    bucket.b += b;
+    bucket.n += 1;
+    buckets.set(key, bucket);
+  }
+  const sorted = [...buckets.values()].sort((a, b) => b.n - a.n);
+  const chosen: Array<{ r: number; g: number; b: number }> = [];
+  for (const bucket of sorted) {
+    if (chosen.length >= count) break;
+    const avg = { r: bucket.r / bucket.n, g: bucket.g / bucket.n, b: bucket.b / bucket.n };
+    if (chosen.some((c) => Math.hypot(c.r - avg.r, c.g - avg.g, c.b - avg.b) < 40)) continue;
+    chosen.push(avg);
+  }
+  return chosen.map((c) => rgbToHex(c.r, c.g, c.b));
+}
+
 /** Filter CSS pas foto dari pengaturan editor (brightness/contrast/dll). */
 export function cardPhotoFilter(template: CardTemplate): string {
   return [
@@ -1845,6 +2061,7 @@ export interface TemplateObjectClipboard {
   shapes: CardShapeItem[];
   images: CardImageItem[];
   strokes: CardStroke[];
+  paths: CardPathItem[];
 }
 
 /** Salin objek terpilih (teks bebas, bentuk, gambar, goresan) untuk clipboard editor. */
@@ -1855,7 +2072,8 @@ export function collectTemplateObjects(template: CardTemplate, ids: readonly str
     customTexts: clone((template.customTexts ?? []).filter((item) => has('custom', item.id))),
     shapes: clone((template.shapes ?? []).filter((item) => has('shape', item.id))),
     images: clone((template.images ?? []).filter((item) => has('image', item.id))),
-    strokes: clone((template.strokes ?? []).filter((item) => has('stroke', item.id)))
+    strokes: clone((template.strokes ?? []).filter((item) => has('stroke', item.id))),
+    paths: clone((template.paths ?? []).filter((item) => has('path', item.id)))
   };
 }
 
@@ -1866,7 +2084,8 @@ export function removeTemplateObjects(template: CardTemplate, ids: readonly stri
     customTexts: (template.customTexts ?? []).filter((item) => !has('custom', item.id)),
     shapes: (template.shapes ?? []).filter((item) => !has('shape', item.id)),
     images: (template.images ?? []).filter((item) => !has('image', item.id)),
-    strokes: (template.strokes ?? []).filter((item) => !has('stroke', item.id))
+    strokes: (template.strokes ?? []).filter((item) => !has('stroke', item.id)),
+    paths: (template.paths ?? []).filter((item) => !has('path', item.id))
   };
 }
 
@@ -1898,6 +2117,12 @@ export function pasteTemplateObjects(
     x: add(item.x),
     y: add(item.y)
   }));
+  const paths = clipboard.paths.map((item, index) => ({
+    ...item,
+    groupId: undefined,
+    id: `path-${stamp}-${index}`,
+    points: item.points.map((pt) => ({ x: add(pt.x), y: add(pt.y) }))
+  }));
   const strokes = clipboard.strokes.map((item, index) => ({
     ...item,
     groupId: undefined,
@@ -1909,13 +2134,15 @@ export function pasteTemplateObjects(
       customTexts: [...(template.customTexts ?? []), ...customTexts],
       shapes: [...(template.shapes ?? []), ...shapes],
       images: [...(template.images ?? []), ...images],
-      strokes: [...(template.strokes ?? []), ...strokes]
+      strokes: [...(template.strokes ?? []), ...strokes],
+      paths: [...(template.paths ?? []), ...paths]
     },
     ids: [
       ...customTexts.map((item) => `custom:${item.id}`),
       ...shapes.map((item) => `shape:${item.id}`),
       ...images.map((item) => `image:${item.id}`),
-      ...strokes.map((item) => `stroke:${item.id}`)
+      ...strokes.map((item) => `stroke:${item.id}`),
+      ...paths.map((item) => `path:${item.id}`)
     ]
   };
 }

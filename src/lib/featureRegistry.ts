@@ -47,33 +47,34 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'image-filters', phase: 2, title: 'Filter & penyesuaian gambar objek', status: 'tested', note: 'Preset + slider CSS; posterize/threshold via SVG pada kartu' },
   { id: 'background-lab-manual', phase: 2, title: 'Background Lab manual (kunci warna/pipet/kuas)', status: 'tested', note: 'Pratinjau checkerboard; AI tetap deferred' },
   { id: 'background-lab-ai', phase: 2, title: 'Background Lab AI (segmentasi otomatis)', status: 'deferred', note: 'Butuh layanan pemrosesan; wajib fallback lokal' },
-  { id: 'image-retouching', phase: 2, title: 'Retouching (healing, clone stamp, dodge/burn)', status: 'planned' },
+  { id: 'image-retouching', phase: 2, title: 'Retouching (mata merah, kulit, tajam, noise)', status: 'tested', note: 'Operasi piksel lokal; clone/healing belum' },
   { id: 'masking', phase: 2, title: 'Masking non-destruktif', status: 'tested', note: 'Mask grayscale per objek gambar; gambar asli utuh' },
 
   // Fase 3 — Vector & typography
   { id: 'vector-shapes-basic', phase: 3, title: 'Bentuk vektor (persegi s/d balon teks)', status: 'tested', note: '13 jenis; poligon/bintang dengan jumlah sisi diatur' },
-  { id: 'pen-bezier', phase: 3, title: 'Pen/Bezier & node editing', status: 'planned' },
-  { id: 'path-operations', phase: 3, title: 'Operasi path (boolean, offset, simplify)', status: 'planned' },
+  { id: 'pen-bezier', phase: 3, title: 'Pen/Bezier & node editing', status: 'tested', note: 'Pena bebas halus (Catmull-Rom) + simpul seret/numerik; gagang Bezier per simpul belum' },
+  { id: 'path-operations', phase: 3, title: 'Operasi path (gabung, balik, sederhanakan, tutup)', status: 'tested', note: 'Boolean/offset belum' },
   { id: 'typography-basic', phase: 3, title: 'Tipografi dasar (font, ukuran, warna, rotasi, offset)', status: 'passed' },
   { id: 'text-effects', phase: 3, title: 'Efek teks (bayangan, outline, latar, coret, vertikal)', status: 'tested', note: 'Teks bebas; teks bawaan & gradasi/warp belum' },
   { id: 'font-import', phase: 3, title: 'Impor font khusus', status: 'implemented', note: 'WOFF/WOFF2/TTF/OTF maks 1,5 MB dari panel kartu' },
 
   // Fase 4 — Visual design system
   { id: 'effects-lab', phase: 4, title: 'Effects & Filters Lab', status: 'tested', note: 'Bayangan & pendaran per objek; tumpukan efek belum' },
-  { id: 'color-gradient-studio', phase: 4, title: 'Color & Gradient Studio', status: 'tested', note: 'Preset gradasi sekolah + sudut gradasi; harmoni/aksesibilitas belum' },
+  { id: 'color-gradient-studio', phase: 4, title: 'Color & Gradient Studio', status: 'tested', note: 'Preset gradasi, sudut, harmoni & palet dari gambar, rasio kontras' },
   { id: 'asset-library', phase: 4, title: 'Pustaka aset & template buatan pengguna', status: 'implemented', note: 'Tab Aset: template, model, siswa, kelompok' },
-  { id: 'smart-objects', phase: 4, title: 'Smart object & komponen terhubung', status: 'planned' },
-  { id: 'multi-artboard', phase: 4, title: 'Multi-artboard', status: 'planned' },
+  { id: 'smart-objects', phase: 4, title: 'Smart object & komponen terhubung', status: 'tested', note: 'Aset gambar tertaut terbarui serentak; komponen teks/bentuk belum' },
+  { id: 'multi-artboard', phase: 4, title: 'Multi-artboard', status: 'planned', note: 'Sistem model/preset host menjadi pengganti sementara' },
 
   // Fase 5 — AI design lab
   { id: 'ai-image-tools', phase: 5, title: 'AI image tools (enhance, upscale, denoise)', status: 'deferred', note: 'Opsional; tidak boleh menyentuh data dinamis/QR' },
   { id: 'ai-design-assistant', phase: 5, title: 'AI design assistant', status: 'deferred' },
+  { id: 'local-design-assistant', phase: 5, title: 'Asisten desain lokal (cek batas, tabrakan, keterbacaan)', status: 'tested', note: 'Heuristik di perangkat; AI generatif tetap deferred' },
 
   // Fase 6 — Document & data studio
-  { id: 'qr-barcode', phase: 6, title: 'QR & barcode Code 128', status: 'passed' },
+  { id: 'qr-barcode', phase: 6, title: 'QR (logo overlay) & barcode multi-format', status: 'passed', note: 'Code128/39, EAN13/8, UPC, CODE93, Codabar' },
   { id: 'dynamic-fields', phase: 6, title: 'Field dinamis pada kartu & sertifikat', status: 'passed' },
   { id: 'data-merge-csv', phase: 6, title: 'Data merge CSV/TSV siswa', status: 'passed' },
-  { id: 'excel-import', phase: 6, title: 'Impor Excel', status: 'planned' },
+  { id: 'excel-import', phase: 6, title: 'Impor Excel', status: 'tested', note: 'SheetJS lembar pertama (.xlsx/.xls)' },
   { id: 'certificate-automation', phase: 6, title: 'Otomatisasi sertifikat/piagam massal', status: 'passed' },
 
   // Fase 7 — Print production
@@ -82,7 +83,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'print-validation', phase: 7, title: 'Validasi pra-cetak (resolusi, overflow, terbaca QR)', status: 'tested', note: 'Di pengaturan cetak: overflow, QR kecil/kontras, font, resolusi, margin' },
 
   // Fase 8 — Advanced workspace
-  { id: 'workspace-menu-bar', phase: 8, title: 'Menu bar File/Edit/View/dst. & panel dockable', status: 'tested', note: 'Menu bar fungsional di editor kartu; dockable/floating panels belum' },
+  { id: 'workspace-menu-bar', phase: 8, title: 'Menu bar File/Edit/View/dst. & panel dockable', status: 'tested', note: 'Menu bar fungsional + Help/pencarian alat/mode fokus; dockable panels belum' },
   { id: 'plugins', phase: 8, title: 'Arsitektur plugin', status: 'deferred' },
   { id: 'keyboard-shortcuts', phase: 8, title: 'Shortcut editor (undo, hapus, geser, clipboard, pilih semua)', status: 'implemented', note: 'Daftar lengkap T belum semua' },
   { id: 'mobile-touch', phase: 8, title: 'Sentuh mobile (pinch, pan dua jari, panel bawah)', status: 'passed' }

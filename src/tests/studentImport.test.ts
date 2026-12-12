@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import * as XLSX from 'xlsx';
 import {
   parseDelimited,
+  parseStudentImportFile,
   parseStudentRows,
   studentWriteRows,
   STUDENT_IMPORT_SAMPLE_CSV,
@@ -180,5 +182,23 @@ describe('impor data siswa', () => {
     expect(preview.insertCount).toBe(1);
     expect(preview.skipCount).toBe(1);
     expect(preview.message).toBeNull();
+  });
+});
+
+describe('impor Excel', () => {
+  it('membaca .xlsx lembar pertama menjadi teks terdelimitasi', async () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ['nis', 'nama', 'kelas'],
+      ['1001', 'Budi Santoso', '7A']
+    ]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, 'Siswa');
+    const buffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as Uint8Array;
+    const file = new File([buffer as unknown as BlobPart], 'siswa.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+    const text = await parseStudentImportFile(file);
+    expect(text).toContain('Budi Santoso');
+    expect(text).toContain('nama');
   });
 });

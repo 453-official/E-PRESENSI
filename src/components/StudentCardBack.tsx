@@ -153,13 +153,33 @@ export function StudentCardBack({ student, qr, classNameLabel, template, schoolN
               flexShrink: 0
             }}
           >
-            <QRCodeSVG
+            <div style={{ position: 'relative', display: 'inline-flex' }}>
+              <QRCodeSVG
               value={qr.payload}
               size={Math.round(template.backCodeSizeMm * 3.7795)}
               level={template.qrErrorCorrection}
               bgColor={template.qrBackgroundColor}
               fgColor={template.qrColor}
             />
+              {template.qrLogoEnabled && logoUrl && (
+                <img
+                  src={logoUrl}
+                  alt=""
+                  style={{
+                    position: 'absolute',
+                    left: '50%',
+                    top: '50%',
+                    width: '22%',
+                    height: '22%',
+                    objectFit: 'contain',
+                    transform: 'translate(-50%, -50%)',
+                    background: '#ffffff',
+                    borderRadius: '12%',
+                    padding: '2%'
+                  }}
+                />
+              )}
+            </div>
           </div>
         )}
 

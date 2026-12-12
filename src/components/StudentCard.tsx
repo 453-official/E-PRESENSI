@@ -11,6 +11,7 @@ import {
   CALLOUT_PATH,
   customTextEffectsStyle,
   objectEffectsStyle,
+  buildPathD,
   cardTextColor,
   cardTextFontStack,
   cardTextStyle,
@@ -144,13 +145,33 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
         }}
       >
         {template.codeType === 'qr' ? (
-          <QRCodeSVG
-            value={qr.payload}
-            size={codeSize}
-            level={template.qrErrorCorrection}
-            bgColor={template.qrBackgroundColor}
-            fgColor={template.qrColor}
-          />
+          <div style={{ position: 'relative', display: 'inline-flex' }}>
+            <QRCodeSVG
+              value={qr.payload}
+              size={codeSize}
+              level={template.qrErrorCorrection}
+              bgColor={template.qrBackgroundColor}
+              fgColor={template.qrColor}
+            />
+            {template.qrLogoEnabled && logoUrl && (
+              <img
+                src={logoUrl}
+                alt=""
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: '50%',
+                  width: '22%',
+                  height: '22%',
+                  objectFit: 'contain',
+                  transform: 'translate(-50%, -50%)',
+                  background: '#ffffff',
+                  borderRadius: '12%',
+                  padding: '2%'
+                }}
+              />
+            )}
+          </div>
         ) : (
           <CardBarcode
             value={barcodeValue}
@@ -158,6 +179,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             maxHeight={Math.max(20, codeSize)}
             color={template.qrColor}
             background={template.qrBackgroundColor}
+            format={template.barcodeFormat ?? 'CODE128'}
           />
         )}
       </div>
@@ -586,7 +608,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             }}
           >
             <img
-              src={image.dataUrl}
+              src={image.assetId ? ((template.linkedAssets ?? []).find((a) => a.id === image.assetId)?.dataUrl ?? image.dataUrl) : image.dataUrl}
               alt=""
               style={{
                 width: '100%',
@@ -634,6 +656,28 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
           </svg>
         ))}
 
+      {/* Jalur pena (path) — diposisikan manual */}
+      {(template.paths ?? [])
+        .filter((path) => path.visible && path.points.length >= 2)
+        .map((path) => (
+          <svg
+            key={path.id}
+            data-obj={`path:${path.id}`}
+            className="absolute inset-0 h-full w-full"
+            viewBox={`0 0 ${widthMm} ${heightMm}`}
+            preserveAspectRatio="none"
+            style={{ opacity: path.opacity, zIndex: freeObjectZ(path.z, 60), pointerEvents: 'none', ...objectEffectsStyle(path) }}
+          >
+            <path
+              d={buildPathD(path)}
+              fill={path.closed ? path.fill : 'none'}
+              stroke={path.stroke}
+              strokeWidth={path.strokeWidth}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          </svg>
+        ))}
       {/* Teks bebas (kustom) — diposisikan manual */}
       {(template.customTexts ?? []).filter((ct) => ct.visible && ct.text.trim()).map((ct) => (
         <div

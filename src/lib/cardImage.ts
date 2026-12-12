@@ -90,3 +90,134 @@ export async function portraitFileToBlob(file: File): Promise<Blob> {
     URL.revokeObjectURL(url);
   }
 }
+
+export type ImageRetouchOperation = 'redeye' | 'skin' | 'sharpen' | 'denoise';
+
+const clamp255 = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+
+/** Pertajam piksel dengan kernel klasik (murni, untuk pengujian). */
+export function sharpenPixels(data: Uint8ClampedArray, width: number, height: number, amount = 1): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(data);
+  for (let y = 1; y < height - 1; y += 1) {
+    for (let x = 1; x < width - 1; x += 1) {
+      const i = (y * width + x) * 4;
+      for (let c = 0; c < 3; c += 1) {
+        const center = data[i + c];
+        const avg = (data[i - width * 4 + c] + data[i + width * 4 + c] + data[i - 4 + c] + data[i + 4 + c]) / 4;
+        out[i + c] = clamp255(center + (center - avg) * amount);
+      }
+    }
+  }
+  return out;
+}
+
+/** Blur kotak terpisah (horizontal lalu vertikal) pada kanal RGB. */
+export function blurPixels(data: Uint8ClampedArray, width: number, height: number, radius = 1): Uint8ClampedArray {
+  const r = Math.max(1, Math.round(radius));
+  const tmp = new Uint8ClampedArray(data);
+  const out = new Uint8ClampedArray(data);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let n = 0;
+      for (let dx = -r; dx <= r; dx += 1) {
+        const xx = Math.max(0, Math.min(width - 1, x + dx));
+        const i = (y * width + xx) * 4;
+        sr += data[i];
+        sg += data[i + 1];
+        sb += data[i + 2];
+        n += 1;
+      }
+      const o = (y * width + x) * 4;
+      tmp[o] = sr / n;
+      tmp[o + 1] = sg / n;
+      tmp[o + 2] = sb / n;
+    }
+  }
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let n = 0;
+      for (let dy = -r; dy <= r; dy += 1) {
+        const yy = Math.max(0, Math.min(height - 1, y + dy));
+        const i = (yy * width + x) * 4;
+        sr += tmp[i];
+        sg += tmp[i + 1];
+        sb += tmp[i + 2];
+        n += 1;
+      }
+      const o = (y * width + x) * 4;
+      out[o] = sr / n;
+      out[o + 1] = sg / n;
+      out[o + 2] = sb / n;
+    }
+  }
+  return out;
+}
+
+/** Reduksi mata merah: piksel sangat merah menjadi rata-rata hijau/biru. */
+export function reduceRedEyePixels(data: Uint8ClampedArray): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(data);
+  for (let i = 0; i + 2 < out.length; i += 4) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    if (r > 90 && r - g > 45 && r - b > 45) {
+      const avg = Math.round((g + b) / 2);
+      out[i] = Math.max(g, b);
+      out[i + 1] = avg;
+      out[i + 2] = avg;
+    }
+  }
+  return out;
+}
+
+/** Haluskan area berkulit dengan campuran versi blur hanya pada piksel berkulit. */
+export function smoothSkinPixels(data: Uint8ClampedArray, width: number, height: number): Uint8ClampedArray {
+  const blurred = blurPixels(data, width, height, 2);
+  const out = new Uint8ClampedArray(data);
+  for (let i = 0; i + 2 < out.length; i += 4) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const skin = r > 95 && g > 40 && b > 20 && r > g && r > b && r - g > 15 && r - b > 15;
+    if (skin) {
+      out[i] = r * 0.45 + blurred[i] * 0.55;
+      out[i + 1] = g * 0.45 + blurred[i + 1] * 0.55;
+      out[i + 2] = b * 0.45 + blurred[i + 2] * 0.55;
+    }
+  }
+  return out;
+}
+
+/** Terapkan satu operasi sentuhan foto ke data URL gambar, mengembalikan data URL baru. */
+export async function processImageDataUrl(src: string, operation: ImageRetouchOperation): Promise<string> {
+  const img = await loadImage(src);
+  const scale = Math.min(1, 1000 / Math.max(1, Math.max(img.naturalWidth, img.naturalHeight)));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Browser tidak mendukung pengolahan gambar.');
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  let result: Uint8ClampedArray;
+  if (operation === 'redeye') result = reduceRedEyePixels(imageData.data);
+  else if (operation === 'skin') result = smoothSkinPixels(imageData.data, canvas.width, canvas.height);
+  else if (operation === 'sharpen') result = sharpenPixels(imageData.data, canvas.width, canvas.height, 1);
+  else {
+    const blurred = blurPixels(imageData.data, canvas.width, canvas.height, 1);
+    result = new Uint8ClampedArray(imageData.data);
+    for (let i = 0; i + 2 < result.length; i += 1) {
+      if (i % 4 !== 3) result[i] = imageData.data[i] * 0.3 + blurred[i] * 0.7;
+    }
+  }
+  const outImage = ctx.createImageData(canvas.width, canvas.height);
+  outImage.data.set(result);
+  ctx.putImageData(outImage, 0, 0);
+  return canvas.toDataURL(src.startsWith('data:image/png') ? 'image/png' : 'image/jpeg', 0.92);
+}

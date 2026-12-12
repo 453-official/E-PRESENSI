@@ -38,8 +38,14 @@ import {
   objectEffectsStyle,
   CARD_GRADIENT_PRESETS,
   cardPrintWarnings,
-  contrastRatio
+  contrastRatio,
+  buildPathD,
+  simplifyPathPoints,
+  harmonyColors,
+  extractPalette
 } from '../lib/cardTemplate';
+import { sharpenPixels, reduceRedEyePixels, blurPixels } from '../lib/cardImage';
+import { studioFeatureById } from '../lib/featureRegistry';
 import type { Student } from '../lib/types';
 
 const student = {
@@ -771,5 +777,115 @@ describe('validasi pra-cetak', () => {
     expect(warnings).toContain('resolusi rendah');
     const fine = cardPrintWarnings(tpl, { front: { width: 2000, height: 1200 } }).join(' ');
     expect(fine).not.toContain('resolusi rendah');
+  });
+});
+
+describe('batch fase lanjutan', () => {
+  it('nilai bawaan barcode/logo QR/bleed/safe-area/aset tertaut/path', () => {
+    const base = normalizeCardTemplate({});
+    expect(base.barcodeFormat).toBe('CODE128');
+    expect(base.qrLogoEnabled).toBe(false);
+    expect(base.bleedMm).toBe(0);
+    expect(base.safeAreaMm).toBe(0);
+    expect(base.paths).toEqual([]);
+    expect(base.linkedAssets).toEqual([]);
+
+    const custom = normalizeCardTemplate({
+      barcodeFormat: 'EAN13',
+      qrLogoEnabled: true,
+      bleedMm: 99,
+      safeAreaMm: 3,
+      linkedAssets: [
+        { id: 'a1', label: 'Logo', dataUrl: 'data:image/png;base64,AA' },
+        { id: 'a2', label: 'Jelek', dataUrl: 'https://example.com/x.png' }
+      ],
+      images: [
+        {
+          id: 'im-1',
+          dataUrl: 'data:image/png;base64,AA',
+          x: 0,
+          y: 0,
+          widthMm: 10,
+          heightMm: 10,
+          rotation: 0,
+          opacity: 1,
+          border: false,
+          visible: true,
+          cropX: 50,
+          cropY: 50,
+          assetId: 'a1'
+        }
+      ]
+    });
+    expect(custom.barcodeFormat).toBe('EAN13');
+    expect(custom.qrLogoEnabled).toBe(true);
+    expect(custom.bleedMm).toBe(10);
+    expect(custom.safeAreaMm).toBe(3);
+    expect(custom.linkedAssets).toHaveLength(1);
+    expect(custom.images[0].assetId).toBe('a1');
+  });
+
+  it('buildPathD lurus/halus/tertutup dan simplify membuang titik segaris', () => {
+    const pts = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 }
+    ];
+    expect(buildPathD({ points: pts, smooth: false, closed: false })).toBe('M0 0 L10 0 L10 10');
+    expect(buildPathD({ points: pts, smooth: false, closed: true }).endsWith(' Z')).toBe(true);
+    const smooth = buildPathD({ points: pts, smooth: true, closed: true });
+    expect(smooth).toContain(' C');
+    expect(smooth.endsWith(' Z')).toBe(true);
+
+    const simplified = simplifyPathPoints(
+      [
+        { x: 0, y: 0 },
+        { x: 5, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 }
+      ],
+      1
+    );
+    expect(simplified).toEqual([
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 }
+    ]);
+  });
+
+  it('harmoni warna dan ekstraksi palet', () => {
+    expect(harmonyColors('#ff0000').complementary).toBe('#00ffff');
+    expect(harmonyColors('#ff0000').triadic[0]).toBe('#00ff00');
+    const pixels = new Uint8ClampedArray([
+      255, 0, 0, 255,
+      255, 0, 0, 255,
+      255, 0, 0, 255,
+      0, 0, 255, 255
+    ]);
+    const palette = extractPalette(pixels, 6);
+    expect(palette[0]).toBe('#ff0000');
+    expect(palette).toContain('#0000ff');
+  });
+
+  it('operasi piksel retouch bekerja pada data murni', () => {
+    const solid = new Uint8ClampedArray(3 * 3 * 4).fill(100);
+    for (let i = 3; i < solid.length; i += 4) solid[i] = 255;
+    expect(sharpenPixels(solid, 3, 3)[4]).toBe(100);
+    expect(blurPixels(solid, 3, 3, 1)[4]).toBe(100);
+
+    const red = new Uint8ClampedArray([200, 30, 30, 255]);
+    const fixed = reduceRedEyePixels(red);
+    expect(fixed[0]).toBeLessThan(100);
+    expect(fixed[1]).toBe(fixed[2]);
+  });
+
+  it('registry menandai batch lanjutan sebagai tested dan AI tetap deferred', () => {
+    expect(studioFeatureById('pen-bezier')?.status).toBe('tested');
+    expect(studioFeatureById('path-operations')?.status).toBe('tested');
+    expect(studioFeatureById('image-retouching')?.status).toBe('tested');
+    expect(studioFeatureById('smart-objects')?.status).toBe('tested');
+    expect(studioFeatureById('excel-import')?.status).toBe('tested');
+    expect(studioFeatureById('local-design-assistant')?.status).toBe('tested');
+    expect(studioFeatureById('background-lab-ai')?.status).toBe('deferred');
   });
 });

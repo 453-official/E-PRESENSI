@@ -35,6 +35,23 @@ export interface StudentImportPreview {
   message: string | null;
 }
 
+/**
+ * Baca berkas impor menjadi teks terdelimitasi. CSV/TSV dibaca sebagai teks;
+ * .xlsx/.xls diparse dengan SheetJS (dimuat malas) dari lembar pertama.
+ */
+export async function parseStudentImportFile(file: File): Promise<string> {
+  const name = file.name.toLowerCase();
+  if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+    const XLSX = await import('xlsx');
+    const data = await file.arrayBuffer();
+    const workbook = XLSX.read(data, { type: 'array' });
+    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+    if (!firstSheet) throw new Error('Berkas Excel tidak memiliki lembar kerja.');
+    return XLSX.utils.sheet_to_csv(firstSheet, { FS: '\t' });
+  }
+  return file.text();
+}
+
 export interface StudentImportOptions {
   classes: ClassRow[];
   existing: Student[];

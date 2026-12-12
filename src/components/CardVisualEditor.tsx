@@ -28,6 +28,8 @@ import {
   Eraser,
   BoxSelect,
   Expand,
+  PenTool,
+  X,
   History as HistoryIcon,
   Eye,
   Image as ImageIcon,
@@ -50,8 +52,9 @@ import {
   Type,
   Undo2
 } from 'lucide-react';
-import { imageFileToDataUrl, portraitFileToBlob } from '../lib/cardImage';
+import { imageFileToDataUrl, portraitFileToBlob, processImageDataUrl, type ImageRetouchOperation } from '../lib/cardImage';
 import { formatDateTimeJakarta } from '../lib/time';
+import { APP_VERSION } from '../lib/version';
 import { SCHOOL_ASSETS_BUCKET } from '../lib/school';
 import { errorMessage, requireSupabase } from '../lib/supabase';
 import { StudentCard, type CardPrintItem } from './StudentCard';
@@ -72,6 +75,12 @@ import {
   CARD_GRADIENT_PRESETS,
   type ObjectFxFields,
   normalizeCardTemplate,
+  simplifyPathPoints,
+  harmonyColors,
+  extractPalette,
+  contrastRatio,
+  cardPrintWarnings,
+  type CardPathItem,
   freeObjectZ,
   groupTemplateObjects,
   ungroupTemplateObjects,
@@ -90,7 +99,7 @@ import {
 
 const BASE = 3.7795; // px per mm pada 96dpi
 
-type ObjKind = 'code' | 'photo' | 'text' | 'custom' | 'shape' | 'image' | 'stroke';
+type ObjKind = 'code' | 'photo' | 'text' | 'custom' | 'shape' | 'image' | 'stroke' | 'path';
 
 const SHAPE_LABELS: Record<CardShapeType, string> = {
   rect: 'Persegi',
@@ -119,6 +128,7 @@ interface Mover {
   origPhotoOffsetY: number;
   origShapeX: number;
   origShapeY: number;
+  origPoints?: Array<{ x: number; y: number }>;
 }
 
 interface ObjDef {
@@ -153,6 +163,7 @@ interface DragState {
   origPhotoOffsetY: number;
   origShapeX: number;
   origShapeY: number;
+  origPoints?: Array<{ x: number; y: number }>;
   origShapeW: number;
   origShapeH: number;
   origRect: Rect | undefined;
@@ -278,7 +289,7 @@ export function CardVisualEditor({
   const selected = selectedIds[selectedIds.length - 1] ?? null;
   const [guides, setGuides] = useState({ v: false, h: false });
   const [inlineEdit, setInlineEdit] = useState<null | { id: string; anchor: string }>(null);
-  const [toolMode, setToolMode] = useState<'select' | 'brush' | 'eraser' | 'marquee'>('select');
+  const [toolMode, setToolMode] = useState<'select' | 'brush' | 'eraser' | 'marquee' | 'pen'>('select');
   const [layerQuery, setLayerQuery] = useState('');
   const [marquee, setMarquee] = useState<null | { startX: number; startY: number; currentX: number; currentY: number }>(null);
   const [labKeyColor, setLabKeyColor] = useState('#ffffff');
@@ -294,6 +305,30 @@ export function CardVisualEditor({
   const labImageRef = useRef<HTMLImageElement | null>(null);
   const brushCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const labDrawingRef = useRef(false);
+  const [penColor, setPenColor] = useState('#101e46');
+  const [penFill, setPenFill] = useState('#1e4fd6');
+  const [penWidth, setPenWidth] = useState(1.5);
+  const [penClosed, setPenClosed] = useState(false);
+  const [penSmooth, setPenSmooth] = useState(true);
+  const [selectedNodeIndex, setSelectedNodeIndex] = useState<number | null>(null);
+  const nodeDragRef = useRef<null | {
+    id: string;
+    index: number;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    anchor: string;
+    committed: boolean;
+  }>(null);
+  const [retouchBusy, setRetouchBusy] = useState(false);
+  const [labPalette, setLabPalette] = useState<string[]>([]);
+  const smartAssetInputRef = useRef<HTMLInputElement>(null);
+  const [focusMode, setFocusMode] = useState(false);
+  const [showSafeArea, setShowSafeArea] = useState(false);
+  const [dialog, setDialog] = useState<null | 'help' | 'search' | 'assistant'>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [assistantFindings, setAssistantFindings] = useState<string[]>([]);
   const [brushColor, setBrushColor] = useState('#1e4fd6');
   const [brushWidth, setBrushWidth] = useState(1.5);
   const [livePoints, setLivePoints] = useState<Array<{ x: number; y: number }>>([]);
@@ -511,7 +546,9 @@ export function CardVisualEditor({
               ? 'image'
               : id.startsWith('stroke:')
                 ? 'stroke'
-                : 'text';
+                : id.startsWith('path:')
+                  ? 'path'
+                  : 'text';
 
   const baseFontSize = (id: CardTextElement) =>
     id === 'title' ? template.titleFontSize : id === 'name' ? template.nameFontSize : template.detailFontSize;
@@ -535,6 +572,10 @@ export function CardVisualEditor({
     strokes: (template.strokes ?? []).map((stroke) => (stroke.id === strokeId ? { ...stroke, ...patch } : stroke))
   });
 
+  const patchPath = (pathId: string, patch: Partial<CardPathItem>) => ({
+    paths: (template.paths ?? []).map((item) => (item.id === pathId ? { ...item, ...patch } : item))
+  });
+
   const patchShape = (shapeId: string, patch: Partial<CardShapeItem>) => ({
     shapes: (template.shapes ?? []).map((shape) => (shape.id === shapeId ? { ...shape, ...patch } : shape))
   });
@@ -554,8 +595,8 @@ export function CardVisualEditor({
     labImageRef.current = null;
   }, [selected]);
 
-  type FreeKind = 'custom' | 'shape' | 'image' | 'stroke';
-  const FREE_RANK: Record<FreeKind, number> = { shape: 0, image: 1, custom: 2, stroke: 3 };
+  type FreeKind = 'custom' | 'shape' | 'image' | 'stroke' | 'path';
+  const FREE_RANK: Record<FreeKind, number> = { shape: 0, image: 1, custom: 2, stroke: 3, path: 4 };
 
   /** Semua objek bebas terurut dari belakang ke depan menurut z terpadu. */
   const freeObjectEntries = () => {
@@ -572,6 +613,9 @@ export function CardVisualEditor({
     (template.strokes ?? []).forEach((item, index) =>
       entries.push({ id: `stroke:${item.id}`, kind: 'stroke', z: freeObjectZ(item.z, 60), rank: FREE_RANK.stroke, index })
     );
+    (template.paths ?? []).forEach((item, index) =>
+      entries.push({ id: `path:${item.id}`, kind: 'path', z: freeObjectZ(item.z, 60), rank: FREE_RANK.path, index })
+    );
     return entries.sort((a, b) => a.z - b.z || a.rank - b.rank || a.index - b.index);
   };
 
@@ -581,6 +625,7 @@ export function CardVisualEditor({
     if (kind === 'shape') return (template.shapes ?? []).find((item) => `shape:${item.id}` === id)?.groupId;
     if (kind === 'image') return (template.images ?? []).find((item) => `image:${item.id}` === id)?.groupId;
     if (kind === 'stroke') return (template.strokes ?? []).find((item) => `stroke:${item.id}` === id)?.groupId;
+    if (kind === 'path') return (template.paths ?? []).find((item) => `path:${item.id}` === id)?.groupId;
     return undefined;
   };
 
@@ -625,6 +670,9 @@ export function CardVisualEditor({
     if ([...changes.keys()].some((id) => id.startsWith('stroke:'))) {
       patch.strokes = withZ(template.strokes, 'stroke') as CardStroke[];
     }
+    if ([...changes.keys()].some((id) => id.startsWith('path:'))) {
+      patch.paths = withZ(template.paths, 'path') as CardPathItem[];
+    }
     commitUpdate(patch);
   };
 
@@ -641,6 +689,8 @@ export function CardVisualEditor({
         : mkind === 'image'
           ? (template.images ?? []).find((item) => item.id === mid.slice('image:'.length))
           : undefined;
+    const pa =
+      mkind === 'path' ? (template.paths ?? []).find((item) => item.id === mid.slice('path:'.length)) : undefined;
     return {
       id: mid,
       kind: mkind,
@@ -651,7 +701,8 @@ export function CardVisualEditor({
       origPhotoOffsetX: template.photoOffsetXmm,
       origPhotoOffsetY: template.photoOffsetYmm,
       origShapeX: sh?.x ?? 0,
-      origShapeY: sh?.y ?? 0
+      origShapeY: sh?.y ?? 0,
+      origPoints: pa ? pa.points.map((pt) => ({ ...pt })) : undefined
     };
   };
 
@@ -672,6 +723,8 @@ export function CardVisualEditor({
       kind === 'shape' ? (template.shapes ?? []).find((item) => item.id === id.slice('shape:'.length)) : undefined;
     const imageItem =
       kind === 'image' ? (template.images ?? []).find((item) => item.id === id.slice('image:'.length)) : undefined;
+    const pathItem =
+      kind === 'path' ? (template.paths ?? []).find((item) => item.id === id.slice('path:'.length)) : undefined;
     const rect = rects[id];
     const vp = viewportRef.current;
     const vpRect = vp?.getBoundingClientRect();
@@ -699,6 +752,7 @@ export function CardVisualEditor({
       origPhotoOffsetY: template.photoOffsetYmm,
       origShapeX: shapeItem?.x ?? imageItem?.x ?? 0,
       origShapeY: shapeItem?.y ?? imageItem?.y ?? 0,
+      origPoints: pathItem ? pathItem.points.map((pt) => ({ ...pt })) : undefined,
       origShapeW: shapeItem?.widthMm ?? imageItem?.widthMm ?? 30,
       origShapeH: shapeItem?.heightMm ?? imageItem?.heightMm ?? 20,
       origRect: rects[id],
@@ -732,6 +786,7 @@ export function CardVisualEditor({
     let customs = template.customTexts ?? [];
     let shapes = template.shapes ?? [];
     let images = template.images ?? [];
+    let paths = template.paths ?? [];
     let textStyles = template.textStyles;
     let photoX = template.photoOffsetXmm;
     let photoY = template.photoOffsetYmm;
@@ -767,12 +822,20 @@ export function CardVisualEditor({
             ? { ...image, x: clamp(snapMm(mover.origShapeX + dxMm), 0, 300), y: clamp(snapMm(mover.origShapeY + dyMm), 0, 300) }
             : image
         );
+      } else if (mover.kind === 'path' && mover.origPoints) {
+        const pid = mover.id.slice('path:'.length);
+        const orig = mover.origPoints;
+        paths = paths.map((item) =>
+          item.id === pid
+            ? { ...item, points: orig.map((pt) => ({ x: clamp(snapMm(pt.x + dxMm), 0, 300), y: clamp(snapMm(pt.y + dyMm), 0, 300) })) }
+            : item
+        );
       } else if (mover.kind === 'photo') {
         photoX = clamp(snapMm(mover.origPhotoOffsetX - dxMm), 0, 80);
         photoY = clamp(snapMm(mover.origPhotoOffsetY + dyMm), 0, 80);
       }
     }
-    update({ customTexts: customs, shapes, images, textStyles, photoOffsetXmm: photoX, photoOffsetYmm: photoY });
+    update({ customTexts: customs, shapes, images, paths, textStyles, photoOffsetXmm: photoX, photoOffsetYmm: photoY });
   };
 
   const applyDragMove = (event: ReactPointerEvent) => {
@@ -801,6 +864,23 @@ export function CardVisualEditor({
       else if (drag.kind === 'photo') update({ photoRotation: rotation });
       else if (drag.kind === 'shape') update(patchShape(id.slice('shape:'.length), { rotation }));
       else if (drag.kind === 'image') update(patchImage(id.slice('image:'.length), { rotation }));
+      else if (drag.kind === 'path' && drag.origPoints) {
+        const pts = drag.origPoints;
+        const cx = pts.reduce((sum, pt) => sum + pt.x, 0) / pts.length;
+        const cy = pts.reduce((sum, pt) => sum + pt.y, 0) / pts.length;
+        const rad = (delta * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        update(
+          patchPath(id.slice('path:'.length), {
+            points: pts.map((pt) => {
+              const dx = pt.x - cx;
+              const dy = pt.y - cy;
+              return { x: clamp(cx + dx * cos - dy * sin, 0, 300), y: clamp(cy + dx * sin + dy * cos, 0, 300) };
+            })
+          })
+        );
+      }
       return;
     }
 
@@ -821,6 +901,22 @@ export function CardVisualEditor({
         };
         update(
           drag.kind === 'shape' ? patchShape(id.slice('shape:'.length), resizePatch) : patchImage(id.slice('image:'.length), resizePatch)
+        );
+      } else if (drag.kind === 'path' && drag.origPoints) {
+        const pts = drag.origPoints;
+        const minX = Math.min(...pts.map((pt) => pt.x));
+        const minY = Math.min(...pts.map((pt) => pt.y));
+        const bw = Math.max(1, Math.max(...pts.map((pt) => pt.x)) - minX);
+        const bh = Math.max(1, Math.max(...pts.map((pt) => pt.y)) - minY);
+        const sx = clamp((bw + dxMm) / bw, 0.1, 5);
+        const sy = clamp((bh + dyMm) / bh, 0.1, 5);
+        update(
+          patchPath(id.slice('path:'.length), {
+            points: pts.map((pt) => ({
+              x: clamp(minX + (pt.x - minX) * sx, 0, 300),
+              y: clamp(minY + (pt.y - minY) * sy, 0, 300)
+            }))
+          })
         );
       } else {
         update(
@@ -850,7 +946,16 @@ export function CardVisualEditor({
       }
       setGuides({ v: gv, h: gh });
     }
-    if (drag.kind === 'text') {
+    if (drag.kind === 'path' && drag.origPoints) {
+      update(
+        patchPath(id.slice('path:'.length), {
+          points: drag.origPoints.map((pt) => ({
+            x: clamp(snapMm(pt.x + dxMm), 0, 300),
+            y: clamp(snapMm(pt.y + dyMm), 0, 300)
+          }))
+        })
+      );
+    } else if (drag.kind === 'text') {
       update(
         patchTextStyle(id as CardTextElement, {
           offsetX: clamp(snapMm(drag.origOffsetX + dxMm), -80, 80),
@@ -998,7 +1103,7 @@ export function CardVisualEditor({
       });
       return;
     }
-    if (toolMode === 'brush') {
+    if (toolMode === 'brush' || toolMode === 'pen') {
       const pt = screenToMm(event.clientX, event.clientY);
       if (pt) {
         drawingRef.current = { points: [pt], anchor: JSON.stringify(template) };
@@ -1070,6 +1175,28 @@ export function CardVisualEditor({
           nz
         )
       );
+      return;
+    }
+    if (nodeDragRef.current) {
+      const nd = nodeDragRef.current;
+      if (!nd.committed && (Math.abs(event.clientX - nd.startX) > 2 || Math.abs(event.clientY - nd.startY) > 2)) {
+        nd.committed = true;
+        pushPast(nd.anchor);
+      }
+      if (nd.committed) {
+        const dx = (event.clientX - nd.startX) / zoom / BASE;
+        const dy = (event.clientY - nd.startY) / zoom / BASE;
+        const current = (template.paths ?? []).find((item) => item.id === nd.id);
+        if (current) {
+          update(
+            patchPath(nd.id, {
+              points: current.points.map((pt, idx) =>
+                idx === nd.index ? { x: clamp(nd.origX + dx, 0, 300), y: clamp(nd.origY + dy, 0, 300) } : pt
+              )
+            })
+          );
+        }
+      }
       return;
     }
     if (marquee) {
@@ -1159,17 +1286,41 @@ export function CardVisualEditor({
       drawingRef.current = null;
       setLivePoints([]);
       if (drawing.points.length >= 2) {
-        const strokeId = `stroke-${Date.now()}`;
         pushPast(drawing.anchor);
-        update({
-          strokes: [
-            ...(template.strokes ?? []),
-            { id: strokeId, points: drawing.points, color: brushColor, widthMm: brushWidth, opacity: 1, visible: true }
-          ]
-        });
-        setSelectedIds([`stroke:${strokeId}`]);
+        if (toolMode === 'pen') {
+          const pathId = `path-${Date.now()}`;
+          update({
+            paths: [
+              ...(template.paths ?? []),
+              {
+                id: pathId,
+                points: drawing.points,
+                closed: penClosed,
+                smooth: penSmooth,
+                fill: penFill,
+                stroke: penColor,
+                strokeWidth: penWidth,
+                opacity: 1,
+                visible: true,
+                z: 60
+              }
+            ]
+          });
+          setSelectedIds([`path:${pathId}`]);
+          setTab('properti');
+        } else {
+          const strokeId = `stroke-${Date.now()}`;
+          update({
+            strokes: [
+              ...(template.strokes ?? []),
+              { id: strokeId, points: drawing.points, color: brushColor, widthMm: brushWidth, opacity: 1, visible: true }
+            ]
+          });
+          setSelectedIds([`stroke:${strokeId}`]);
+        }
       }
     }
+    nodeDragRef.current = null;
     strokeDragRef.current = null;
     endDrag();
     panDragRef.current = null;
@@ -1252,9 +1403,18 @@ export function CardVisualEditor({
       kind: 'stroke' as ObjKind,
       visible: _stroke.visible,
       canToggle: true
+    })),
+    ...(template.paths ?? []).map((item, index) => ({
+      id: `path:${item.id}`,
+      label: `Jalur ${index + 1}`,
+      kind: 'path' as ObjKind,
+      visible: item.visible,
+      canToggle: true
     }))
   ];
   const selectedDef = defs.find((def) => def.id === selected) ?? null;
+  const selPathItem =
+    selectedDef?.kind === 'path' ? (template.paths ?? []).find((item) => `path:${item.id}` === selectedDef.id) : undefined;
 
   const setObjectVisible = (def: ObjDef, visible: boolean) => {
     if (def.kind === 'custom') {
@@ -1265,6 +1425,8 @@ export function CardVisualEditor({
       commitUpdate(patchImage(def.id.slice('image:'.length), { visible }));
     } else if (def.kind === 'stroke') {
       commitUpdate(patchStroke(def.id.slice('stroke:'.length), { visible }));
+    } else if (def.kind === 'path') {
+      commitUpdate(patchPath(def.id.slice('path:'.length), { visible }));
     } else {
       commitUpdate(visibilityPatch(def.id, visible));
     }
@@ -1339,9 +1501,28 @@ export function CardVisualEditor({
     commitUpdate(grouped.patch);
     setSelectedIds(
       selectedIds.filter(
-        (id) => id.startsWith('custom:') || id.startsWith('shape:') || id.startsWith('image:') || id.startsWith('stroke:')
+        (id) =>
+          id.startsWith('custom:') ||
+          id.startsWith('shape:') ||
+          id.startsWith('image:') ||
+          id.startsWith('stroke:') ||
+          id.startsWith('path:')
       )
     );
+  };
+
+  const joinSelectedPaths = () => {
+    const selected = selectedIds
+      .map((id) => (template.paths ?? []).find((item) => `path:${item.id}` === id))
+      .filter((item): item is CardPathItem => !!item);
+    if (selected.length !== 2) return;
+    const [first, second] = selected;
+    commitUpdate({
+      paths: (template.paths ?? [])
+        .filter((item) => item.id !== second.id)
+        .map((item) => (item.id === first.id ? { ...item, points: [...item.points, ...second.points] } : item))
+    });
+    setSelectedIds([`path:${first.id}`]);
   };
 
   const ungroupSelectedObjects = () => {
@@ -1352,7 +1533,13 @@ export function CardVisualEditor({
   const copySelectedObjects = (cut = false): boolean => {
     if (selectedIds.length === 0) return false;
     const collected = collectTemplateObjects(template, selectedIds);
-    if (!collected.customTexts.length && !collected.shapes.length && !collected.images.length && !collected.strokes.length) {
+    if (
+      !collected.customTexts.length &&
+      !collected.shapes.length &&
+      !collected.images.length &&
+      !collected.strokes.length &&
+      !collected.paths.length
+    ) {
       return false;
     }
     clipboardRef.current = collected;
@@ -1391,9 +1578,16 @@ export function CardVisualEditor({
       if (inField) return;
       if (event.key === 'Escape') {
         setMarquee(null);
+        setDialog(null);
         return;
       }
       if (event.ctrlKey || event.metaKey) {
+        if (event.key.toLowerCase() === 'k') {
+          event.preventDefault();
+          setDialog('search');
+          setOpenMenu(null);
+          return;
+        }
         if (event.key === '+' || event.key === '=') {
           event.preventDefault();
           zoomCenter(1.2);
@@ -1453,15 +1647,15 @@ export function CardVisualEditor({
       }
       if ((event.key === 'Delete' || event.key === 'Backspace') && selectedIds.length > 0) {
         const hasDeletable = selectedIds.some(
-          (id) => id.startsWith('custom:') || id.startsWith('shape:') || id.startsWith('image:') || id.startsWith('stroke:')
+          (id) =>
+            id.startsWith('custom:') ||
+            id.startsWith('shape:') ||
+            id.startsWith('image:') ||
+            id.startsWith('stroke:') ||
+            id.startsWith('path:')
         );
         if (!hasDeletable) return;
-        commitUpdate({
-          customTexts: (template.customTexts ?? []).filter((item) => !selectedIds.includes(`custom:${item.id}`)),
-          shapes: (template.shapes ?? []).filter((item) => !selectedIds.includes(`shape:${item.id}`)),
-          images: (template.images ?? []).filter((item) => !selectedIds.includes(`image:${item.id}`)),
-          strokes: (template.strokes ?? []).filter((item) => !selectedIds.includes(`stroke:${item.id}`))
-        });
+        commitUpdate(removeTemplateObjects(template, selectedIds));
         setSelectedIds([]);
         return;
       }
@@ -2019,6 +2213,38 @@ export function CardVisualEditor({
           </SelectInput>
         </Field>
       </div>
+      {template.codeType === 'barcode' && (
+        <Field label="Format barcode" hint="EAN/UPC hanya menerima angka; bila isi kode tidak valid, teks kode ditampilkan sebagai pengganti.">
+          <SelectInput
+            value={template.barcodeFormat ?? 'CODE128'}
+            onChange={(e) => commitUpdate({ barcodeFormat: e.target.value as CardTemplate['barcodeFormat'] })}
+          >
+            <option value="CODE128">Code 128</option>
+            <option value="CODE39">Code 39</option>
+            <option value="EAN13">EAN-13</option>
+            <option value="EAN8">EAN-8</option>
+            <option value="UPC">UPC</option>
+            <option value="CODE93">Code 93</option>
+            <option value="CODABAR">Codabar</option>
+          </SelectInput>
+        </Field>
+      )}
+      {template.codeType === 'qr' && (
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={!!template.qrLogoEnabled}
+            onChange={(e) =>
+              commitUpdate({
+                qrLogoEnabled: e.target.checked,
+                qrErrorCorrection: e.target.checked ? 'H' : template.qrErrorCorrection
+              })
+            }
+            className="h-4 w-4 accent-brand-700"
+          />{' '}
+          Logo sekolah di tengah QR (koreksi otomatis ke H)
+        </label>
+      )}
       {template.codeSizing === 'fixed' &&
         numberRow('Ukuran manual (px)', template.qrSize, (v) => commitUpdate({ qrSize: clamp(Math.round(v), 16, 300) }), 16, 300)}
       <p className="text-xs text-slate-500">Seret QR/barcode di kanvas ke kiri, kanan, atas, atau bawah kartu untuk mengubah posisinya. Isi kode tidak pernah berubah.</p>
@@ -2229,6 +2455,123 @@ export function CardVisualEditor({
           />
         </Field>
       </div>
+    </div>
+  );
+
+  const renderPathProps = (path: CardPathItem) => (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Warna garis">
+          <input
+            type="color"
+            aria-label="Warna garis jalur"
+            value={path.stroke}
+            onChange={(e) => commitUpdate(patchPath(path.id, { stroke: e.target.value }))}
+            className="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+          />
+        </Field>
+        <Field label="Warna isi">
+          <input
+            type="color"
+            aria-label="Warna isi jalur"
+            value={path.fill}
+            onChange={(e) => commitUpdate(patchPath(path.id, { fill: e.target.value }))}
+            className="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+          />
+        </Field>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {numberRow('Ketebalan (mm)', path.strokeWidth, (v) => commitUpdate(patchPath(path.id, { strokeWidth: clamp(v, 0, 12) })), 0, 12, 0.5)}
+        {numberRow('Opacity (%)', Math.round(path.opacity * 100), (v) => commitUpdate(patchPath(path.id, { opacity: clamp(v, 5, 100) / 100 })), 5, 100)}
+      </div>
+      <div className="flex flex-wrap gap-4 text-sm text-slate-700">
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={!!path.closed} onChange={(e) => commitUpdate(patchPath(path.id, { closed: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Tertutup
+        </label>
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={!!path.smooth} onChange={(e) => commitUpdate(patchPath(path.id, { smooth: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Halus
+        </label>
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={path.visible} onChange={(e) => commitUpdate(patchPath(path.id, { visible: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Tampil
+        </label>
+      </div>
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-slate-700">
+          Simpul ({path.points.length}) — seret titik di kanvas atau edit angka
+        </p>
+        <div className="space-y-1.5">
+          {path.points.map((pt, idx) => (
+            <div
+              key={idx}
+              onClick={() => setSelectedNodeIndex(idx)}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 ${
+                selectedNodeIndex === idx ? 'bg-brand-50 ring-1 ring-brand-200' : ''
+              }`}
+            >
+              <span className="w-16 shrink-0 text-[11px] font-semibold text-slate-600">Simpul {idx + 1}</span>
+              {numberRow(`X simpul ${idx + 1}`, pt.x, (v) =>
+                commitUpdate(
+                  patchPath(path.id, {
+                    points: path.points.map((p, i) => (i === idx ? { ...p, x: clamp(v, 0, 300) } : p))
+                  })
+                ), 0, 300, 0.5)}
+              {numberRow(`Y simpul ${idx + 1}`, pt.y, (v) =>
+                commitUpdate(
+                  patchPath(path.id, {
+                    points: path.points.map((p, i) => (i === idx ? { ...p, y: clamp(v, 0, 300) } : p))
+                  })
+                ), 0, 300, 0.5)}
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              const insertAt = selectedNodeIndex != null && selectedNodeIndex < path.points.length ? selectedNodeIndex : path.points.length - 1;
+              const a = path.points[insertAt];
+              const b = path.points[Math.min(insertAt + 1, path.points.length - 1)];
+              const mid =
+                insertAt + 1 < path.points.length
+                  ? { x: clamp((a.x + b.x) / 2, 0, 300), y: clamp((a.y + b.y) / 2, 0, 300) }
+                  : { x: clamp(a.x + 5, 0, 300), y: clamp(a.y + 5, 0, 300) };
+              const points = [...path.points.slice(0, insertAt + 1), mid, ...path.points.slice(insertAt + 1)];
+              commitUpdate(patchPath(path.id, { points }));
+              setSelectedNodeIndex(insertAt + 1);
+            }}
+          >
+            Tambah simpul
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={path.points.length <= 2 || selectedNodeIndex == null}
+            onClick={() => {
+              if (selectedNodeIndex == null) return;
+              commitUpdate(patchPath(path.id, { points: path.points.filter((_, i) => i !== selectedNodeIndex) }));
+              setSelectedNodeIndex(null);
+            }}
+          >
+            Hapus simpul
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => commitUpdate(patchPath(path.id, { points: [...path.points].reverse() }))}
+          >
+            Balik arah
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => commitUpdate(patchPath(path.id, { points: simplifyPathPoints(path.points, 1) }))}
+          >
+            Sederhanakan
+          </Button>
+        </div>
+      </div>
+      {renderObjectEffects(path, (key, value, useCommit) => {
+        const patch = patchPath(path.id, { [key]: value } as Partial<CardPathItem>);
+        if (useCommit) commitUpdate(patch);
+        else update(patch);
+      })}
     </div>
   );
 
@@ -2665,6 +3008,27 @@ export function CardVisualEditor({
       <Button variant="primary" className="w-full" onClick={() => void applyLabMask(image)} disabled={!labMaskPreview}>
         Terapkan mask ke kartu
       </Button>
+      <Button variant="secondary" className="w-full" onClick={() => void extractLabPalette(image)}>
+        Ambil palet warna dari gambar
+      </Button>
+      {labPalette.length > 0 && (
+        <>
+          <div className="flex gap-1.5">
+            {labPalette.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                title={hex}
+                aria-label={`Terapkan warna ${hex} sebagai aksen`}
+                onClick={() => commitUpdate({ accentColor: hex })}
+                className="h-7 flex-1 rounded-md ring-1 ring-slate-300 transition hover:ring-brand-500"
+                style={{ background: hex }}
+              />
+            ))}
+          </div>
+          <p className="text-[11px] text-slate-500">Klik warna untuk menerapkannya sebagai aksen kartu.</p>
+        </>
+      )}
       <div className="flex items-center gap-2">
         <label className="flex flex-1 items-center gap-2 text-sm text-slate-700">
           <input
@@ -2693,6 +3057,67 @@ export function CardVisualEditor({
       </div>
     </div>
   );
+
+  const toggleSmartLink = (image: CardImageItem) => {
+    if (image.assetId) {
+      commitUpdate(patchImage(image.id, { assetId: undefined }));
+      return;
+    }
+    const assetId = `asset-${Date.now()}`;
+    commitUpdate({
+      linkedAssets: [
+        ...(template.linkedAssets ?? []),
+        { id: assetId, label: 'Aset gambar', dataUrl: image.dataUrl }
+      ],
+      images: (template.images ?? []).map((item) => (item.id === image.id ? { ...item, assetId } : item))
+    });
+  };
+
+  const handleSmartAssetReplace = async (image: CardImageItem, event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !image.assetId) return;
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      commitUpdate({
+        linkedAssets: (template.linkedAssets ?? []).map((asset) =>
+          asset.id === image.assetId ? { ...asset, dataUrl } : asset
+        )
+      });
+    } catch (caught) {
+      setEditorError(errorMessage(caught));
+    }
+  };
+
+  const retouchImage = async (image: CardImageItem, operation: ImageRetouchOperation) => {
+    if (retouchBusy) return;
+    setRetouchBusy(true);
+    setEditorError(null);
+    try {
+      const out = await processImageDataUrl(image.dataUrl, operation);
+      commitUpdate(patchImage(image.id, { dataUrl: out }));
+    } catch (caught) {
+      setEditorError(errorMessage(caught));
+    } finally {
+      setRetouchBusy(false);
+    }
+  };
+
+  const extractLabPalette = async (image: CardImageItem) => {
+    try {
+      const img = await loadLabImage(image.dataUrl);
+      const scale = Math.min(1, 120 / Math.max(1, Math.max(img.naturalWidth, img.naturalHeight)));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      setLabPalette(extractPalette(ctx.getImageData(0, 0, c.width, c.height).data, 6));
+    } catch {
+      setEditorError('Palet tidak dapat diambil dari gambar ini.');
+    }
+  };
 
   const renderImageProps = (image: CardImageItem) => (
     <div className="space-y-3">
@@ -2831,6 +3256,54 @@ export function CardVisualEditor({
           className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
         />
       </Field>
+      <div className="space-y-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
+        <p className="text-xs font-semibold text-slate-700">Smart object (aset tertaut)</p>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={!!image.assetId}
+            onChange={() => toggleSmartLink(image)}
+            className="h-4 w-4 accent-brand-700"
+          />{' '}
+          Tautkan sebagai aset bersama
+        </label>
+        {image.assetId && (
+          <>
+            <p className="text-[11px] leading-relaxed text-slate-500">
+              Semua gambar yang menunjuk aset ini berubah bersamaan bila aset diperbarui.
+            </p>
+            <input
+              ref={smartAssetInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => void handleSmartAssetReplace(image, event)}
+              aria-label="Perbarui aset tertaut"
+            />
+            <Button variant="secondary" className="w-full" onClick={() => smartAssetInputRef.current?.click()}>
+              Perbarui aset di semua salinan…
+            </Button>
+          </>
+        )}
+      </div>
+      <div className="space-y-2">
+        <p className="text-xs font-semibold text-slate-700">Sentuhan foto</p>
+        <div className="grid grid-cols-2 gap-1.5">
+          {(
+            [
+              ['redeye', 'Perbaiki mata merah'],
+              ['skin', 'Haluskan kulit'],
+              ['sharpen', 'Tajamkan'],
+              ['denoise', 'Kurangi noise']
+            ] as Array<[ImageRetouchOperation, string]>
+          ).map(([op, label]) => (
+            <Button key={op} variant="secondary" disabled={retouchBusy} onClick={() => void retouchImage(image, op)}>
+              {label}
+            </Button>
+          ))}
+        </div>
+        {retouchBusy && <p className="text-xs text-slate-500">Memproses foto…</p>}
+      </div>
       <div className="flex gap-2">
         <Button variant="secondary" onClick={() => duplicateImage(image)}>
           <Copy className="h-4 w-4" aria-hidden /> Duplikat
@@ -2956,6 +3429,35 @@ export function CardVisualEditor({
           aria-label="Warna background utama"
         />
       </Field>
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-slate-700">Harmoni warna utama</p>
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            harmonyColors(template.backgroundColor).complementary,
+            ...harmonyColors(template.backgroundColor).analogous,
+            ...harmonyColors(template.backgroundColor).triadic
+          ].map((hex, i) => (
+            <button
+              key={`${hex}-${i}`}
+              type="button"
+              title={hex}
+              aria-label={`Terapkan warna harmoni ${hex} sebagai aksen`}
+              onClick={() => commitUpdate({ accentColor: hex })}
+              className="h-7 w-9 rounded-md ring-1 ring-slate-300 transition hover:ring-brand-500"
+              style={{ background: hex }}
+            />
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-slate-500">
+          Kontras teks utama terhadap latar:{' '}
+          <strong>{contrastRatio(template.textColor, template.backgroundColor).toFixed(1)}:1</strong>{' '}
+          {contrastRatio(template.textColor, template.backgroundColor) >= 4.5
+            ? '(baik)'
+            : contrastRatio(template.textColor, template.backgroundColor) >= 3
+              ? '(cukup)'
+              : '(rendah)'}
+        </p>
+      </div>
       {template.backgroundStyle === 'gradient' && (
         <>
           <Field label="Warna background akhir">
@@ -3311,7 +3813,16 @@ export function CardVisualEditor({
             >
               Sebar vertikal
             </button>
-                        <button
+                                    {selectedIds.filter((id) => id.startsWith('path:')).length === 2 && (
+              <button
+                type="button"
+                onClick={joinSelectedPaths}
+                className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-100"
+              >
+                Gabung path
+              </button>
+            )}
+<button
               type="button"
               onClick={groupSelectedObjects}
               className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-100"
@@ -3400,6 +3911,9 @@ export function CardVisualEditor({
     } else if (selectedDef.kind === 'custom') {
       const ct = (template.customTexts ?? []).find((item) => `custom:${item.id}` === selectedDef.id);
       content = ct ? renderCustomProps(ct) : <p className="text-sm text-slate-500">Objek tidak ditemukan.</p>;
+    } else if (selectedDef.kind === 'path') {
+      const pathItem = (template.paths ?? []).find((item) => `path:${item.id}` === selectedDef.id);
+      content = pathItem ? renderPathProps(pathItem) : <p className="text-sm text-slate-500">Objek tidak ditemukan.</p>;
     } else {
       content = renderTextProps(selectedDef.id as CardTextElement);
     }
@@ -3612,7 +4126,8 @@ export function CardVisualEditor({
         const shape = def.kind === 'shape' ? (template.shapes ?? []).find((item) => `shape:${item.id}` === def.id) : undefined;
         const image = def.kind === 'image' ? (template.images ?? []).find((item) => `image:${item.id}` === def.id) : undefined;
         const stroke = def.kind === 'stroke' ? (template.strokes ?? []).find((item) => `stroke:${item.id}` === def.id) : undefined;
-        const groupId = ct?.groupId ?? shape?.groupId ?? image?.groupId ?? stroke?.groupId;
+        const pathItem = def.kind === 'path' ? (template.paths ?? []).find((item) => `path:${item.id}` === def.id) : undefined;
+        const groupId = ct?.groupId ?? shape?.groupId ?? image?.groupId ?? stroke?.groupId ?? pathItem?.groupId;
         return (
           <div
             key={def.id}
@@ -3701,6 +4216,28 @@ export function CardVisualEditor({
                   title="Hapus"
                   onClick={() => {
                     commitUpdate({ images: (template.images ?? []).filter((item) => item.id !== image.id) });
+                    setSelectedIds([]);
+                  }}
+                  className="rounded p-1 hover:bg-white/15"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
+            {pathItem && (
+              <>
+                <button type="button" aria-label="Naikkan layer jalur" title="Naikkan layer" onClick={() => moveFreeObject(`path:${pathItem.id}`, 1)} className="rounded p-1 hover:bg-white/15">
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </button>
+                <button type="button" aria-label="Turunkan layer jalur" title="Turunkan layer" onClick={() => moveFreeObject(`path:${pathItem.id}`, -1)} className="rounded p-1 hover:bg-white/15">
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Hapus jalur"
+                  title="Hapus"
+                  onClick={() => {
+                    commitUpdate({ paths: (template.paths ?? []).filter((item) => item.id !== pathItem.id) });
                     setSelectedIds([]);
                   }}
                   className="rounded p-1 hover:bg-white/15"
@@ -4084,6 +4621,57 @@ export function CardVisualEditor({
     (id) => id.startsWith('custom:') || id.startsWith('shape:') || id.startsWith('image:') || id.startsWith('stroke:')
   );
 
+  const computeAssistantFindings = (): string[] => {
+    const findings: string[] = [];
+    for (const warning of cardPrintWarnings(template)) {
+      if (
+        warning.includes('melewati batas') ||
+        warning.includes('Kontras QR') ||
+        warning.includes('Font khusus') ||
+        warning.includes('resolusi rendah')
+      ) {
+        findings.push(warning);
+      }
+    }
+    type Box = { x1: number; y1: number; x2: number; y2: number };
+    const boxes: Box[] = [];
+    for (const s of template.shapes ?? []) {
+      if (s.visible) boxes.push({ x1: s.x, y1: s.y, x2: s.x + s.widthMm, y2: s.y + s.heightMm });
+    }
+    for (const im of template.images ?? []) {
+      if (im.visible) boxes.push({ x1: im.x, y1: im.y, x2: im.x + im.widthMm, y2: im.y + im.heightMm });
+    }
+    for (const pt of template.paths ?? []) {
+      if (pt.visible && pt.points.length > 0) {
+        boxes.push({
+          x1: Math.min(...pt.points.map((q) => q.x)),
+          y1: Math.min(...pt.points.map((q) => q.y)),
+          x2: Math.max(...pt.points.map((q) => q.x)),
+          y2: Math.max(...pt.points.map((q) => q.y))
+        });
+      }
+    }
+    let overlaps = 0;
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i];
+        const b = boxes[j];
+        if (a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1) overlaps += 1;
+      }
+    }
+    if (overlaps > 0) findings.push(`${overlaps} pasang objek bebas saling tumpang tindih — periksa susunan layer.`);
+    const bg = template.backgroundStyle === 'image' ? '#ffffff' : template.backgroundColor;
+    for (const ct of (template.customTexts ?? []).filter(
+      (item) => item.visible && item.text.trim() && contrastRatio(item.color, bg) < 3
+    ).slice(0, 3)) {
+      findings.push(`Teks "${ct.text.trim().slice(0, 24)}" kontrasnya rendah terhadap latar.`);
+    }
+    if (findings.length === 0) {
+      findings.push('Tidak ada masalah terdeteksi dari pemeriksaan lokal (batas kartu, tumpang tindih, keterbacaan teks, QR).');
+    }
+    return findings;
+  };
+
   const menus: Array<{ id: string; label: string; items: MenuEntry[] }> = [
     {
       id: 'file',
@@ -4143,8 +4731,15 @@ export function CardVisualEditor({
         'sep',
         { label: 'Grid pembantu', checked: showGrid, onClick: () => setShowGrid((v) => !v) },
         { label: 'Magnet snap', checked: snapOn, onClick: () => setSnapOn((v) => !v) },
+        {
+          label: 'Batas aman (safe area)',
+          checked: showSafeArea,
+          disabled: !(template.safeAreaMm ?? 0),
+          onClick: () => setShowSafeArea((v) => !v)
+        },
         'sep',
         { label: 'Layar penuh', onClick: toggleFullscreen },
+        { label: 'Mode fokus', checked: focusMode, onClick: () => setFocusMode((v) => !v) },
         'sep',
         { label: 'Tab Properti', checked: tab === 'properti', onClick: () => setTab('properti') },
         { label: 'Tab Layer', checked: tab === 'layer', onClick: () => setTab('layer') },
@@ -4383,8 +4978,37 @@ export function CardVisualEditor({
         { label: 'Grupkan', shortcut: 'Ctrl+G', disabled: selectedIds.length < 2, onClick: groupSelectedObjects },
         { label: 'Lepas grup', shortcut: 'Ctrl+Shift+G', onClick: ungroupSelectedObjects }
       ]
+    },
+    {
+      id: 'help',
+      label: 'Help',
+      items: [
+        { label: 'Panduan shortcut', onClick: () => setDialog('help') },
+        { label: 'Cari alat…', shortcut: 'Ctrl+K', onClick: () => setDialog('search') },
+        'sep',
+        {
+          label: 'Asisten desain (lokal)…',
+          onClick: () => {
+            setAssistantFindings(computeAssistantFindings());
+            setDialog('assistant');
+          }
+        },
+        'sep',
+        { label: 'Mode fokus', checked: focusMode, onClick: () => setFocusMode((v) => !v) },
+        { label: `Tentang — versi ${APP_VERSION}`, onClick: () => setDialog('help') }
+      ]
     }
   ];
+
+  const searchResults = menus
+    .flatMap((menu) =>
+      menu.items
+        .filter((item): item is Exclude<MenuEntry, 'sep'> => item !== 'sep')
+        .map((item) => ({ menuLabel: menu.label, item }))
+    )
+    .filter(
+      (entry) => !searchQuery.trim() || entry.item.label.toLowerCase().includes(searchQuery.trim().toLowerCase())
+    );
 
   return (
     <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-brand-950 text-white">
@@ -4481,6 +5105,17 @@ export function CardVisualEditor({
         </button>
         <button type="button" onClick={() => setToolMode('eraser')} disabled={side === 'back'} aria-label="Penghapus" title="Penghapus goresan" aria-pressed={toolMode === 'eraser'} className={`${toolBtn} ${toolMode === 'eraser' ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <Eraser className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setToolMode('pen')}
+          disabled={side === 'back'}
+          aria-label="Pena"
+          title="Pena — gambar jalur bebas di kanvas"
+          aria-pressed={toolMode === 'pen'}
+          className={`${toolBtn} ${toolMode === 'pen' ? 'bg-white/15 text-cyan-soft' : ''}`}
+        >
+          <PenTool className="h-4 w-4" />
         </button>
         <button type="button" onClick={() => setShowGrid((v) => !v)} aria-label="Tampilkan grid" title="Grid pembantu" aria-pressed={showGrid} className={`${toolBtn} ${showGrid ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <LayoutGrid className="h-5 w-5" />
@@ -4592,9 +5227,113 @@ export function CardVisualEditor({
       </div>
 
 
+      {dialog !== null && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-brand-950/60 p-3 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label={dialog === 'help' ? 'Panduan editor visual' : dialog === 'search' ? 'Cari alat' : 'Asisten desain lokal'}
+          onClick={() => setDialog(null)}
+        >
+          <div
+            className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 text-slate-800 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="font-heading text-base font-bold text-slate-900">
+                {dialog === 'help' ? 'Panduan Editor Visual' : dialog === 'search' ? 'Cari Alat' : 'Asisten Desain (lokal)'}
+              </p>
+              <button
+                type="button"
+                aria-label="Tutup dialog"
+                onClick={() => setDialog(null)}
+                className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            {dialog === 'help' && (
+              <div className="space-y-2 text-sm text-slate-600">
+                {(
+                  [
+                    ['Ctrl+Z / Ctrl+Shift+Z', 'Urungkan / Ulangi'],
+                    ['Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D', 'Salin / Potong / Tempel / Duplikat objek'],
+                    ['Ctrl+A', 'Pilih semua objek yang tampak'],
+                    ['Ctrl+G / Ctrl+Shift+G', 'Grupkan / Lepas grup'],
+                    ['Delete', 'Hapus objek terpilih'],
+                    ['Panah (Alt = halus)', 'Geser objek terpilih'],
+                    ['Ctrl+0 / Ctrl+1 / Ctrl++ / Ctrl+−', 'Pas ke layar / Zoom 100% / Perbesar / Perkecil'],
+                    ['Ctrl+K', 'Cari alat'],
+                    ['Esc', 'Batalkan seleksi area / tutup dialog'],
+                    ['Scroll / cubit', 'Zoom kanvas'],
+                    ['Dua jari seret', 'Geser kanvas (HP)']
+                  ] as Array<[string, string]>
+                ).map(([key, desc]) => (
+                  <div key={key} className="flex gap-3">
+                    <span className="w-48 shrink-0 font-semibold text-slate-800">{key}</span>
+                    <span>{desc}</span>
+                  </div>
+                ))}
+                <p className="pt-2 text-xs text-slate-500">
+                  E-PRESENSI Visual Editor — versi {APP_VERSION}. Semua alat di menu bar menjalankan fungsi editor
+                  yang sama dengan panel dan toolbar.
+                </p>
+              </div>
+            )}
+            {dialog === 'search' && (
+              <div className="space-y-2">
+                <input
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Cari alat atau perintah…"
+                  aria-label="Cari alat"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <div className="space-y-1">
+                  {searchResults.length === 0 ? (
+                    <p className="text-xs text-slate-500">Tidak ada alat yang cocok.</p>
+                  ) : (
+                    searchResults.map((entry, entryIdx) => (
+                      <button
+                        key={entryIdx}
+                        type="button"
+                        disabled={entry.item.disabled}
+                        onClick={() => {
+                          entry.item.onClick();
+                          setDialog(null);
+                          setSearchQuery('');
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <span className="flex-1">{entry.item.label}</span>
+                        <span className="text-[10px] text-slate-400">{entry.menuLabel}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+            {dialog === 'assistant' && (
+              <div className="space-y-2">
+                <p className="text-xs leading-relaxed text-slate-500">
+                  Pemeriksaan lokal langsung di perangkat (tanpa mengirim data ke mana pun).
+                </p>
+                <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-700">
+                  {assistantFindings.map((finding) => (
+                    <li key={finding}>{finding}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       <div
         className={`flex min-h-0 flex-1 flex-col lg:grid ${
-          tab === 'aset'
+          focusMode
+            ? 'lg:grid-cols-1'
+            : tab === 'aset'
             ? assetTab === 'siswa'
               ? 'lg:grid-cols-[440px_minmax(0,1fr)_320px]'
               : 'lg:grid-cols-[340px_minmax(0,1fr)_320px]'
@@ -4675,6 +5414,26 @@ export function CardVisualEditor({
               />
             </>
           )}
+          {toolMode === 'pen' && side === 'front' && (
+            <div className="absolute top-3 left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-full bg-white/90 px-3 py-1.5 shadow-lg">
+              <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                Garis
+                <input type="color" value={penColor} onChange={(e) => setPenColor(e.target.value)} aria-label="Warna garis pena" className="h-6 w-8 cursor-pointer rounded border border-slate-300 bg-white p-0.5" />
+              </label>
+              <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                Isi
+                <input type="color" value={penFill} onChange={(e) => setPenFill(e.target.value)} aria-label="Warna isi pena" className="h-6 w-8 cursor-pointer rounded border border-slate-300 bg-white p-0.5" />
+              </label>
+              <input type="range" min={0.3} max={8} step={0.5} value={penWidth} onChange={(e) => setPenWidth(Number(e.target.value))} aria-label="Ketebalan pena" className="w-20 accent-brand-600" />
+              <span className="text-[11px] font-semibold whitespace-nowrap text-slate-600">{penWidth} mm</span>
+              <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                <input type="checkbox" checked={penSmooth} onChange={(e) => setPenSmooth(e.target.checked)} className="h-3.5 w-3.5 accent-brand-700" /> Halus
+              </label>
+              <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                <input type="checkbox" checked={penClosed} onChange={(e) => setPenClosed(e.target.checked)} className="h-3.5 w-3.5 accent-brand-700" /> Tertutup
+              </label>
+            </div>
+          )}
           {toolMode === 'brush' && (
             <div className="absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 shadow-lg">
               <input
@@ -4721,6 +5480,13 @@ export function CardVisualEditor({
               ) : (
                 <StudentCard {...sample} template={template} schoolName={schoolName} logoUrl={logoUrl} />
               )}
+              {showSafeArea && (template.safeAreaMm ?? 0) > 0 && (
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute z-40 border border-dashed border-amber-400"
+                  style={{ inset: `${template.safeAreaMm}mm` }}
+                />
+              )}
               {guides.v && (
                 <div aria-hidden className="pointer-events-none absolute top-0 bottom-0 w-px bg-gold/80" style={{ left: cardW / 2, zIndex: 40 }} />
               )}
@@ -4745,6 +5511,34 @@ export function CardVisualEditor({
                   />
                 </svg>
               )}
+              {side === 'front' &&
+                selPathItem &&
+                selPathItem.points.map((pt, nodeIdx) => (
+                  <button
+                    key={nodeIdx}
+                    type="button"
+                    aria-label={`Simpul jalur ${nodeIdx + 1}`}
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                      setSelectedNodeIndex(nodeIdx);
+                      setSelectedIds([`path:${selPathItem.id}`]);
+                      nodeDragRef.current = {
+                        id: selPathItem.id,
+                        index: nodeIdx,
+                        startX: event.clientX,
+                        startY: event.clientY,
+                        origX: pt.x,
+                        origY: pt.y,
+                        anchor: JSON.stringify(template),
+                        committed: false
+                      };
+                    }}
+                    className={`absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border-2 ${
+                      selectedNodeIndex === nodeIdx ? 'border-brand-600 bg-white' : 'border-brand-500 bg-brand-400'
+                    }`}
+                    style={{ left: pt.x * BASE, top: pt.y * BASE, zIndex: 45 }}
+                  />
+                ))}
               {side === 'front' && defs.map((def) => {
                 const rect = rects[def.id];
                 if (!rect) return null;
@@ -4901,7 +5695,7 @@ export function CardVisualEditor({
           </span>
         </section>
 
-        <div className="order-2 flex gap-1 border-t border-slate-200 bg-white px-3 py-2 lg:hidden" role="tablist" aria-label="Panel editor">
+        <div className="order-2 flex gap-1 border-t border-slate-200 bg-white px-3 py-2 lg:hidden" role="tablist" aria-label="Panel editor" style={{ display: focusMode ? 'none' : undefined }}>
           {tabButton('properti', 'Properti', SlidersHorizontal)}
           {tabButton('layer', 'Layer', Layers)}
           {tabButton('aset', 'Aset', LayoutGrid)}
@@ -4913,6 +5707,7 @@ export function CardVisualEditor({
           className={`order-3 h-[38vh] shrink-0 flex-col gap-2 overflow-y-auto border-t border-slate-200 bg-white p-3 text-slate-800 lg:order-1 lg:h-auto lg:border-r lg:border-t-0 ${
             tab === 'layer' || tab === 'aset' || tab === 'riwayat' ? 'flex' : 'hidden'
           } lg:flex`}
+          style={{ display: focusMode ? 'none' : undefined }}
           aria-label={tab === 'aset' ? 'Aset desain' : tab === 'riwayat' ? 'Riwayat' : 'Layers'}
         >
           <div className="hidden gap-1 lg:flex">
@@ -4977,6 +5772,7 @@ export function CardVisualEditor({
           className={`order-3 h-[38vh] shrink-0 flex-col overflow-y-auto border-t border-slate-200 bg-white lg:order-3 lg:h-auto lg:border-l lg:border-t-0 ${
             tab === 'layer' || tab === 'aset' || tab === 'riwayat' ? 'hidden' : 'flex'
           } lg:flex`}
+          style={{ display: focusMode ? 'none' : undefined }}
           aria-label="Properti"
         >
           <div className="hidden gap-1 border-b border-slate-100 px-3 py-2 lg:flex">
