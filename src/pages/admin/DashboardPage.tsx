@@ -2,26 +2,46 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, EyeOff, QrCode, RefreshCw } from 'lucide-react';
 import { Card, EmptyState, ErrorBanner, LoadingState, PageHeader, StatCard, Badge } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { countRows, getAcademicYears, getQrCodes, getRecords, getStudents, getTeachers } from '../../lib/api';
-import { formatTimeJakarta, todayInJakarta } from '../../lib/time';
+import { countRows, getAcademicYears, getClasses, getExamSchedules, getExams, getQrCodes, getRecords, getStudents, getSubjects, getTeachers } from '../../lib/api';
+import type { ExamSchedule } from '../../lib/types';
+import { formatDisplayDate, formatTimeJakarta, todayInJakarta } from '../../lib/time';
 import { sessionLabel, statusLabel } from '../../lib/validation';
 
 export function DashboardPage() {
   const today = todayInJakarta();
   const { data, loading, error } = useAsyncData(async () => {
-    const [students, teachers, classCount, years, todayRecords, codes] = await Promise.all([
+    const [students, teachers, classCount, years, todayRecords, codes, classes, exams, subjects] = await Promise.all([
       getStudents(),
       getTeachers(),
       countRows('classes'),
       getAcademicYears(),
       getRecords({ from: today, to: today, limit: 5 }),
-      getQrCodes()
+      getQrCodes(),
+      getClasses(),
+      getExams(),
+      getSubjects()
     ]);
+    const activeExams = exams.filter((exam) => exam.is_active);
+    const scheduleGroups = await Promise.all(
+      activeExams.map((exam) => getExamSchedules(exam.id).catch(() => [] as ExamSchedule[]))
+    );
+    const upcomingExams = scheduleGroups
+      .flat()
+      .filter((s) => s.exam_date >= today)
+      .sort((a, b) => `${a.exam_date}T${a.start_time}`.localeCompare(`${b.exam_date}T${b.start_time}`))
+      .slice(0, 5)
+      .map((s) => ({
+        ...s,
+        examName: activeExams.find((e) => e.id === s.exam_id)?.name ?? 'Ujian',
+        subjectName: subjects.find((x) => x.id === s.subject_id)?.name ?? '-',
+        className: classes.find((x) => x.id === s.class_id)?.name ?? '-'
+      }));
     const activeStudents = students.filter((student) => student.is_active);
     const activeCodes = codes.filter((code) => code.is_active);
     const studentsWithActiveCode = new Set(activeCodes.map((code) => code.student_id));
     const staleLimit = Date.now() - 365 * 24 * 3600 * 1000;
     return {
+      upcomingExams,
       studentCount: activeStudents.length,
       teacherCount: teachers.filter((teacher) => teacher.is_active).length,
       classCount,
@@ -94,7 +114,31 @@ export function DashboardPage() {
             </div>
           </Card>
 
-          <Card>
+                <Card>
+        <h2 className="font-semibold text-slate-900">Agenda Ujian Terdekat</h2>
+        {data.upcomingExams.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">Belum ada jadwal ujian mendatang.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-slate-100 text-sm">
+            {data.upcomingExams.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium text-slate-800">
+                    {item.examName} — {item.subjectName} · {item.className}
+                  </span>
+                  <span className="block text-xs text-slate-500">Ruang {item.room?.trim() || '-'}</span>
+                </span>
+                <span className="shrink-0 text-right text-xs font-medium text-slate-500 tabular-nums">
+                  {formatDisplayDate(item.exam_date)}
+                  <span className="block">{item.start_time.slice(0, 5)}–{item.end_time.slice(0, 5)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+<Card>
             <h2 className="font-semibold text-slate-900">Tahun pelajaran aktif</h2>
             {data.activeYear ? (
               <p className="mt-2 text-sm text-slate-600">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MonitorSmartphone, School, ShieldCheck, UserRound } from 'lucide-react';
 import {
@@ -18,6 +18,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { useOnline } from '../../hooks/useOnline';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
 import { saveSchoolSettings } from '../../lib/api';
+import { buildBackup, isBackupData, restoreBackup, type BackupData } from '../../lib/backup';
+import { getRecentActivity, recordActivity, type AdminActivityEntry } from '../../lib/audit';
 import { getDeviceIdentifier } from '../../lib/device';
 import { SCHOOL_TIME_ZONE, supabaseConfig } from '../../lib/env';
 import {
@@ -26,6 +28,7 @@ import {
   logoFileError
 } from '../../lib/school';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
+import { formatDateTimeJakarta } from '../../lib/time';
 import { APP_VERSION } from '../../lib/version';
 import {
   addressError,
@@ -64,6 +67,11 @@ export function SettingsPage() {
   const [email, setEmail] = useState('');
   const [website, setWebsite] = useState('');
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [pendingBackup, setPendingBackup] = useState<BackupData | null>(null);
+  const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
+  const [activity, setActivity] = useState<AdminActivityEntry[]>([]);
+  const [copiedEmbed, setCopiedEmbed] = useState(false);
   const [geoEnabled, setGeoEnabled] = useState(false);
   const [geoLat, setGeoLat] = useState('');
   const [geoLng, setGeoLng] = useState('');
@@ -72,6 +80,21 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const entries = await getRecentActivity(20);
+        if (alive) setActivity(entries);
+      } catch {
+        // Log belum tersedia; bagian ini tetap kosong.
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (settings) {
@@ -116,6 +139,77 @@ export function SettingsPage() {
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  };
+
+  const widgetUrl = `${window.location.origin}${import.meta.env.BASE_URL}widget`;
+  const embedCode = `<iframe src="${widgetUrl}" width="100%" height="340" style="border:0" loading="lazy" title="Statistik kehadiran ${settings?.school_name ?? 'sekolah'}"></iframe>`;
+
+  const copyEmbed = async () => {
+    try {
+      await navigator.clipboard.writeText(embedCode);
+      setCopiedEmbed(true);
+      window.setTimeout(() => setCopiedEmbed(false), 2500);
+    } catch {
+      setError('Penyalinan otomatis tidak tersedia di browser ini.');
+    }
+  };
+
+  const downloadBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    setError(null);
+    setRestoreMsg(null);
+    try {
+      const data = await buildBackup();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `cadangan-epresensi-${new Date().toISOString().slice(0, 10)}.json`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setRestoreMsg(`Cadangan dibuat: ${data.students.length} siswa, ${data.teachers.length} guru.`);
+      void recordActivity('cadangan-diunduh', `${data.students.length} siswa, ${data.teachers.length} guru`);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const onRestoreFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError(null);
+    setRestoreMsg(null);
+    try {
+      const parsed = JSON.parse(await file.text()) as unknown;
+      if (!isBackupData(parsed)) {
+        setError('Berkas bukan cadangan E-PRESENSI yang valid.');
+        return;
+      }
+      setPendingBackup(parsed);
+    } catch {
+      setError('Berkas cadangan tidak dapat dibaca.');
+    }
+  };
+
+  const confirmRestore = async () => {
+    if (!pendingBackup || backupBusy) return;
+    setBackupBusy(true);
+    setError(null);
+    try {
+      await restoreBackup(pendingBackup, (label) => setRestoreMsg(label));
+      void recordActivity('cadangan-dipulihkan');
+      setPendingBackup(null);
+      await refresh();
+      setRestoreMsg('Pemulihan selesai. Muat ulang aplikasi bila tampilan belum berubah.');
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBackupBusy(false);
+    }
   };
 
   const validate = (): string | null =>
@@ -180,6 +274,10 @@ export function SettingsPage() {
         geofence_enabled: geoEnabled
       });
       await refresh();
+      void recordActivity(
+        'identitas-sekolah',
+        `${schoolName.trim()}${geoEnabled ? ' (geofence aktif)' : ''}`
+      );
       clearFile();
       setMessage('Identitas sekolah berhasil disimpan.');
     } catch (caught) {
@@ -208,6 +306,7 @@ export function SettingsPage() {
         geofence_enabled: geoEnabled
       });
       await refresh();
+      void recordActivity('logo-dihapus');
       const { error: deleteError } = await requireSupabase()
         .storage.from(SCHOOL_ASSETS_BUCKET)
         .remove([SCHOOL_LOGO_PATH]);
@@ -435,6 +534,84 @@ export function SettingsPage() {
                 </p>
               </div>
             </dl>
+          </Card>
+
+          <Card>
+            <h2 className="font-semibold text-slate-900">Widget Website Sekolah</h2>
+            <p className="mt-1 text-sm leading-relaxed text-slate-500">
+              Tempelkan kode ini di website sekolah untuk menampilkan statistik kehadiran hari ini (hanya agregat,
+              tanpa data per siswa).
+            </p>
+            <pre className="mt-3 overflow-x-auto rounded-xl bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-100">
+              {embedCode}
+            </pre>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => void copyEmbed()}>
+                {copiedEmbed ? 'Tersalin' : 'Salin kode embed'}
+              </Button>
+              <Button variant="secondary" onClick={() => window.open(widgetUrl, '_blank', 'noopener')}>
+                Buka widget
+              </Button>
+            </div>
+          </Card>
+
+          <Card>
+            <h2 className="font-semibold text-slate-900">Cadangan &amp; Pemulihan</h2>
+            <p className="mt-1 text-sm leading-relaxed text-slate-500">
+              Unduh seluruh data (siswa, guru, kelas, akademik, ujian, sertifikat, QR, pengaturan, dan template) ke
+              satu berkas JSON. Foto siswa dan berkas logo di Storage tidak ikut di dalam berkas.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => void downloadBackup()} loading={backupBusy}>
+                Unduh cadangan
+              </Button>
+              <label className="inline-flex cursor-pointer items-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-50">
+                Pilih berkas cadangan…
+                <input type="file" accept="application/json,.json" className="hidden" onChange={(event) => void onRestoreFile(event)} />
+              </label>
+            </div>
+            {pendingBackup && (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                <p className="font-semibold">Pulihkan cadangan {pendingBackup.exportedAt.slice(0, 10)}?</p>
+                <p className="mt-1">
+                  {pendingBackup.students.length} siswa, {pendingBackup.teachers.length} guru,{' '}
+                  {pendingBackup.certificates.length} sertifikat. Data dengan id yang sama akan ditimpa.
+                </p>
+                <div className="mt-2 flex flex gap-2">
+                  <Button loading={backupBusy} onClick={() => void confirmRestore()}>
+                    Ya, pulihkan
+                  </Button>
+                  <Button variant="secondary" onClick={() => setPendingBackup(null)}>
+                    Batal
+                  </Button>
+                </div>
+              </div>
+            )}
+            {restoreMsg && <p className="mt-2 text-xs text-slate-500">{restoreMsg}</p>}
+          </Card>
+
+          <Card>
+            <h2 className="font-semibold text-slate-900">Log Aktivitas Admin</h2>
+            {activity.length === 0 ? (
+              <p className="mt-2 text-sm text-slate-500">Belum ada aktivitas tercatat.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-slate-100 text-sm">
+                {activity.map((entry) => (
+                  <li key={entry.id} className="flex items-baseline justify-between gap-3 py-2">
+                    <span className="min-w-0">
+                      <span className="font-medium text-slate-800">{entry.action}</span>
+                      {entry.detail && <span className="text-slate-500"> — {entry.detail}</span>}
+                      <span className="block truncate text-[11px] text-slate-400">
+                        {entry.actor_email ?? 'sistem'}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[11px] text-slate-400 tabular-nums">
+                      {formatDateTimeJakarta(entry.created_at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
 
           <Card>

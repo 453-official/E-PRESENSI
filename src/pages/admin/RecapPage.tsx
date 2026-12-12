@@ -3,6 +3,7 @@ import { Badge, Button, Card, EmptyState, ErrorBanner, Field, LoadingState, Page
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { getClasses, getRecords, getStudents } from '../../lib/api';
 import { buildRecapDetailRows, buildRecapSummaryRows } from '../../lib/recapExport';
+import { buildNarrativeReport } from '../../lib/narrativeReport';
 import { todayInJakarta } from '../../lib/time';
 import type { AttendanceStatus } from '../../lib/types';
 import { dateRangeError, statusLabel } from '../../lib/validation';
@@ -15,6 +16,7 @@ export function RecapPage() {
   const rangeValid = !dateRangeError(from, to);
   const [excelBusy, setExcelBusy] = useState(false);
   const [excelError, setExcelError] = useState<string | null>(null);
+  const [narrativeCopied, setNarrativeCopied] = useState(false);
 
   const { data, loading, error } = useAsyncData(async () => {
     if (!rangeValid) return null;
@@ -62,6 +64,10 @@ export function RecapPage() {
       setExcelBusy(false);
     }
   };
+
+  const narrative = data
+    ? buildNarrativeReport({ from, to, records: data.records, students: data.students, classes: data.classes })
+    : '';
 
   return (
     <>
@@ -137,6 +143,26 @@ export function RecapPage() {
               </table>
             </div>
           )}
+          <div className="mt-4 border-t border-slate-100 pt-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">Ringkasan Naratif</h3>
+              <Button
+                variant="secondary"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(narrative);
+                    setNarrativeCopied(true);
+                    window.setTimeout(() => setNarrativeCopied(false), 2000);
+                  } catch {
+                    // Penyalinan tidak tersedia; teks tetap dapat dipilih manual.
+                  }
+                }}
+              >
+                {narrativeCopied ? 'Tersalin' : 'Salin teks'}
+              </Button>
+            </div>
+            <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{narrative}</p>
+          </div>
         </Card>
       )}
     </>

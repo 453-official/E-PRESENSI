@@ -77,6 +77,7 @@ import {
   cardDimensions,
   effectiveCodeSize,
   effectiveGrid,
+  normalizeCardTemplate,
   cardPrintWarnings,
   gridForCount,
   pageDimensions,
@@ -89,6 +90,15 @@ import {
   type CustomTextItem,
   type TextAlign
 } from '../../lib/cardTemplate';
+import { recordActivity } from '../../lib/audit';
+import { decodeTemplateShare, encodeTemplateShare } from '../../lib/templateShare';
+import {
+  fetchSyncedTemplate,
+  getSyncedMarker,
+  noteSyncedTemplate,
+  pushSyncedTemplate,
+  shouldApplyRemote
+} from '../../lib/templateSync';
 import {
   addGroupMember,
   createStudentGroup,
@@ -343,6 +353,12 @@ export function QrCodesPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [zipBusy, setZipBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  const [wizardPresetId, setWizardPresetId] = useState('current');
+  const [wizardSearch, setWizardSearch] = useState('');
+  const [wizardClass, setWizardClass] = useState('all');
+  const [wizardSelected, setWizardSelected] = useState<Set<string>>(new Set());
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [printLayoutMode, setPrintLayoutMode] = useState<'auto' | 'manual'>('auto');
   const [printCols, setPrintCols] = useState(2);
@@ -884,6 +900,36 @@ export function QrCodesPage() {
     }, 180);
   };
 
+  const openWizard = () => {
+    setWizardStep(1);
+    setWizardPresetId('current');
+    setWizardSearch('');
+    setWizardClass('all');
+    setWizardSelected(new Set(printItems.map((item) => item.student.id)));
+    setWizardOpen(true);
+  };
+
+  const finishWizard = () => {
+    setExcluded(activeCodes.filter((code) => !wizardSelected.has(code.student_id)).map((code) => code.id));
+    setWizardOpen(false);
+    openPrintDialog();
+  };
+
+  const copyShareLink = async () => {
+    const code = encodeTemplateShare(template);
+    if (!code) {
+      pushToast('Template terlalu besar untuk tautan (ada gambar latar/font besar). Gunakan Ekspor JSON di editor visual.', 'error');
+      return;
+    }
+    const url = `${window.location.origin}${window.location.pathname}#t=${code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      pushToast('Tautan template disalin — siapa pun yang membukanya langsung menerapkan template ini.');
+    } catch {
+      pushToast('Tidak dapat menyalin tautan di perangkat ini.', 'error');
+    }
+  };
+
   const exportCardsPdf = async () => {
     if (pdfBusy || printItems.length === 0) return;
     setPdfBusy(true);
@@ -916,6 +962,48 @@ export function QrCodesPage() {
       setPdfBusy(false);
     }
   };
+
+  useEffect(() => {
+    const match = window.location.hash.match(/#t=([A-Za-z0-9_-]+)/);
+    if (!match) return;
+    const shared = decodeTemplateShare(match[1]);
+    if (shared) {
+      update(shared);
+      pushToast('Template dari tautan diterapkan.');
+    }
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    // Hanya sekali saat halaman pertama dimuat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sinkronisasi template antar perangkat: tarik versi server yang lebih baru saat halaman dibuka,
+  // dorong perubahan lokal (debounce) ke server. Kegagalan offline dilewati diam-diam.
+  const firstSyncRenderRef = useRef(true);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const remote = await fetchSyncedTemplate('card');
+      if (!alive || !remote || !shouldApplyRemote(getSyncedMarker('card'), remote.updatedAt)) return;
+      const remoteTemplate = normalizeCardTemplate(remote.payload as Partial<CardTemplate>);
+      if (JSON.stringify(remoteTemplate) !== JSON.stringify(template)) update(remoteTemplate);
+      noteSyncedTemplate('card', remoteTemplate, remote.updatedAt);
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (firstSyncRenderRef.current) {
+      firstSyncRenderRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void pushSyncedTemplate('card', template);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [template]);
 
   const pushToast = (message: string, tone: 'success' | 'error' | 'info' = 'success') => {
     const id = Date.now() + Math.random();
@@ -1089,6 +1177,7 @@ export function QrCodesPage() {
 
     reload();
     setImportBusy(false);
+    void recordActivity('siswa-impor', `${inserted} ditambah, ${updated} diperbarui, ${failures.length} gagal`);
     setImportResult(
       `${inserted} siswa ditambahkan, ${updated} diperbarui${failures.length ? `, ${failures.length} gagal` : ''}.`
     );
@@ -1185,6 +1274,9 @@ export function QrCodesPage() {
                     Kelola di Pustaka
                   </Button>
                 )}
+                <Button variant="secondary" onClick={() => void copyShareLink()}>
+                  Salin tautan template
+                </Button>
               </div>
               {selectedPreset && <p className="mt-1.5 text-xs text-slate-500">{selectedPreset.description}</p>}
               {libraryTab === 'kartu' && (
@@ -1582,6 +1674,19 @@ export function QrCodesPage() {
     const gh = dialogGrid.rows * printPreview.cardDims.heightMm + (dialogGrid.rows - 1) * template.gapMm;
     return Math.min(1, usableW / gw, usableH / gh);
   })();
+
+  const wizardEligible = (data?.students ?? []).filter(
+    (student) =>
+      student.is_active &&
+      activeCodes.some((code) => code.student_id === student.id) &&
+      !removedIds.includes(student.id)
+  );
+  const wizardVisible = wizardEligible.filter((student) => {
+    const q = wizardSearch.trim().toLowerCase();
+    const matchQ = !q || student.full_name.toLowerCase().includes(q) || (student.nis ?? '').includes(q);
+    const matchC = wizardClass === 'all' || student.class_id === wizardClass;
+    return matchQ && matchC;
+  });
 
   const printWarnings = cardPrintWarnings(template, bgResolution);
 
@@ -2868,6 +2973,9 @@ export function QrCodesPage() {
         subtitle="Kartu QR unik per siswa. Template bisa diatur, lalu dicetak langsung dari browser."
         action={
           <div className="flex gap-2">
+            <Button variant="secondary" onClick={openWizard}>
+              Produksi Massal
+            </Button>
             <Button variant="secondary" onClick={() => void exportCardsPdf()} loading={pdfBusy} disabled={!printItems.length}>
               Unduh PDF
             </Button>
@@ -3369,6 +3477,162 @@ export function QrCodesPage() {
         </div>
       </Modal>
 
+      {wizardOpen && (
+        <div
+          className="fixed inset-0 z-[75] flex items-end justify-center bg-brand-950/60 p-3 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Produksi massal kartu"
+          onClick={() => setWizardOpen(false)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 text-slate-800 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div>
+                <p className="font-heading text-base font-bold text-slate-900">Produksi Massal Kartu</p>
+                <p className="text-xs text-slate-500">Langkah {wizardStep} dari 3 — template, siswa, lalu pratinjau cetak.</p>
+              </div>
+              <Button variant="ghost" onClick={() => setWizardOpen(false)}>
+                Tutup
+              </Button>
+            </div>
+            {wizardStep === 1 && (
+              <div className="space-y-3">
+                <p className="text-sm text-slate-600">
+                  Template saat ini dipakai, atau pilih preset untuk diterapkan sekarang:
+                </p>
+                <div className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setWizardPresetId('current')}
+                    className={`flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold ring-1 transition ${
+                      wizardPresetId === 'current'
+                        ? 'bg-brand-600 text-white ring-brand-600'
+                        : 'bg-white text-brand-800 ring-brand-200 hover:bg-brand-50'
+                    }`}
+                  >
+                    Template saat ini ({card.widthMm} × {card.heightMm} mm)
+                  </button>
+                  {CARD_TEMPLATE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        update(preset.patch);
+                        setWizardPresetId(preset.id);
+                      }}
+                      className={`flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold ring-1 transition ${
+                        wizardPresetId === preset.id
+                          ? 'bg-brand-600 text-white ring-brand-600'
+                          : 'bg-white text-brand-800 ring-brand-200 hover:bg-brand-50'
+                      }`}
+                    >
+                      <span
+                        className="h-8 w-12 shrink-0 rounded-md ring-1 ring-slate-300"
+                        style={{ background: `linear-gradient(135deg, ${preset.swatch[0]}, ${preset.swatch[1]})` }}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{preset.label}</span>
+                        <span className="block truncate text-[11px] font-normal opacity-75">{presetSizeLabel(preset)}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-slate-400">Preset diterapkan langsung — bisa diubah lagi di editor visual.</span>
+                  <Button onClick={() => setWizardStep(2)}>Lanjut: Pilih Siswa</Button>
+                </div>
+              </div>
+            )}
+            {wizardStep === 2 && (
+              <div className="space-y-2">
+                <div className="grid gap-2 sm:grid-cols-[1fr_180px]">
+                  <TextInput value={wizardSearch} onChange={(event) => setWizardSearch(event.target.value)} placeholder="Cari nama atau NIS…" aria-label="Cari siswa" />
+                  <SelectInput value={wizardClass} onChange={(event) => setWizardClass(event.target.value)} aria-label="Filter kelas">
+                    <option value="all">Semua kelas</option>
+                    {(data?.classes ?? []).map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </SelectInput>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                  <span>
+                    {wizardSelected.size} dari {wizardEligible.length} siswa berkode aktif terpilih
+                  </span>
+                  <span className="flex gap-1.5">
+                    <button type="button" onClick={() => setWizardSelected(new Set(wizardVisible.map((s) => s.id)))} className="rounded-lg bg-white px-2 py-1 font-semibold text-brand-800 ring-1 ring-brand-200">
+                      Pilih semua tampil
+                    </button>
+                    <button type="button" onClick={() => setWizardSelected(new Set())} className="rounded-lg bg-white px-2 py-1 font-semibold text-brand-800 ring-1 ring-brand-200">
+                      Kosongkan
+                    </button>
+                  </span>
+                </div>
+                <div className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
+                  {wizardVisible.length === 0 ? (
+                    <p className="px-2 py-3 text-sm text-slate-500">Tidak ada siswa yang cocok.</p>
+                  ) : (
+                    wizardVisible.map((student) => (
+                      <label key={student.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-brand-50">
+                        <input
+                          type="checkbox"
+                          checked={wizardSelected.has(student.id)}
+                          onChange={(event) =>
+                            setWizardSelected((prev) => {
+                              const next = new Set(prev);
+                              if (event.target.checked) next.add(student.id);
+                              else next.delete(student.id);
+                              return next;
+                            })
+                          }
+                          className="h-4 w-4 shrink-0 accent-brand-700"
+                        />
+                        <span className="min-w-0 flex-1 truncate font-medium">{student.full_name}</span>
+                        <span className="text-[11px] text-slate-400">{student.nis ?? ''}</span>
+                      </label>
+                    ))
+                  )}
+                </div>
+                <div className="flex justify-between gap-2">
+                  <Button variant="secondary" onClick={() => setWizardStep(1)}>
+                    Kembali
+                  </Button>
+                  <Button onClick={() => setWizardStep(3)} disabled={wizardSelected.size === 0}>
+                    Lanjut: Ringkasan
+                  </Button>
+                </div>
+              </div>
+            )}
+            {wizardStep === 3 && (
+              <div className="space-y-3">
+                <div className="rounded-xl bg-brand-50 px-3.5 py-3 text-sm text-brand-900 ring-1 ring-brand-100">
+                  <p>
+                    <strong>{wizardSelected.size}</strong> siswa terpilih dari {wizardEligible.length} siswa berkode aktif.
+                  </p>
+                  <p className="mt-1">
+                    Tata letak saat ini: <strong>{effectiveGrid(template).count} kartu per halaman</strong> (
+                    {effectiveGrid(template).columns} × {effectiveGrid(template).rows}) — perkiraan{' '}
+                    {Math.max(1, Math.ceil(wizardSelected.size / Math.max(1, effectiveGrid(template).count)))} halaman.
+                    Grid detail (otomatis/manual) diatur di dialog pratinjau berikutnya.
+                  </p>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <Button variant="secondary" onClick={() => setWizardStep(2)}>
+                    Kembali
+                  </Button>
+                  <Button onClick={finishWizard} disabled={wizardSelected.size === 0}>
+                    Terapkan &amp; Buka Pratinjau Cetak
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {printDialogOpen && (
         <div
           className="fixed inset-0 z-[80] flex items-end justify-center bg-brand-950/60 p-3 sm:items-center"

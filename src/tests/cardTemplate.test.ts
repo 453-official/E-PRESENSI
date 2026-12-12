@@ -49,6 +49,10 @@ import {
 import { sharpenPixels, reduceRedEyePixels, blurPixels, adjustBrightnessPixels } from '../lib/cardImage';
 import { studioFeatureById } from '../lib/featureRegistry';
 import { booleanPathRings } from '../lib/pathBoolean';
+import { hashTemplateText, shouldApplyRemote } from '../lib/templateSync';
+import { buildNarrativeReport } from '../lib/narrativeReport';
+import { decodeTemplateShare, encodeTemplateShare } from '../lib/templateShare';
+import { assembleBackup, isBackupData } from '../lib/backup';
 import { evaluateGeofence, haversineMeters } from '../lib/geofence';
 import { detectScheduleConflicts, detectTeachingAssignmentIssues } from '../lib/scheduleConflicts';
 import { buildRecapDetailRows, buildRecapSummaryRows } from '../lib/recapExport';
@@ -1125,5 +1129,117 @@ describe('geofence, bentrok jadwal, dan ekspor rekap', () => {
     expect(detail[1][0]).toBe('2026-12-12');
     expect(detail[1][2]).toBe('1001');
     expect(detail[1][5]).toBe('Hadir');
+  });
+});
+
+describe('batch penutup lanjutan', () => {
+  it('ringkasan naratif menyebut kelas tertinggi dan alpa terbanyak', () => {
+    const students = [
+      { id: 's1', nis: '1', full_name: 'Budi', class_id: 'c1' },
+      { id: 's2', nis: '2', full_name: 'Ani', class_id: 'c2' }
+    ] as unknown as Student[];
+    const classes = [
+      { id: 'c1', name: '7A' },
+      { id: 'c2', name: '7B' }
+    ] as unknown as ClassRow[];
+    const rec = (id: string, studentId: string, status: AttendanceStatus) =>
+      ({
+        id,
+        student_id: studentId,
+        schedule_id: null,
+        qr_code_id: null,
+        session_type: 'check_in',
+        recorded_at: '2026-12-12T00:30:00.000Z',
+        status,
+        source: 'scanner',
+        sync_id: null,
+        device_id: null,
+        created_by: null,
+        notes: null
+      }) as never;
+    const report = buildNarrativeReport({
+      from: '2026-12-08',
+      to: '2026-12-12',
+      records: [
+        rec('r1', 's1', 'present'),
+        rec('r2', 's1', 'present'),
+        rec('r3', 's1', 'late'),
+        rec('r4', 's2', 'absent'),
+        rec('r5', 's2', 'absent')
+      ] as never[],
+      students,
+      classes
+    });
+    expect(report).toContain('tercatat 5 presensi');
+    expect(report).toContain('Kehadiran tertinggi: kelas 7A (100%)');
+    expect(report).toContain('Alpa terbanyak: Ani (2×)');
+  });
+
+  it('tautan template roundtrip dan menolak yang terlalu besar', () => {
+    const tpl = normalizeCardTemplate({ schoolNameText: 'SMP Uji' });
+    const code = encodeTemplateShare(tpl);
+    expect(code).not.toBeNull();
+    expect(decodeTemplateShare(code!)).not.toBeNull();
+    expect(decodeTemplateShare(code!)?.schoolNameText).toBe('SMP Uji');
+    expect(decodeTemplateShare('bukan-kode-valid!!!')).toBeNull();
+
+    const huge = normalizeCardTemplate({
+      customTexts: Array.from({ length: 30 }, (_, i) => ({
+        id: `ct-${i}`,
+        text: 'x'.repeat(400),
+        font: 'sans' as const,
+        customFont: '',
+        color: '#111111',
+        fontSize: 10,
+        rotation: 0,
+        align: 'left' as const,
+        x: 1,
+        y: 1,
+        bold: false,
+        italic: false,
+        visible: true
+      }))
+    });
+    expect(encodeTemplateShare(huge)).toBeNull();
+  });
+
+  it('struktur cadangan dapat diverifikasi', () => {
+    const backup = assembleBackup({
+      schoolSettings: null,
+      students: [{ id: 's1' }],
+      teachers: [],
+      classes: [],
+      academicYears: [],
+      subjects: [],
+      teachingAssignments: [],
+      assessments: [],
+      exams: [],
+      examSchedules: [],
+      examParticipants: [],
+      certificates: [],
+      qrCodes: [],
+      cardTemplate: null,
+      certificateTemplate: null
+    });
+    expect(backup.kind).toBe('epresensi-backup');
+    expect(backup.version).toBe(1);
+    expect(isBackupData(backup)).toBe(true);
+    expect(isBackupData({})).toBe(false);
+    expect(isBackupData(null)).toBe(false);
+  });
+});
+
+describe('sinkronisasi template', () => {
+  it('hash deterministik dan berbeda untuk isi berbeda', () => {
+    expect(hashTemplateText('abc')).toBe(hashTemplateText('abc'));
+    expect(hashTemplateText('abc')).not.toBe(hashTemplateText('abd'));
+    expect(hashTemplateText('')).toBe(hashTemplateText(''));
+  });
+
+  it('hanya menerapkan remote yang lebih baru', () => {
+    expect(shouldApplyRemote(null, '2026-01-01T00:00:00.000Z')).toBe(true);
+    expect(shouldApplyRemote('2026-06-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')).toBe(false);
+    expect(shouldApplyRemote('2026-01-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z')).toBe(true);
+    expect(shouldApplyRemote('2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')).toBe(false);
   });
 });

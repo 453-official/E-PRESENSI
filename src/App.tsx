@@ -37,6 +37,7 @@ const CertificatesPage = lazyPage(() => import('./pages/admin/CertificatesPage')
 const DesignStudioPage = lazyPage(() => import('./pages/admin/DesignStudioPage'), 'DesignStudioPage');
 const ExamsPage = lazyPage(() => import('./pages/admin/ExamsPage'), 'ExamsPage');
 const RecapPage = lazyPage(() => import('./pages/admin/RecapPage'), 'RecapPage');
+const WidgetPage = lazyPage(() => import('./pages/WidgetPage'), 'WidgetPage');
 const SettingsPage = lazyPage(() => import('./pages/admin/SettingsPage'), 'SettingsPage');
 const StudentsPage = lazyPage(() => import('./pages/admin/StudentsPage'), 'StudentsPage');
 const TeachersPage = lazyPage(() => import('./pages/admin/TeachersPage'), 'TeachersPage');
@@ -78,6 +79,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<RootRedirect />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/widget" element={<WidgetPage />} />
 
             <Route element={<ProtectedRoute roles={['administrator']} />}>
               <Route path="/admin" element={<AdminLayout />}>

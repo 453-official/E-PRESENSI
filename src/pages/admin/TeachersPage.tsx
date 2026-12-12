@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Plus, UserRoundCheck, UserRoundX } from 'lucide-react';
 import {
   Badge,
@@ -14,6 +14,8 @@ import {
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { createTeacherAccount, getTeachers } from '../../lib/api';
+import { parseDelimited, parseStudentImportFile, STUDENT_IMPORT_MAX_BYTES } from '../../lib/studentImport';
+import { recordActivity } from '../../lib/audit';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { emailError, nameError, passwordError } from '../../lib/validation';
 
@@ -25,6 +27,89 @@ export function TeachersPage() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkRows, setBulkRows] = useState<Array<{ name: string; email: string; password: string }>>([]);
+  const [bulkResults, setBulkResults] = useState<Array<{ email: string; ok: boolean; message: string }> | null>(null);
+
+  const generateTempPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    const arr = new Uint32Array(10);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, (n) => chars[n % chars.length]).join('');
+  };
+
+  const onBulkFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setFormError(null);
+    setBulkResults(null);
+    if (file.size > STUDENT_IMPORT_MAX_BYTES) {
+      setFormError('Berkas terlalu besar (maksimal 2 MB).');
+      return;
+    }
+    try {
+      const text = await parseStudentImportFile(file);
+      const rows = parseDelimited(text);
+      if (rows.length < 2) {
+        setFormError('Berkas kosong atau hanya berisi judul kolom.');
+        return;
+      }
+      const header = rows[0].map((h) => h.trim().toLowerCase());
+      const findCol = (...aliases: string[]) => header.findIndex((h) => aliases.includes(h));
+      const nameIdx = findCol('nama', 'nama_lengkap', 'name', 'full_name', 'nama guru');
+      const emailIdx = findCol('email', 'e-mail', 'surel');
+      const passIdx = findCol('password', 'kata sandi', 'sandi', 'password sementara');
+      if (nameIdx < 0 || emailIdx < 0) {
+        setFormError('Kolom nama dan email wajib ada pada baris judul.');
+        return;
+      }
+      const parsed = rows
+        .slice(1)
+        .filter((row) => row.some((cell) => cell.trim() !== ''))
+        .slice(0, 200)
+        .map((row) => ({
+          name: (row[nameIdx] ?? '').trim(),
+          email: (row[emailIdx] ?? '').trim().toLowerCase(),
+          password: passIdx >= 0 ? (row[passIdx] ?? '').trim() : ''
+        }));
+      setBulkRows(parsed);
+    } catch (caught) {
+      setFormError(`Gagal membaca berkas: ${errorMessage(caught)}`);
+    }
+  };
+
+  const runBulkImport = async () => {
+    if (bulkBusy || bulkRows.length === 0) return;
+    setBulkBusy(true);
+    setFormError(null);
+    const results: Array<{ email: string; ok: boolean; message: string }> = [];
+    let okCount = 0;
+    for (const row of bulkRows) {
+      const password = row.password || generateTempPassword();
+      const invalid = emailError(row.email) ?? nameError(row.name) ?? passwordError(password);
+      if (invalid) {
+        results.push({ email: row.email || '(email kosong)', ok: false, message: `${row.name || 'Baris'}: ${invalid}` });
+        continue;
+      }
+      try {
+        await createTeacherAccount({ email: row.email, fullName: row.name, password });
+        okCount += 1;
+        results.push({
+          email: row.email,
+          ok: true,
+          message: row.password ? 'Akun dibuat (kata sandi dari berkas)' : `Kata sandi sementara: ${password}`
+        });
+      } catch (caught) {
+        results.push({ email: row.email, ok: false, message: errorMessage(caught) });
+      }
+    }
+    setBulkResults(results);
+    void recordActivity('guru-impor-massal', `${okCount} dari ${bulkRows.length} akun dibuat`);
+    reload();
+    setBulkBusy(false);
+  };
 
   const createTeacher = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -46,6 +131,7 @@ export function TeachersPage() {
       setEmail('');
       setFullName('');
       setPassword('');
+      void recordActivity('guru-dibuat', email.trim());
       reload();
     } catch (caught) {
       setFormError(errorMessage(caught));
@@ -72,7 +158,16 @@ export function TeachersPage() {
       <PageHeader
         title="Data Guru"
         subtitle="Pendaftaran publik dinonaktifkan. Akun guru hanya dibuat administrator."
-        action={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Tambah guru</Button>}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setBulkOpen((value) => !value)}>
+              Impor massal
+            </Button>
+            <Button onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4" /> Tambah guru
+            </Button>
+          </div>
+        }
       />
       <ErrorBanner message={error ?? formError} />
       {loading && <LoadingState />}
@@ -120,7 +215,50 @@ export function TeachersPage() {
         </Card>
       )}
 
-      <Modal open={open} title="Tambah akun guru" onClose={() => setOpen(false)}>
+            {bulkOpen && (
+        <Card className="mb-5">
+          <h2 className="font-heading font-semibold text-slate-900">Impor Massal Guru</h2>
+          <p className="mt-1 text-sm leading-relaxed text-slate-500">
+            Berkas CSV/TSV/Excel dengan kolom <strong>nama</strong> dan <strong>email</strong> (kolom kata sandi
+            opsional; bila kosong dibuatkan sementara dan ditampilkan di hasil untuk dibagikan ke guru terkait).
+          </p>
+          <input
+            type="file"
+            accept=".csv,.tsv,.txt,.xlsx,.xls,text/csv,text/tab-separated-values,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+            onChange={(event) => void onBulkFile(event)}
+            aria-label="Berkas guru untuk impor massal"
+            className="mt-3 w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
+          />
+          {bulkRows.length > 0 && (
+            <p className="mt-2 text-sm text-slate-600">{bulkRows.length} baris terbaca dan siap diimpor.</p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button onClick={() => void runBulkImport()} loading={bulkBusy} disabled={bulkRows.length === 0}>
+              Jalankan impor
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setBulkOpen(false);
+                setBulkRows([]);
+                setBulkResults(null);
+              }}
+            >
+              Tutup
+            </Button>
+          </div>
+          {bulkResults && (
+            <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto text-xs">
+              {bulkResults.map((result, resultIdx) => (
+                <li key={resultIdx} className={result.ok ? 'text-emerald-700' : 'text-rose-600'}>
+                  {result.ok ? '✓' : '×'} {result.email} — {result.message}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+<Modal open={open} title="Tambah akun guru" onClose={() => setOpen(false)}>
         <form onSubmit={createTeacher} className="space-y-4" noValidate>
           <ErrorBanner message={formError} />
           <Field label="Email">

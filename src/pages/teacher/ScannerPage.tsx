@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { BrowserQRCodeReader } from '@zxing/browser';
 import { Badge, Button, Card, ErrorBanner, InfoBanner, LoadingState, PageHeader } from '../../components/ui';
 import { QrScanner } from '../../components/QrScanner';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -15,6 +16,26 @@ export function ScannerPage() {
   );
   const [sessionType, setSessionTypeState] = useState<SessionType>('check_in');
   const { online, handlePayload, processing, result, clearResult } = useQrAttendance(sessionType, reload);
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const [galleryError, setGalleryError] = useState<string | null>(null);
+
+  const onGalleryFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setGalleryError(null);
+    const url = URL.createObjectURL(file);
+    try {
+      const reader = new BrowserQRCodeReader();
+      const decoded = await reader.decodeFromImageElement(url);
+      await handlePayload(decoded.getText());
+      reload();
+    } catch {
+      setGalleryError('Kode QR tidak ditemukan pada gambar itu. Coba foto yang lebih jelas dan tegak lurus.');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
 
   return (
     <>
@@ -50,6 +71,20 @@ export function ScannerPage() {
         </div>
 
         <div className="mt-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => galleryRef.current?.click()} disabled={processing}>
+              Pindai dari galeri
+            </Button>
+            <input
+              ref={galleryRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => void onGalleryFile(event)}
+              aria-label="Pilih gambar QR dari galeri"
+            />
+            {galleryError && <span className="text-xs text-rose-600">{galleryError}</span>}
+          </div>
           <QrScanner onPayload={(payload) => void handlePayload(payload)} />
         </div>
 

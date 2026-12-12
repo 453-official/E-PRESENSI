@@ -31,6 +31,14 @@ import {
   getStudentAchievements,
   getStudents
 } from '../../lib/api';
+import { recordActivity } from '../../lib/audit';
+import {
+  fetchSyncedTemplate,
+  getSyncedMarker,
+  noteSyncedTemplate,
+  pushSyncedTemplate,
+  shouldApplyRemote
+} from '../../lib/templateSync';
 import type { CertificateRow, StudentAchievementRow } from '../../lib/types';
 import {
   CERTIFICATE_PRESETS,
@@ -40,7 +48,8 @@ import {
   saveCertificateTemplate,
   type CertificateSigner,
   type CertificateTemplate,
-  formatCertificateNumber
+  formatCertificateNumber,
+  normalizeCertificateTemplate
 } from '../../lib/certificateTemplate';
 import { errorMessage } from '../../lib/supabase';
 import { todayInJakarta } from '../../lib/time';
@@ -96,6 +105,22 @@ function CertificatePrintSheet(props: CertificateSheetProps) {
   );
 }
 
+function CertificateBatchPrintSheet({ items }: { items: CertificateSheetProps[] }) {
+  if (items.length === 0) return null;
+  const size = CERT_SIZES[items[0].template.sizeId];
+  return createPortal(
+    <div className="print-sheet-root">
+      <style>{`@page { size: ${size.widthMm}mm ${size.heightMm}mm; margin: 0; }`}</style>
+      {items.map((item, index) => (
+        <div key={index} style={{ breakAfter: index === items.length - 1 ? 'auto' : 'page' }}>
+          <CertificateSheet {...item} />
+        </div>
+      ))}
+    </div>,
+    document.body
+  );
+}
+
 export function CertificatesPage() {
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [students, classes] = await Promise.all([getStudents(), getClasses()]);
@@ -127,6 +152,35 @@ export function CertificatesPage() {
   const [certPresetPick, setCertPresetPick] = useState('');
   const [vaultOpen, setVaultOpen] = useState(false);
   const [savingVault, setSavingVault] = useState(false);
+  const [batchPrinting, setBatchPrinting] = useState(false);
+  const [batchItems, setBatchItems] = useState<CertificateSheetProps[]>([]);
+
+  useEffect(() => {
+    const clear = () => setBatchPrinting(false);
+    window.addEventListener('afterprint', clear);
+    return () => window.removeEventListener('afterprint', clear);
+  }, []);
+
+  const printClassCertificates = () => {
+    if (!student?.class_id) return;
+    const classmates = (data?.students ?? []).filter((s) => s.is_active && s.class_id === student.class_id);
+    if (classmates.length === 0) return;
+    const baseNumber = data?.certificates.length ?? 0;
+    setBatchItems(
+      classmates.map((s, i) => ({
+        template,
+        schoolName,
+        logoUrl,
+        student: s,
+        classNameLabel: data?.classes.find((c) => c.id === s.class_id)?.name ?? classNameLabel,
+        achievement: achievementText,
+        certNumber: formatCertificateNumber(template, baseNumber + i + 1, certDate),
+        certDate
+      }))
+    );
+    setBatchPrinting(true);
+    window.setTimeout(() => window.print(), 180);
+  };
   const [vaultMsg, setVaultMsg] = useState<string | null>(null);
   const [panel, setPanel] = useState<CertPanelId>('penerima');
   const [certEditorOpen, setCertEditorOpen] = useState(false);
@@ -167,6 +221,33 @@ export function CertificatesPage() {
       );
     }
   };
+
+  const firstCertSyncRef = useRef(true);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const remote = await fetchSyncedTemplate('certificate');
+      if (!alive || !remote || !shouldApplyRemote(getSyncedMarker('certificate'), remote.updatedAt)) return;
+      const remoteTemplate = normalizeCertificateTemplate(remote.payload as Partial<CertificateTemplate>);
+      if (JSON.stringify(remoteTemplate) !== JSON.stringify(template)) update(remoteTemplate);
+      noteSyncedTemplate('certificate', remoteTemplate, remote.updatedAt);
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (firstCertSyncRef.current) {
+      firstCertSyncRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void pushSyncedTemplate('certificate', template);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [template]);
 
   const updateSigner = (id: string, patch: Partial<CertificateSigner>) => {
     update({ signers: template.signers.map((signer) => (signer.id === id ? { ...signer, ...patch } : signer)) });
@@ -305,6 +386,7 @@ export function CertificatesPage() {
         issued_on: certDate,
         payload: { template, classNameLabel }
       });
+      void recordActivity('sertifikat-disimpan', number);
       setVaultMsg(`Piagam ${number} tersimpan di brankas untuk ${student.full_name}.`);
       reload();
     } catch (caught) {
@@ -351,6 +433,9 @@ export function CertificatesPage() {
             </Button>
             <Button variant="secondary" onClick={() => void saveToVault()} loading={savingVault} disabled={!student}>
               <Save className="h-4 w-4" aria-hidden /> Simpan ke brankas
+            </Button>
+            <Button variant="secondary" onClick={printClassCertificates} disabled={!student?.class_id}>
+              Cetak Sekelas
             </Button>
             <Button onClick={() => window.print()} disabled={!student}>
               <Printer className="h-4 w-4" aria-hidden /> Cetak piagam
@@ -1045,6 +1130,7 @@ export function CertificatesPage() {
           sample={sheetProps}
         />
       )}
+      {batchPrinting && <CertificateBatchPrintSheet items={batchItems} />}
       {sheetProps && <CertificatePrintSheet {...sheetProps} />}
     </>
   );
