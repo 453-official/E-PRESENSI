@@ -99,7 +99,6 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
   useEffect(() => {
     const markActivity = () => {
       panelLastActivityRef.current = Date.now();
-      setPanelAutoHidden(false);
     };
     const interval = window.setInterval(() => {
       const coarseOrNarrow =
@@ -637,7 +636,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
       type="button"
       role="tab"
       aria-selected={tab === id}
-      onClick={() => setTab(id)}
+      onClick={() => { setTab(id); setPanelAutoHidden(false); }}
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
         tab === id
           ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30'
