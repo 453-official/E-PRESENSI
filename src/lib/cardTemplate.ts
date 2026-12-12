@@ -251,6 +251,8 @@ export interface CardTemplate {
   pageOrientation: PageOrientation;
   cardsPerPage: number;
   cardsPerPageAuto: boolean;
+  gridColumns?: number;
+  gridRows?: number;
   pageMarginMm: number;
   bleedMm?: number;
   safeAreaMm?: number;
@@ -1286,6 +1288,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
       typeof value.cardsPerPageAuto === 'boolean'
         ? value.cardsPerPageAuto || value.cardsPerPage === 4
         : true,
+    gridColumns: numberIn(value.gridColumns, 0, 12, 0),
+    gridRows: numberIn(value.gridRows, 0, 24, 0),
     pageMarginMm: numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm),
     bleedMm: numberIn(value.bleedMm, 0, 10, 0),
     safeAreaMm: numberIn(value.safeAreaMm, 0, 15, 0),
@@ -2359,6 +2363,9 @@ export function gridForCount(count: number): { columns: number; rows: number } {
  */
 export function effectiveGrid(template: CardTemplate): { columns: number; rows: number; count: number } {
   if (!template.cardsPerPageAuto) {
+    const cols = template.gridColumns ?? 0;
+    const rows = template.gridRows ?? 0;
+    if (cols > 0 && rows > 0) return { columns: cols, rows, count: cols * rows };
     const grid = gridForCount(template.cardsPerPage);
     return { columns: grid.columns, rows: grid.rows, count: template.cardsPerPage };
   }

@@ -343,6 +343,10 @@ export function QrCodesPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [zipBusy, setZipBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [printDialogOpen, setPrintDialogOpen] = useState(false);
+  const [printLayoutMode, setPrintLayoutMode] = useState<'auto' | 'manual'>('auto');
+  const [printCols, setPrintCols] = useState(2);
+  const [printRows, setPrintRows] = useState(4);
   const [bgResolution, setBgResolution] = useState<{
     front?: { width: number; height: number };
     back?: { width: number; height: number };
@@ -852,6 +856,32 @@ export function QrCodesPage() {
     } catch {
       pushToast('Ekspor gambar gagal di perangkat ini. Gunakan Cetak → Simpan sebagai PDF.', 'error');
     }
+  };
+
+  const openPrintDialog = () => {
+    const g = effectiveGrid(template);
+    setPrintLayoutMode(template.cardsPerPageAuto ? 'auto' : 'manual');
+    setPrintCols(Math.max(1, Math.min(8, g.columns)));
+    setPrintRows(Math.max(1, Math.min(12, g.rows)));
+    setPrintDialogOpen(true);
+  };
+
+  const applyPrintLayout = (action: 'print' | 'pdf') => {
+    if (printLayoutMode === 'auto') {
+      update({ cardsPerPageAuto: true });
+    } else {
+      update({
+        cardsPerPageAuto: false,
+        gridColumns: printCols,
+        gridRows: printRows,
+        cardsPerPage: printCols * printRows
+      });
+    }
+    setPrintDialogOpen(false);
+    window.setTimeout(() => {
+      if (action === 'print') window.print();
+      else void exportCardsPdf();
+    }, 180);
   };
 
   const exportCardsPdf = async () => {
@@ -1541,6 +1571,18 @@ export function QrCodesPage() {
     return { pageDims, gridDims, cardDims, scale, slotW: cardDims.widthMm * scale, slotH: cardDims.heightMm * scale };
   })();
 
+  const dialogGrid =
+    printLayoutMode === 'auto'
+      ? effectiveGrid(template)
+      : { columns: printCols, rows: printRows, count: printCols * printRows };
+  const dialogScale = (() => {
+    const usableW = Math.max(10, printPreview.pageDims.widthMm - 2 * template.pageMarginMm);
+    const usableH = Math.max(10, printPreview.pageDims.heightMm - 2 * template.pageMarginMm);
+    const gw = dialogGrid.columns * printPreview.cardDims.widthMm + (dialogGrid.columns - 1) * template.gapMm;
+    const gh = dialogGrid.rows * printPreview.cardDims.heightMm + (dialogGrid.rows - 1) * template.gapMm;
+    return Math.min(1, usableW / gw, usableH / gh);
+  })();
+
   const printWarnings = cardPrintWarnings(template, bgResolution);
 
   const printSettingsSlot = (
@@ -1598,7 +1640,7 @@ export function QrCodesPage() {
                       value={template.cardsPerPageAuto ? 'auto' : String(template.cardsPerPage)}
                       onChange={(event) => {
                         if (event.target.value === 'auto') update({ cardsPerPageAuto: true });
-                        else update({ cardsPerPageAuto: false, cardsPerPage: Number(event.target.value) });
+                        else update({ cardsPerPageAuto: false, cardsPerPage: Number(event.target.value), gridColumns: undefined, gridRows: undefined });
                       }}
                     >
                       <option value="auto">Otomatis (penuh satu halaman)</option>
@@ -2829,7 +2871,7 @@ export function QrCodesPage() {
             <Button variant="secondary" onClick={() => void exportCardsPdf()} loading={pdfBusy} disabled={!printItems.length}>
               Unduh PDF
             </Button>
-            <Button onClick={() => window.print()} disabled={!printItems.length}>
+            <Button onClick={openPrintDialog} disabled={!printItems.length}>
               Cetak {printItems.length} kartu
             </Button>
           </div>
@@ -3327,11 +3369,201 @@ export function QrCodesPage() {
         </div>
       </Modal>
 
+      {printDialogOpen && (
+        <div
+          className="fixed inset-0 z-[80] flex items-end justify-center bg-brand-950/60 p-3 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pratinjau dan tata letak cetak"
+          onClick={() => setPrintDialogOpen(false)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 text-slate-800 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div>
+                <p className="font-heading text-base font-bold text-slate-900">Cetak Kartu — Pratinjau & Tata Letak</p>
+                <p className="text-xs text-slate-500">
+                  Pilih tata letak dulu, periksa pratinjaunya, baru cetak atau unduh PDF.
+                </p>
+              </div>
+              <Button variant="ghost" onClick={() => setPrintDialogOpen(false)}>
+                Tutup
+              </Button>
+            </div>
+            <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Mode tata letak cetak">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={printLayoutMode === 'auto'}
+                onClick={() => setPrintLayoutMode('auto')}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  printLayoutMode === 'auto'
+                    ? 'bg-brand-600 text-white shadow'
+                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-brand-800'
+                }`}
+              >
+                Otomatis (maksimal penuh)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={printLayoutMode === 'manual'}
+                onClick={() => setPrintLayoutMode('manual')}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  printLayoutMode === 'manual'
+                    ? 'bg-brand-600 text-white shadow'
+                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-brand-800'
+                }`}
+              >
+                Manual (pilih grid)
+              </button>
+            </div>
+            {printLayoutMode === 'manual' && (
+              <div className="mb-3 space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      [1, 1],
+                      [2, 1],
+                      [1, 2],
+                      [2, 2],
+                      [3, 2],
+                      [2, 3],
+                      [2, 4],
+                      [4, 2],
+                      [3, 3],
+                      [2, 6],
+                      [6, 2],
+                      [3, 4],
+                      [4, 3],
+                      [4, 4],
+                      [2, 8],
+                      [4, 6],
+                      [6, 4]
+                    ] as Array<[number, number]>
+                  ).map(([cols, rows]) => (
+                    <button
+                      key={`${cols}x${rows}`}
+                      type="button"
+                      aria-pressed={printCols === cols && printRows === rows}
+                      onClick={() => {
+                        setPrintCols(cols);
+                        setPrintRows(rows);
+                      }}
+                      className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ring-1 transition ${
+                        printCols === cols && printRows === rows
+                          ? 'bg-brand-600 text-white ring-brand-600'
+                          : 'bg-white text-brand-800 ring-brand-200 hover:bg-brand-50'
+                      }`}
+                    >
+                      {cols} × {rows}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-slate-600">Kolom</span>
+                    <button type="button" aria-label="Kurangi kolom" onClick={() => setPrintCols((v) => Math.max(1, v - 1))} className="rounded-lg bg-white px-2 py-1 text-sm font-bold ring-1 ring-slate-300">
+                      −
+                    </button>
+                    <span className="w-6 text-center text-sm font-bold">{printCols}</span>
+                    <button type="button" aria-label="Tambah kolom" onClick={() => setPrintCols((v) => Math.min(8, v + 1))} className="rounded-lg bg-white px-2 py-1 text-sm font-bold ring-1 ring-slate-300">
+                      +
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-slate-600">Baris</span>
+                    <button type="button" aria-label="Kurangi baris" onClick={() => setPrintRows((v) => Math.max(1, v - 1))} className="rounded-lg bg-white px-2 py-1 text-sm font-bold ring-1 ring-slate-300">
+                      −
+                    </button>
+                    <span className="w-6 text-center text-sm font-bold">{printRows}</span>
+                    <button type="button" aria-label="Tambah baris" onClick={() => setPrintRows((v) => Math.min(12, v + 1))} className="rounded-lg bg-white px-2 py-1 text-sm font-bold ring-1 ring-slate-300">
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            <p className="mb-1.5 text-xs font-semibold text-slate-700">
+              Pratinjau halaman pertama — {dialogGrid.count} kartu per halaman ({dialogGrid.columns} ×{' '}
+              {dialogGrid.rows}) · {Math.max(1, Math.ceil(printItems.length / Math.max(1, dialogGrid.count)))} halaman
+            </p>
+            <div
+              className="relative w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-300"
+              style={{
+                aspectRatio: `${printPreview.pageDims.widthMm} / ${printPreview.pageDims.heightMm}`,
+                containerType: 'inline-size'
+              }}
+            >
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: `repeat(${dialogGrid.columns}, ${(printPreview.slotW / printPreview.pageDims.widthMm) * (dialogScale / Math.max(printPreview.scale, 0.0001)) * 100}cqw)`,
+                  gridAutoRows: `${(printPreview.slotH / printPreview.pageDims.widthMm) * (dialogScale / Math.max(printPreview.scale, 0.0001)) * 100}cqw`,
+                  gap: `${(template.gapMm * dialogScale / printPreview.pageDims.widthMm) * 100}cqw`,
+                  justifyContent: 'center',
+                  alignContent: 'start',
+                  padding: `${(template.pageMarginMm / printPreview.pageDims.widthMm) * 100}cqw`
+                }}
+              >
+                {printItems.slice(0, dialogGrid.count).map((item) => (
+                  <div
+                    key={item.qr.id}
+                    className="relative overflow-hidden"
+                    style={{ outline: template.cutMarks ? '1px dashed #94a3b8' : undefined }}
+                  >
+                    <div
+                      style={{
+                        width: `${(printPreview.cardDims.widthMm / printPreview.pageDims.widthMm) * 100}cqw`,
+                        height: `${(printPreview.cardDims.heightMm / printPreview.pageDims.widthMm) * 100}cqw`,
+                        transform: `scale(${dialogScale})`,
+                        transformOrigin: 'top left'
+                      }}
+                    >
+                      <StudentCard {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              Kartu tercetak pada ukuran {(printPreview.cardDims.widthMm * dialogScale).toFixed(1)} ×{' '}
+              {(printPreview.cardDims.heightMm * dialogScale).toFixed(1)} mm
+              {dialogScale < 1 ? ` (diperkecil ${Math.round(dialogScale * 100)}% agar muat dalam grid terpilih)` : ' (ukuran asli)'}
+              {template.printMode === 'front-back' ? ' · sisi belakang menyusul tiap halaman depan' : ''}.
+            </p>
+            {printWarnings.length > 0 && (
+              <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                <p className="font-semibold">Periksa sebelum mencetak:</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                  {printWarnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" onClick={() => setPrintDialogOpen(false)}>
+                Batal
+              </Button>
+              <Button variant="secondary" onClick={() => applyPrintLayout('pdf')} loading={pdfBusy} disabled={!printItems.length}>
+                Unduh PDF
+              </Button>
+              <Button onClick={() => applyPrintLayout('print')} disabled={!printItems.length}>
+                Cetak
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
       {editorOpen && sampleItem && (
         <CardVisualEditor
           template={template}
           update={update}
           onClose={() => setEditorOpen(false)}
+          onPrintRequest={() => openPrintDialog()}
           sample={sampleItem}
           schoolName={schoolName}
           logoUrl={logoUrl}

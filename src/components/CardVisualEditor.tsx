@@ -185,6 +185,8 @@ interface CardVisualEditorProps {
   logoUrl: string | null;
   /** Dipanggil setelah pas foto siswa diunggah/diganti di editor. */
   onPhotoUploaded?: () => void;
+  /** Buka dialog pratinjau & tata letak cetak di halaman (bila tidak diisi, cetak langsung). */
+  onPrintRequest?: () => void;
   /** Panel aset desain yang dipindahkan dari halaman ke dalam editor. */
   workspace?: {
     template?: ReactNode;
@@ -279,6 +281,7 @@ export function CardVisualEditor({
   schoolName,
   logoUrl,
   onPhotoUploaded,
+  onPrintRequest,
   workspace
 }: CardVisualEditorProps) {
   const dims = cardDimensions(template);
@@ -327,7 +330,36 @@ export function CardVisualEditor({
   const [labPalette, setLabPalette] = useState<string[]>([]);
   const smartAssetInputRef = useRef<HTMLInputElement>(null);
   const [focusMode, setFocusMode] = useState(false);
+  const [panelAutoHidden, setPanelAutoHidden] = useState(false);
+  const panelIdleTimerRef = useRef<number | null>(null);
   const [showSafeArea, setShowSafeArea] = useState(false);
+
+  // Panel bawah (mobile) otomatis bersembunyi setelah 4 detik tanpa interaksi
+  // agar kanvas objek tampil penuh; interaksi apa pun memunculkannya kembali.
+  useEffect(() => {
+    const bump = () => {
+      if (panelIdleTimerRef.current != null) window.clearTimeout(panelIdleTimerRef.current);
+      panelIdleTimerRef.current = window.setTimeout(() => {
+        if (window.matchMedia('(max-width: 1023px)').matches) setPanelAutoHidden(true);
+      }, 4000);
+    };
+    const onActivity = () => {
+      setPanelAutoHidden(false);
+      bump();
+    };
+    bump();
+    window.addEventListener('pointerdown', onActivity, { passive: true });
+    window.addEventListener('keydown', onActivity);
+    window.addEventListener('touchstart', onActivity, { passive: true });
+    window.addEventListener('wheel', onActivity, { passive: true });
+    return () => {
+      if (panelIdleTimerRef.current != null) window.clearTimeout(panelIdleTimerRef.current);
+      window.removeEventListener('pointerdown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      window.removeEventListener('touchstart', onActivity);
+      window.removeEventListener('wheel', onActivity);
+    };
+  }, []);
   const [dialog, setDialog] = useState<null | 'help' | 'search' | 'assistant'>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [assistantFindings, setAssistantFindings] = useState<string[]>([]);
@@ -5114,7 +5146,7 @@ export function CardVisualEditor({
         >
           <MenuIcon className="h-5 w-5" />
         </button>
-        <Button onClick={() => window.print()} className="ml-1 inline-flex">
+        <Button onClick={() => (onPrintRequest ? onPrintRequest() : window.print())} className="ml-1 inline-flex">
           <Printer className="h-4 w-4" aria-hidden /> Cetak
         </Button>
       </header>
@@ -5189,6 +5221,15 @@ export function CardVisualEditor({
             ))}
           </div>
         </>
+      )}
+      {panelAutoHidden && !focusMode && (
+        <button
+          type="button"
+          onClick={() => setPanelAutoHidden(false)}
+          className="fixed right-3 bottom-16 z-40 inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-xl"
+        >
+          <SlidersHorizontal className="h-4 w-4" aria-hidden /> Panel
+        </button>
       )}
       {dialog !== null && (
         <div
@@ -5670,7 +5711,7 @@ export function CardVisualEditor({
           className={`order-3 h-[38vh] shrink-0 flex-col gap-2 overflow-y-auto border-t border-slate-200 bg-white p-3 text-slate-800 lg:order-1 lg:h-auto lg:border-r lg:border-t-0 ${
             tab === 'layer' || tab === 'aset' || tab === 'riwayat' ? 'flex' : 'hidden'
           } lg:flex`}
-          style={{ display: focusMode ? 'none' : undefined }}
+          style={{ display: focusMode || panelAutoHidden ? 'none' : undefined }}
           aria-label={tab === 'aset' ? 'Aset desain' : tab === 'riwayat' ? 'Riwayat' : 'Layers'}
         >
           <div className="hidden gap-1 lg:flex">
@@ -5735,7 +5776,7 @@ export function CardVisualEditor({
           className={`order-3 h-[38vh] shrink-0 flex-col overflow-y-auto border-t border-slate-200 bg-white lg:order-3 lg:h-auto lg:border-l lg:border-t-0 ${
             tab === 'layer' || tab === 'aset' || tab === 'riwayat' ? 'hidden' : 'flex'
           } lg:flex`}
-          style={{ display: focusMode ? 'none' : undefined }}
+          style={{ display: focusMode || panelAutoHidden ? 'none' : undefined }}
           aria-label="Properti"
         >
           <div className="hidden gap-1 border-b border-slate-100 px-3 py-2 lg:flex">
