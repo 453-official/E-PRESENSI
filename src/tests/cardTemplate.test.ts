@@ -50,6 +50,7 @@ import { sharpenPixels, reduceRedEyePixels, blurPixels, adjustBrightnessPixels }
 import { studioFeatureById } from '../lib/featureRegistry';
 import { booleanPathRings } from '../lib/pathBoolean';
 import { hashTemplateText, shouldApplyRemote } from '../lib/templateSync';
+import { attendancePercent, mutationStudentActive, nextLetterNumber } from '../lib/sias';
 import { buildNarrativeReport } from '../lib/narrativeReport';
 import { decodeTemplateShare, encodeTemplateShare } from '../lib/templateShare';
 import { assembleBackup, isBackupData } from '../lib/backup';
@@ -1241,5 +1242,27 @@ describe('sinkronisasi template', () => {
     expect(shouldApplyRemote('2026-06-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')).toBe(false);
     expect(shouldApplyRemote('2026-01-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z')).toBe(true);
     expect(shouldApplyRemote('2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')).toBe(false);
+  });
+});
+
+describe('SIAS helper', () => {
+  it('nomor surat berurutan per arah dengan bulan Romawi', () => {
+    expect(nextLetterNumber([], 'masuk', '2026-12-05')).toBe('001/SM/XII/2026');
+    expect(nextLetterNumber(['001/SM/XII/2026', '007/SM/XI/2026'], 'masuk', '2026-12-06')).toBe('008/SM/XII/2026');
+    expect(nextLetterNumber(['008/SM/XII/2026'], 'keluar', '2026-12-06')).toBe('001/SK/XII/2026');
+    expect(nextLetterNumber(['bukan-nomor', '003/SK/I/2025'], 'keluar', '2026-01-02')).toBe('004/SK/I/2026');
+  });
+
+  it('mutasi menentukan status aktif siswa', () => {
+    expect(mutationStudentActive('masuk')).toBe(true);
+    expect(mutationStudentActive('pindah_masuk')).toBe(true);
+    expect(mutationStudentActive('pindah_keluar')).toBe(false);
+    expect(mutationStudentActive('lulus')).toBe(false);
+    expect(mutationStudentActive('keluar')).toBe(false);
+  });
+
+  it('persentase kehadiran aman untuk total nol', () => {
+    expect(attendancePercent({ hadir: 0, sakit: 0, izin: 0, alpa: 0 })).toBe(0);
+    expect(attendancePercent({ hadir: 8, sakit: 1, izin: 0, alpa: 1 })).toBe(80);
   });
 });

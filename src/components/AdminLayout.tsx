@@ -18,6 +18,7 @@ import {
   Palette,
   QrCode,
   RotateCcw,
+  School,
   Settings,
   X
 } from 'lucide-react';
@@ -32,6 +33,7 @@ import { ThemeToggle } from './ThemeToggle';
 const nav = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/data', label: 'Data Induk', icon: Database },
+  { to: '/admin/sias', label: 'SIAS', icon: School },
   { to: '/admin/academic', label: 'Akademik', icon: BookOpen },
   { to: '/admin/studio', label: 'Studio Desain', icon: Palette },
   { to: '/admin/presensi', label: 'Presensi', icon: Clock3 },

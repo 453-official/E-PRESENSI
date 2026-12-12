@@ -1,0 +1,747 @@
+import { useMemo, useState } from 'react';
+import { Building2, FileText, History, LibraryBig, Users } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  Field,
+  LoadingState,
+  Modal,
+  PageHeader,
+  SelectInput,
+  StatCard,
+  TextInput
+} from '../../components/ui';
+import { useAsyncData } from '../../hooks/useAsyncData';
+import { useAuth } from '../../hooks/useAuth';
+import { getClasses, getStudents } from '../../lib/api';
+import { errorMessage, requireSupabase } from '../../lib/supabase';
+import { formatDisplayDate, todayInJakarta } from '../../lib/time';
+import {
+  EMPLOYMENT_LABELS,
+  MUTATION_LABELS,
+  mutationStudentActive,
+  nextLetterNumber,
+  type EmploymentStatus,
+  type LetterDirection,
+  type MutationKind,
+  type SiasLetter,
+  type SiasStaff,
+  type StudentMutation
+} from '../../lib/sias';
+
+type Tab = 'ringkasan' | 'induk' | 'pegawai' | 'surat';
+
+const TABS: Array<{ id: Tab; label: string; icon: typeof Building2 }> = [
+  { id: 'ringkasan', label: 'Ringkasan', icon: Building2 },
+  { id: 'induk', label: 'Buku Induk', icon: LibraryBig },
+  { id: 'pegawai', label: 'Kepegawaian', icon: Users },
+  { id: 'surat', label: 'Surat', icon: FileText }
+];
+
+const MUTATION_KINDS: MutationKind[] = ['masuk', 'pindah_masuk', 'pindah_keluar', 'lulus', 'keluar'];
+
+interface MutationForm {
+  studentId: string;
+  kind: MutationKind;
+  effective_date: string;
+  note: string;
+}
+
+interface StaffForm {
+  id: string | null;
+  full_name: string;
+  nip: string;
+  jabatan: string;
+  employment_status: EmploymentStatus;
+  joined_on: string;
+  note: string;
+}
+
+interface LetterForm {
+  direction: LetterDirection;
+  number: string;
+  subject: string;
+  sender: string;
+  recipient: string;
+  letter_date: string;
+  summary: string;
+}
+
+export function SiasPage() {
+  const { user } = useAuth();
+  const [tab, setTab] = useState<Tab>('ringkasan');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const { data, loading, error, reload } = useAsyncData(async () => {
+    const client = requireSupabase();
+    const [students, classes, mutations, letters, staff] = await Promise.all([
+      getStudents(),
+      getClasses(),
+      client.from('student_mutations').select('*').order('effective_date', { ascending: false }),
+      client.from('sias_letters').select('*').order('letter_date', { ascending: false }),
+      client.from('sias_staff').select('*').order('full_name')
+    ]);
+    if (mutations.error) throw new Error(mutations.error.message);
+    if (letters.error) throw new Error(letters.error.message);
+    if (staff.error) throw new Error(staff.error.message);
+    return {
+      students,
+      classes,
+      mutations: (mutations.data ?? []) as StudentMutation[],
+      letters: (letters.data ?? []) as SiasLetter[],
+      staff: (staff.data ?? []) as SiasStaff[]
+    };
+  }, []);
+
+  // ---------- Buku Induk ----------
+  const [indukSearch, setIndukSearch] = useState('');
+  const [indukClass, setIndukClass] = useState('all');
+  const [indukStatus, setIndukStatus] = useState<'all' | 'active' | 'inactive'>('all');
+  const [mutationForm, setMutationForm] = useState<MutationForm | null>(null);
+
+  const filteredStudents = useMemo(() => {
+    const term = indukSearch.trim().toLowerCase();
+    return (data?.students ?? []).filter((student) => {
+      const matchTerm =
+        !term ||
+        student.full_name.toLowerCase().includes(term) ||
+        (student.nis ?? '').includes(term) ||
+        (student.nisn ?? '').includes(term);
+      const matchClass = indukClass === 'all' || student.class_id === indukClass;
+      const matchStatus =
+        indukStatus === 'all' || (indukStatus === 'active' ? student.is_active : !student.is_active);
+      return matchTerm && matchClass && matchStatus;
+    });
+  }, [data, indukSearch, indukClass, indukStatus]);
+
+  const className = (id: string | null) => data?.classes.find((c) => c.id === id)?.name ?? '-';
+
+  const saveMutation = async () => {
+    if (!mutationForm || busy) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      const client = requireSupabase();
+      const { error: insertError } = await client.from('student_mutations').insert({
+        student_id: mutationForm.studentId,
+        kind: mutationForm.kind,
+        effective_date: mutationForm.effective_date,
+        note: mutationForm.note.trim(),
+        created_by: user?.id ?? null
+      });
+      if (insertError) throw new Error(insertError.message);
+      const { error: updateError } = await client
+        .from('students')
+        .update({ is_active: mutationStudentActive(mutationForm.kind) })
+        .eq('id', mutationForm.studentId);
+      if (updateError) throw new Error(updateError.message);
+      setMutationForm(null);
+      reload();
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ---------- Kepegawaian ----------
+  const [staffForm, setStaffForm] = useState<StaffForm | null>(null);
+  const emptyStaff: StaffForm = {
+    id: null,
+    full_name: '',
+    nip: '',
+    jabatan: 'Guru',
+    employment_status: 'aktif',
+    joined_on: '',
+    note: ''
+  };
+
+  const saveStaff = async () => {
+    if (!staffForm || busy) return;
+    if (!staffForm.full_name.trim()) {
+      setActionError('Nama staf wajib diisi.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      const client = requireSupabase();
+      const payload = {
+        full_name: staffForm.full_name.trim(),
+        nip: staffForm.nip.trim(),
+        jabatan: staffForm.jabatan.trim() || 'Guru',
+        employment_status: staffForm.employment_status,
+        joined_on: staffForm.joined_on || null,
+        note: staffForm.note.trim()
+      };
+      const result = staffForm.id
+        ? await client.from('sias_staff').update(payload).eq('id', staffForm.id)
+        : await client.from('sias_staff').insert(payload);
+      if (result.error) throw new Error(result.error.message);
+      setStaffForm(null);
+      reload();
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteStaff = async (id: string) => {
+    if (!window.confirm('Hapus data staf ini?')) return;
+    setActionError(null);
+    const { error: deleteError } = await requireSupabase().from('sias_staff').delete().eq('id', id);
+    if (deleteError) setActionError(deleteError.message);
+    else reload();
+  };
+
+  // ---------- Surat ----------
+  const [letterFilter, setLetterFilter] = useState<'all' | LetterDirection>('all');
+  const [letterForm, setLetterForm] = useState<LetterForm | null>(null);
+
+  const openLetterForm = (direction: LetterDirection) => {
+    const numbers = (data?.letters ?? [])
+      .filter((letter) => letter.direction === direction)
+      .map((letter) => letter.number);
+    const today = todayInJakarta();
+    setLetterForm({
+      direction,
+      number: nextLetterNumber(numbers, direction, today),
+      subject: '',
+      sender: '',
+      recipient: '',
+      letter_date: today,
+      summary: ''
+    });
+  };
+
+  const filteredLetters = (data?.letters ?? []).filter(
+    (letter) => letterFilter === 'all' || letter.direction === letterFilter
+  );
+
+  const saveLetter = async () => {
+    if (!letterForm || busy) return;
+    if (!letterForm.subject.trim()) {
+      setActionError('Perihal surat wajib diisi.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      const { error: insertError } = await requireSupabase().from('sias_letters').insert({
+        direction: letterForm.direction,
+        number: letterForm.number.trim(),
+        subject: letterForm.subject.trim(),
+        sender: letterForm.sender.trim(),
+        recipient: letterForm.recipient.trim(),
+        letter_date: letterForm.letter_date,
+        summary: letterForm.summary.trim(),
+        created_by: user?.id ?? null
+      });
+      if (insertError) throw new Error(insertError.message);
+      setLetterForm(null);
+      reload();
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteLetter = async (id: string) => {
+    if (!window.confirm('Hapus surat ini dari arsip?')) return;
+    setActionError(null);
+    const { error: deleteError } = await requireSupabase().from('sias_letters').delete().eq('id', id);
+    if (deleteError) setActionError(deleteError.message);
+    else reload();
+  };
+
+  // ---------- Ringkasan ----------
+  const year = todayInJakarta().slice(0, 4);
+  const activeStudents = (data?.students ?? []).filter((s) => s.is_active).length;
+  const inactiveStudents = (data?.students ?? []).length - activeStudents;
+  const mutationsThisYear = (data?.mutations ?? []).filter((m) => m.effective_date.startsWith(year)).length;
+  const lettersThisMonth = (data?.letters ?? []).filter((l) => l.letter_date.startsWith(todayInJakarta().slice(0, 7))).length;
+  const staffActive = (data?.staff ?? []).filter((s) => s.employment_status === 'aktif').length;
+
+  const tabButton = (id: Tab, label: string, Icon: typeof Building2) => (
+    <button
+      key={id}
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
+      onClick={() => setTab(id)}
+      className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+        tab === id
+          ? 'bg-brand-600 text-white shadow-sm'
+          : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+      }`}
+    >
+      <Icon className="h-4 w-4" aria-hidden /> {label}
+    </button>
+  );
+
+  return (
+    <>
+      <PageHeader
+        title="SIAS"
+        subtitle="Sistem Informasi Administrasi Sekolah: buku induk, kepegawaian, dan surat-menyurat."
+      />
+      <ErrorBanner message={error ?? actionError} />
+      {loading && <LoadingState />}
+      {!loading && data && (
+        <>
+          <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Modul SIAS">
+            {TABS.map((item) => tabButton(item.id, item.label, item.icon))}
+          </div>
+
+          {tab === 'ringkasan' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <StatCard label="Siswa aktif" value={activeStudents} hint={`${inactiveStudents} nonaktif/alumni`} />
+                <StatCard label="Mutasi tahun ini" value={mutationsThisYear} hint={year} />
+                <StatCard label="Surat bulan ini" value={lettersThisMonth} />
+                <StatCard label="Staf aktif" value={staffActive} hint={`${data.staff.length} tercatat`} />
+              </div>
+              <Card>
+                <h2 className="font-semibold text-slate-900">Arsip terbaru</h2>
+                {data.letters.length === 0 ? (
+                  <p className="mt-2 text-sm text-slate-500">Belum ada surat diarsipkan.</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-slate-100 text-sm">
+                    {data.letters.slice(0, 5).map((letter) => (
+                      <li key={letter.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                        <span className="min-w-0">
+                          <Badge tone={letter.direction === 'masuk' ? 'info' : 'success'}>
+                            {letter.direction === 'masuk' ? 'Masuk' : 'Keluar'}
+                          </Badge>{' '}
+                          <span className="font-medium text-slate-800">{letter.subject}</span>
+                          <span className="block text-xs text-slate-500">{letter.number}</span>
+                        </span>
+                        <span className="text-xs text-slate-400">{formatDisplayDate(letter.letter_date)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            </div>
+          )}
+
+          {tab === 'induk' && (
+            <Card>
+              <h2 className="font-semibold text-slate-900">Buku Induk Siswa</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Catat mutasi masuk/keluar/lulus; status aktif siswa ikut diperbarui otomatis.
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <TextInput
+                  value={indukSearch}
+                  onChange={(event) => setIndukSearch(event.target.value)}
+                  placeholder="Cari nama, NIS, atau NISN…"
+                  aria-label="Cari siswa"
+                />
+                <SelectInput value={indukClass} onChange={(event) => setIndukClass(event.target.value)} aria-label="Filter kelas">
+                  <option value="all">Semua kelas</option>
+                  {data.classes.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </SelectInput>
+                <SelectInput
+                  value={indukStatus}
+                  onChange={(event) => setIndukStatus(event.target.value as typeof indukStatus)}
+                  aria-label="Filter status"
+                >
+                  <option value="all">Semua status</option>
+                  <option value="active">Aktif</option>
+                  <option value="inactive">Nonaktif / alumni</option>
+                </SelectInput>
+              </div>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[620px] text-left text-sm">
+                  <thead className="text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="py-2">Nama</th>
+                      <th className="py-2">NISN / NIS</th>
+                      <th className="py-2">Kelas</th>
+                      <th className="py-2">Status</th>
+                      <th className="py-2 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredStudents.map((student) => (
+                      <tr key={student.id}>
+                        <td className="py-2 font-medium">{student.full_name}</td>
+                        <td className="py-2 text-slate-500">
+                          {student.nisn ?? '-'} / {student.nis ?? '-'}
+                        </td>
+                        <td className="py-2">{className(student.class_id)}</td>
+                        <td className="py-2">
+                          <Badge tone={student.is_active ? 'success' : 'neutral'}>
+                            {student.is_active ? 'Aktif' : 'Nonaktif'}
+                          </Badge>
+                        </td>
+                        <td className="py-2 text-right">
+                          <Button
+                            variant="secondary"
+                            onClick={() =>
+                              setMutationForm({
+                                studentId: student.id,
+                                kind: 'pindah_keluar',
+                                effective_date: todayInJakarta(),
+                                note: ''
+                              })
+                            }
+                          >
+                            Mutasi
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {filteredStudents.length === 0 && (
+                <p className="mt-3 text-sm text-slate-500">Tidak ada siswa yang cocok dengan filter.</p>
+              )}
+            </Card>
+          )}
+
+          {tab === 'pegawai' && (
+            <Card>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-slate-900">Kepegawaian / PTK</h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Guru dan tenaga kependidikan, termasuk yang belum punya akun portal.
+                  </p>
+                </div>
+                <Button onClick={() => setStaffForm({ ...emptyStaff })}>Tambah staf</Button>
+              </div>
+              {data.staff.length === 0 ? (
+                <EmptyState title="Belum ada data staf" description="Gunakan tombol Tambah staf untuk mencatat." />
+              ) : (
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full min-w-[640px] text-left text-sm">
+                    <thead className="text-xs uppercase text-slate-500">
+                      <tr>
+                        <th className="py-2">Nama</th>
+                        <th className="py-2">NIP</th>
+                        <th className="py-2">Jabatan</th>
+                        <th className="py-2">Status</th>
+                        <th className="py-2">TMT</th>
+                        <th className="py-2 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.staff.map((staff) => (
+                        <tr key={staff.id}>
+                          <td className="py-2 font-medium">{staff.full_name}</td>
+                          <td className="py-2 text-slate-500">{staff.nip || '-'}</td>
+                          <td className="py-2">{staff.jabatan}</td>
+                          <td className="py-2">
+                            <Badge tone={staff.employment_status === 'aktif' ? 'success' : 'neutral'}>
+                              {EMPLOYMENT_LABELS[staff.employment_status]}
+                            </Badge>
+                          </td>
+                          <td className="py-2 text-slate-500">{staff.joined_on ? formatDisplayDate(staff.joined_on) : '-'}</td>
+                          <td className="py-2 text-right">
+                            <div className="flex justify-end gap-1.5">
+                              <Button
+                                variant="secondary"
+                                onClick={() =>
+                                  setStaffForm({
+                                    id: staff.id,
+                                    full_name: staff.full_name,
+                                    nip: staff.nip,
+                                    jabatan: staff.jabatan,
+                                    employment_status: staff.employment_status,
+                                    joined_on: staff.joined_on ?? '',
+                                    note: staff.note
+                                  })
+                                }
+                              >
+                                Ubah
+                              </Button>
+                              <Button variant="ghost" className="text-rose-700" onClick={() => void deleteStaff(staff.id)}>
+                                Hapus
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {tab === 'surat' && (
+            <Card>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-slate-900">Surat-menyurat</h2>
+                  <p className="mt-1 text-sm text-slate-500">Arsip surat masuk dan keluar dengan nomor otomatis.</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button variant="secondary" onClick={() => openLetterForm('masuk')}>
+                    + Surat masuk
+                  </Button>
+                  <Button variant="secondary" onClick={() => openLetterForm('keluar')}>
+                    + Surat keluar
+                  </Button>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter arah surat">
+                {(
+                  [
+                    ['all', 'Semua'],
+                    ['masuk', 'Masuk'],
+                    ['keluar', 'Keluar']
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={letterFilter === id}
+                    onClick={() => setLetterFilter(id)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition ${
+                      letterFilter === id
+                        ? 'bg-brand-600 text-white ring-brand-600'
+                        : 'bg-white text-slate-600 ring-slate-200 hover:text-brand-800'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {filteredLetters.length === 0 ? (
+                <EmptyState title="Belum ada surat" description="Catat surat masuk atau keluar untuk mulai mengarsipkan." />
+              ) : (
+                <ul className="mt-3 divide-y divide-slate-100 text-sm">
+                  {filteredLetters.map((letter) => (
+                    <li key={letter.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone={letter.direction === 'masuk' ? 'info' : 'success'}>
+                            {letter.direction === 'masuk' ? 'Masuk' : 'Keluar'}
+                          </Badge>
+                          <span className="font-medium text-slate-800">{letter.subject}</span>
+                          <span className="text-xs text-slate-500">{letter.number || 'tanpa nomor'}</span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {letter.direction === 'masuk' ? `Dari ${letter.sender || '-'}` : `Kepada ${letter.recipient || '-'}`} ·{' '}
+                          {formatDisplayDate(letter.letter_date)}
+                        </p>
+                        {letter.summary && <p className="mt-1 text-xs text-slate-500">{letter.summary}</p>}
+                      </div>
+                      <Button variant="ghost" className="text-rose-700" onClick={() => void deleteLetter(letter.id)}>
+                        Hapus
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+        </>
+      )}
+
+      {/* ---------- Mutasi modal ---------- */}
+      <Modal open={mutationForm !== null} title="Catat mutasi siswa" onClose={() => setMutationForm(null)}>
+        {mutationForm && (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">
+              {data?.students.find((s) => s.id === mutationForm.studentId)?.full_name ?? '-'} ·{' '}
+              {className(data?.students.find((s) => s.id === mutationForm.studentId)?.class_id ?? null)}
+            </p>
+            <Field label="Jenis mutasi">
+              <SelectInput
+                value={mutationForm.kind}
+                onChange={(event) =>
+                  setMutationForm({ ...mutationForm, kind: event.target.value as MutationKind })
+                }
+              >
+                {MUTATION_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {MUTATION_LABELS[kind]}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="Tanggal berlaku">
+              <TextInput
+                type="date"
+                value={mutationForm.effective_date}
+                onChange={(event) => setMutationForm({ ...mutationForm, effective_date: event.target.value })}
+              />
+            </Field>
+            <Field label="Catatan (opsional)">
+              <TextInput
+                value={mutationForm.note}
+                onChange={(event) => setMutationForm({ ...mutationForm, note: event.target.value })}
+              />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setMutationForm(null)}>
+                Batal
+              </Button>
+              <Button loading={busy} onClick={() => void saveMutation()}>
+                Simpan mutasi
+              </Button>
+            </div>
+            <div className="border-t border-slate-100 pt-3">
+              <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                <History className="h-3.5 w-3.5" aria-hidden /> Riwayat mutasi
+              </p>
+              {(data?.mutations ?? []).filter((m) => m.student_id === mutationForm.studentId).length === 0 ? (
+                <p className="text-xs text-slate-500">Belum ada mutasi tercatat.</p>
+              ) : (
+                <ul className="space-y-1 text-xs">
+                  {(data?.mutations ?? [])
+                    .filter((m) => m.student_id === mutationForm.studentId)
+                    .map((m) => (
+                      <li key={m.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5">
+                        <span className="font-semibold text-slate-700">{MUTATION_LABELS[m.kind]}</span>
+                        <span className="text-slate-500">{formatDisplayDate(m.effective_date)}</span>
+                        {m.note && <span className="w-full text-slate-500">{m.note}</span>}
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ---------- Staff modal ---------- */}
+      <Modal
+        open={staffForm !== null}
+        title={staffForm?.id ? 'Ubah data staf' : 'Tambah staf'}
+        onClose={() => setStaffForm(null)}
+      >
+        {staffForm && (
+          <div className="space-y-3">
+            <Field label="Nama lengkap">
+              <TextInput
+                value={staffForm.full_name}
+                onChange={(event) => setStaffForm({ ...staffForm, full_name: event.target.value })}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="NIP (opsional)">
+                <TextInput value={staffForm.nip} onChange={(event) => setStaffForm({ ...staffForm, nip: event.target.value })} />
+              </Field>
+              <Field label="Jabatan">
+                <TextInput
+                  value={staffForm.jabatan}
+                  onChange={(event) => setStaffForm({ ...staffForm, jabatan: event.target.value })}
+                  placeholder="Guru / Kepala Sekolah / Tenaga Kependidikan"
+                />
+              </Field>
+              <Field label="Status kepegawaian">
+                <SelectInput
+                  value={staffForm.employment_status}
+                  onChange={(event) =>
+                    setStaffForm({ ...staffForm, employment_status: event.target.value as EmploymentStatus })
+                  }
+                >
+                  {(Object.keys(EMPLOYMENT_LABELS) as EmploymentStatus[]).map((status) => (
+                    <option key={status} value={status}>
+                      {EMPLOYMENT_LABELS[status]}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Tanggal mulai (TMT)">
+                <TextInput
+                  type="date"
+                  value={staffForm.joined_on}
+                  onChange={(event) => setStaffForm({ ...staffForm, joined_on: event.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Catatan">
+              <TextInput value={staffForm.note} onChange={(event) => setStaffForm({ ...staffForm, note: event.target.value })} />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setStaffForm(null)}>
+                Batal
+              </Button>
+              <Button loading={busy} onClick={() => void saveStaff()}>
+                Simpan
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ---------- Letter modal ---------- */}
+      <Modal
+        open={letterForm !== null}
+        title={letterForm?.direction === 'masuk' ? 'Catat surat masuk' : 'Catat surat keluar'}
+        onClose={() => setLetterForm(null)}
+      >
+        {letterForm && (
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Nomor surat">
+                <TextInput
+                  value={letterForm.number}
+                  onChange={(event) => setLetterForm({ ...letterForm, number: event.target.value })}
+                />
+              </Field>
+              <Field label="Tanggal surat">
+                <TextInput
+                  type="date"
+                  value={letterForm.letter_date}
+                  onChange={(event) => setLetterForm({ ...letterForm, letter_date: event.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Perihal">
+              <TextInput
+                value={letterForm.subject}
+                onChange={(event) => setLetterForm({ ...letterForm, subject: event.target.value })}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Pengirim">
+                <TextInput
+                  value={letterForm.sender}
+                  onChange={(event) => setLetterForm({ ...letterForm, sender: event.target.value })}
+                />
+              </Field>
+              <Field label="Penerima">
+                <TextInput
+                  value={letterForm.recipient}
+                  onChange={(event) => setLetterForm({ ...letterForm, recipient: event.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Ringkasan isi (opsional)">
+              <TextInput
+                value={letterForm.summary}
+                onChange={(event) => setLetterForm({ ...letterForm, summary: event.target.value })}
+              />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setLetterForm(null)}>
+                Batal
+              </Button>
+              <Button loading={busy} onClick={() => void saveLetter()}>
+                Simpan surat
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}

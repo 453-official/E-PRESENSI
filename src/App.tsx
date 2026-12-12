@@ -30,6 +30,7 @@ const ActivitiesPage = lazyPage(() => import('./pages/admin/ActivitiesPage'), 'A
 const PresensiKelasPage = lazyPage(() => import('./pages/admin/PresensiKelasPage'), 'PresensiKelasPage');
 const PresensiKegiatanPage = lazyPage(() => import('./pages/admin/PresensiKegiatanPage'), 'PresensiKegiatanPage');
 const AcademicPage = lazyPage(() => import('./pages/admin/AcademicPage'), 'AcademicPage');
+const SiasPage = lazyPage(() => import('./pages/admin/SiasPage'), 'SiasPage');
 const ClassesPage = lazyPage(() => import('./pages/admin/ClassesPage'), 'ClassesPage');
 const DashboardPage = lazyPage(() => import('./pages/admin/DashboardPage'), 'DashboardPage');
 const QrCodesPage = lazyPage(() => import('./pages/admin/QrCodesPage'), 'QrCodesPage');
@@ -95,6 +96,7 @@ export default function App() {
                 <Route path="teachers" element={<Navigate to="/admin/data/guru" replace />} />
                 <Route path="classes" element={<Navigate to="/admin/data/kelas" replace />} />
                 <Route path="academic-years" element={<Navigate to="/admin/data/tahun" replace />} />
+                <Route path="sias" element={<SiasPage />} />
                 <Route path="academic" element={<AcademicPage />} />
                 <Route path="studio" element={<StudioLayout />}>
                   <Route index element={<Navigate to="kartu" replace />} />
