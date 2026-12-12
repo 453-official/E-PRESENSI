@@ -16,6 +16,7 @@ import {
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { getAcademicYears } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
+import { academicYearDbPayload } from '../../lib/sharedDb';
 import type { AcademicYear } from '../../lib/types';
 import { formatDisplayDate } from '../../lib/time';
 import { academicYearNameError } from '../../lib/validation';
@@ -67,12 +68,12 @@ export function AcademicYearsPage() {
     setFormError(null);
     try {
       const client = requireSupabase();
-      const payload = {
+      const payload = await academicYearDbPayload({
         name: form.name.trim(),
         semester: Number(form.semester),
         start_date: form.start_date,
         end_date: form.end_date
-      };
+      });
       const result = form.id
         ? await client.from('academic_years').update(payload).eq('id', form.id)
         : await client.from('academic_years').insert(payload);

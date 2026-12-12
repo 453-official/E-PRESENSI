@@ -3,6 +3,7 @@ import { Badge, Button, Card, ErrorBanner, Field, PageHeader, TextInput } from '
 import { DisplayModeSettings } from '../../components/DisplayModeSettings';
 import { useAuth } from '../../hooks/useAuth';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
+import { profileDbPayload } from '../../lib/sharedDb';
 import { nameError } from '../../lib/validation';
 
 export function ProfilePage() {
@@ -27,7 +28,7 @@ export function ProfilePage() {
     try {
       const { error: updateError } = await requireSupabase()
         .from('profiles')
-        .update({ full_name: fullName.trim(), phone: phone.trim() || null })
+        .update(await profileDbPayload({ full_name: fullName.trim(), phone: phone.trim() || null }))
         .eq('id', profile!.id);
       if (updateError) throw new Error(errorMessage(updateError));
       await refreshProfile();

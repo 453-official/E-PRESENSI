@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { errorMessage, requireSupabase } from './supabase';
+import { dbShape, mapAcademicYearRow, mapClassRow, mapProfileRow, mapStudentRow } from './sharedDb';
 import type {
   AcademicYear,
   Activity,
@@ -41,31 +42,38 @@ async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: 
 }
 
 export async function getAcademicYears(): Promise<AcademicYear[]> {
-  return unwrap<AcademicYear[]>(
-    requireSupabase().from('academic_years').select('*').order('name', { ascending: false })
+  const shape = await dbShape();
+  const rows = await unwrap<Array<Record<string, unknown>>>(
+    requireSupabase().from('academic_years').select('*').order(shape === 'shared' ? 'label' : 'name', { ascending: false })
   );
+  return rows.map(mapAcademicYearRow);
 }
 
 export async function getClasses(): Promise<ClassRow[]> {
-  return unwrap<ClassRow[]>(
+  const rows = await unwrap<Array<Record<string, unknown>>>(
     requireSupabase().from('classes').select('*').order('name', { ascending: true })
   );
+  return rows.map(mapClassRow);
 }
 
 export async function getStudents(): Promise<Student[]> {
-  return unwrap<Student[]>(
-    requireSupabase().from('students').select('*').order('full_name', { ascending: true })
+  const shape = await dbShape();
+  const rows = await unwrap<Array<Record<string, unknown>>>(
+    requireSupabase().from('students').select('*').order(shape === 'shared' ? 'name' : 'full_name', { ascending: true })
   );
+  return rows.map(mapStudentRow);
 }
 
 export async function getTeachers(): Promise<Profile[]> {
-  return unwrap<Profile[]>(
-    requireSupabase()
-      .from('profiles')
-      .select('*')
-      .eq('role', 'teacher')
-      .order('full_name', { ascending: true })
+  // Kedua skema: ambil profil lalu saring peran setara guru di sisi klien
+  // (nilai enum role portal tidak mengenal 'teacher').
+  const rows = await unwrap<Array<Record<string, unknown>>>(
+    requireSupabase().from('profiles').select('*')
   );
+  return rows
+    .map(mapProfileRow)
+    .filter((p) => p.role === 'teacher')
+    .sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
 
 export async function getQrCodes(): Promise<QrCodeRow[]> {
@@ -261,20 +269,22 @@ export async function getQrCodeByPayload(payload: string): Promise<QrCodeRow | n
 }
 
 export async function getStudentById(id: string): Promise<Student | null> {
-  return maybeOne<Student>(
+  const row = await maybeOne<Record<string, unknown>>(
     requireSupabase().from('students').select('*').eq('id', id).maybeSingle()
   );
+  return row ? mapStudentRow(row) : null;
 }
 
 /** Barcode 1D biasanya berisi NIS/NISN, bukan payload QR. Utamakan NISN (identitas utama). */
 export async function getStudentByNisOrNisn(value: string): Promise<Student | null> {
-  const byNisn = await maybeOne<Student>(
+  const byNisn = await maybeOne<Record<string, unknown>>(
     requireSupabase().from('students').select('*').eq('nisn', value).maybeSingle()
   );
-  if (byNisn) return byNisn;
-  return maybeOne<Student>(
+  if (byNisn) return mapStudentRow(byNisn);
+  const byNis = await maybeOne<Record<string, unknown>>(
     requireSupabase().from('students').select('*').eq('nis', value).maybeSingle()
   );
+  return byNis ? mapStudentRow(byNis) : null;
 }
 
 /** Kartu aktif terbaru milik siswa, dipakai bila barcode berisi NIS/NISN. */
@@ -365,6 +375,10 @@ export interface TeacherAccountInput {
 
 /** Membuat akun guru lewat Edge Function yang memakai service_role di server. */
 export async function createTeacherAccount(input: TeacherAccountInput): Promise<{ id: string }> {
+  // Di database bersama, akun dikelola di portal — Edge Function lama tidak dipakai.
+  if ((await dbShape()) === 'shared') {
+    throw new Error('Akun guru dikelola di Portal SMP 45 3 (Admin → Manajemen Pengguna).');
+  }
   const { data, error } = await requireSupabase().functions.invoke('create-teacher', {
     body: {
       email: input.email,

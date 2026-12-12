@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Badge, Button, Card, ErrorBanner, Field, PageHeader, TextInput } from '../../components/ui';
 import { useAuth } from '../../hooks/useAuth';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
+import { profileDbPayload } from '../../lib/sharedDb';
 import { contactEmailError, contactPhoneError, nameError, passwordError } from '../../lib/validation';
 
 export function AdminProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
@@ -54,10 +55,7 @@ export function AdminProfilePage({ embedded = false }: { embedded?: boolean } = 
 
       const { error: profileError } = await supabase
         .from('profiles')
-        .update({
-          full_name: fullName.trim(),
-          phone: phone.trim() || null
-        })
+        .update(await profileDbPayload({ full_name: fullName.trim(), phone: phone.trim() || null }))
         .eq('id', profile.id);
       if (profileError) throw new Error(errorMessage(profileError));
 

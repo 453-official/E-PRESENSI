@@ -26,6 +26,7 @@ import {
   type StudentWriteRow
 } from '../../lib/studentImport';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
+import { studentDbPayload } from '../../lib/sharedDb';
 import type { ClassRow, Student, StudentAchievementRow } from '../../lib/types';
 import { contactEmailError, nameError, nisError, nisnError, sessionLabel, statusLabel } from '../../lib/validation';
 import { formatDateTimeJakarta, formatDisplayDate } from '../../lib/time';
@@ -372,9 +373,10 @@ export function StudentsPage() {
 
     try {
       const client = requireSupabase();
+      const dbPayload = await studentDbPayload(payload);
       const result = form.id
-        ? await client.from('students').update(payload).eq('id', form.id)
-        : await client.from('students').insert(payload);
+        ? await client.from('students').update(dbPayload).eq('id', form.id)
+        : await client.from('students').insert(dbPayload);
       if (result.error) throw new Error(errorMessage(result.error));
       setForm(null);
       reload();
@@ -399,7 +401,7 @@ export function StudentsPage() {
     const client = requireSupabase();
 
     const insertBatch = async (batch: StudentWriteRow[]) => {
-      const payloads = batch.map((row) => row.payload);
+      const payloads = await Promise.all(batch.map((row) => studentDbPayload(row.payload)));
       const result = await client.from('students').insert(payloads);
       if (!result.error) {
         inserted += batch.length;
@@ -407,7 +409,7 @@ export function StudentsPage() {
       }
       // Satu baris bermasalah tidak boleh menggagalkan seluruh berkas.
       for (const row of batch) {
-        const single = await client.from('students').insert(row.payload);
+        const single = await client.from('students').insert(await studentDbPayload(row.payload));
         if (single.error) failures.push(`Baris ${row.rowNumber}: ${errorMessage(single.error)}`);
         else inserted += 1;
       }
@@ -422,7 +424,7 @@ export function StudentsPage() {
         if (toInsert.length > 0) await insertBatch(toInsert);
         for (const row of toUpdate) {
           if (!row.matchId) continue;
-          const result = await client.from('students').update(row.payload).eq('id', row.matchId);
+          const result = await client.from('students').update(await studentDbPayload(row.payload)).eq('id', row.matchId);
           if (result.error) failures.push(`Baris ${row.rowNumber}: ${errorMessage(result.error)}`);
           else updated += 1;
         }

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { errorMessage, requireSupabase } from '../lib/supabase';
+import { mapProfileRow, mappedEpresensiRole } from '../lib/sharedDb';
 import type { Profile } from '../lib/types';
 
 interface AuthContextValue {
@@ -33,7 +34,9 @@ async function fetchProfile(userId: string): Promise<Profile> {
   if (error) throw new Error(errorMessage(error));
   if (!data) throw new Error('Akun ini belum memiliki profil. Hubungi administrator.');
 
-  const profile = data as Profile;
+  const mappedRole = mappedEpresensiRole((data as { role?: unknown }).role);
+  if (!mappedRole) throw new Error('Akun ini tidak memiliki akses E-PRESENSI. Gunakan portal sekolah.');
+  const profile = mapProfileRow(data as unknown as Record<string, unknown>);
   if (!profile.is_active) throw new Error('Akun ini sedang nonaktif. Hubungi administrator.');
   return profile;
 }
