@@ -83,7 +83,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'print-validation', phase: 7, title: 'Validasi pra-cetak (resolusi, overflow, terbaca QR)', status: 'tested', note: 'Di pengaturan cetak: overflow, QR kecil/kontras, font, resolusi, margin' },
 
   // Fase 8 — Advanced workspace
-  { id: 'workspace-menu-bar', phase: 8, title: 'Menu bar File/Edit/View/dst. & panel dockable', status: 'tested', note: 'Menu bar fungsional + Help/pencarian alat/mode fokus; dockable panels belum' },
+  { id: 'workspace-menu-bar', phase: 8, title: 'Menu bar File/Edit/View/dst. & panel dockable', status: 'tested', note: 'Tombol Menu + panel vertikal (tanpa bilah geser) + Help/pencarian/mode fokus; dockable panels belum' },
   { id: 'plugins', phase: 8, title: 'Arsitektur plugin', status: 'deferred' },
   { id: 'keyboard-shortcuts', phase: 8, title: 'Shortcut editor (undo, hapus, geser, clipboard, pilih semua)', status: 'implemented', note: 'Daftar lengkap T belum semua' },
   { id: 'mobile-touch', phase: 8, title: 'Sentuh mobile (pinch, pan dua jari, panel bawah)', status: 'passed' }

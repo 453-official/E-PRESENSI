@@ -585,7 +585,7 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   pageFormat: 'A4',
   pageOrientation: 'portrait',
   cardsPerPage: 4,
-  cardsPerPageAuto: false,
+  cardsPerPageAuto: true,
   pageMarginMm: 10,
   bleedMm: 0,
   safeAreaMm: 0,
@@ -1282,7 +1282,10 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     pageFormat: pageSize,
     pageOrientation: oneOf(value.pageOrientation, ['portrait', 'landscape'] as const, 'portrait'),
     cardsPerPage: numberIn(value.cardsPerPage, 1, 24, DEFAULT_CARD_TEMPLATE.cardsPerPage),
-    cardsPerPageAuto: boolOr(value.cardsPerPageAuto, DEFAULT_CARD_TEMPLATE.cardsPerPageAuto),
+    cardsPerPageAuto:
+      typeof value.cardsPerPageAuto === 'boolean'
+        ? value.cardsPerPageAuto || value.cardsPerPage === 4
+        : true,
     pageMarginMm: numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm),
     bleedMm: numberIn(value.bleedMm, 0, 10, 0),
     safeAreaMm: numberIn(value.safeAreaMm, 0, 15, 0),

@@ -15,6 +15,7 @@ import {
   cardTextFontStack,
   cardTextVariables,
   effectiveCodeSize,
+  effectiveGrid,
   formatCardDate,
   isHorizontalCodePosition,
   resolveCodePosition,
@@ -887,5 +888,22 @@ describe('batch fase lanjutan', () => {
     expect(studioFeatureById('excel-import')?.status).toBe('tested');
     expect(studioFeatureById('local-design-assistant')?.status).toBe('tested');
     expect(studioFeatureById('background-lab-ai')?.status).toBe('deferred');
+  });
+});
+
+describe('cetak otomatis (audit)', () => {
+  it('bawaan baru otomatis dan migrasi template lama berisi 4', () => {
+    expect(normalizeCardTemplate({}).cardsPerPageAuto).toBe(true);
+    expect(normalizeCardTemplate({ cardsPerPageAuto: false, cardsPerPage: 4 }).cardsPerPageAuto).toBe(true);
+  });
+
+  it('pilihan manual selain 4 tetap dipertahankan', () => {
+    expect(normalizeCardTemplate({ cardsPerPageAuto: false, cardsPerPage: 8 }).cardsPerPageAuto).toBe(false);
+    expect(normalizeCardTemplate({ cardsPerPageAuto: true, cardsPerPage: 8 }).cardsPerPageAuto).toBe(true);
+  });
+
+  it('grid otomatis memaksimalkan isi halaman A4 untuk kartu ID', () => {
+    const grid = effectiveGrid(normalizeCardTemplate({}));
+    expect(grid).toEqual({ columns: 2, rows: 4, count: 8 });
   });
 });

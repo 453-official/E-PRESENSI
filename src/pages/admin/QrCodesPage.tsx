@@ -89,7 +89,6 @@ import {
   type CustomTextItem,
   type TextAlign
 } from '../../lib/cardTemplate';
-import { imageFileToDataUrl } from '../../lib/cardImage';
 import {
   addGroupMember,
   createStudentGroup,
@@ -297,8 +296,6 @@ export function QrCodesPage() {
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [imageError, setImageError] = useState<string | null>(null);
-  const [imageBusy, setImageBusy] = useState(false);
   const [excluded, setExcluded] = useState<string[]>([]);
   const [positionTouched, setPositionTouched] = useState(false);
   const [search, setSearch] = useState('');
@@ -588,38 +585,6 @@ export function QrCodesPage() {
     if (!positionTouched) return;
     previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [template.codePosition, positionTouched]);
-
-  const handleBackgroundImage = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setImageError(null);
-    setImageBusy(true);
-    try {
-      const dataUrl = await imageFileToDataUrl(file);
-      update({ backgroundImageDataUrl: dataUrl, backgroundStyle: 'image', backgroundImageOpacity: 1 });
-    } catch (caught) {
-      setImageError(errorMessage(caught));
-    } finally {
-      event.target.value = '';
-      setImageBusy(false);
-    }
-  };
-
-  const handleBackBackgroundImage = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setImageError(null);
-    setImageBusy(true);
-    try {
-      const dataUrl = await imageFileToDataUrl(file);
-      update({ backBackgroundImageDataUrl: dataUrl, backBackgroundStyle: 'image', backBackgroundImageOpacity: 1 });
-    } catch (caught) {
-      setImageError(errorMessage(caught));
-    } finally {
-      event.target.value = '';
-      setImageBusy(false);
-    }
-  };
 
   const handleCustomFont = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -1564,6 +1529,18 @@ export function QrCodesPage() {
           </Card>
     </>
   ) : null;
+  const printPreview = (() => {
+    const pageDims = pageDimensions(template);
+    const gridDims = effectiveGrid(template);
+    const cardDims = cardDimensions(template);
+    const usableW = Math.max(10, pageDims.widthMm - 2 * template.pageMarginMm);
+    const usableH = Math.max(10, pageDims.heightMm - 2 * template.pageMarginMm);
+    const gridW = gridDims.columns * cardDims.widthMm + (gridDims.columns - 1) * template.gapMm;
+    const gridH = gridDims.rows * cardDims.heightMm + (gridDims.rows - 1) * template.gapMm;
+    const scale = Math.min(1, usableW / gridW, usableH / gridH);
+    return { pageDims, gridDims, cardDims, scale, slotW: cardDims.widthMm * scale, slotH: cardDims.heightMm * scale };
+  })();
+
   const printWarnings = cardPrintWarnings(template, bgResolution);
 
   const printSettingsSlot = (
@@ -1690,8 +1667,53 @@ export function QrCodesPage() {
                   </div>
                 )}
               </TemplateSection>
+      {printItems.length > 0 && (
+        <div>
+          <p className="mb-1.5 text-xs font-semibold text-slate-700">
+            Pratinjau cetak — halaman 1 dari {Math.max(1, Math.ceil(printItems.length / printPreview.gridDims.count))} ·{' '}
+            {printPreview.gridDims.count} kartu per halaman ({printPreview.gridDims.columns} × {printPreview.gridDims.rows})
+            {template.printMode === 'front-back' ? ' · bolak-balik' : ''}
+          </p>
+          <div
+            className="relative w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-300"
+            style={{ aspectRatio: `${printPreview.pageDims.widthMm} / ${printPreview.pageDims.heightMm}`, containerType: 'inline-size' }}
+          >
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${printPreview.gridDims.columns}, ${(printPreview.slotW / printPreview.pageDims.widthMm) * 100}cqw)`,
+                gridAutoRows: `${(printPreview.slotH / printPreview.pageDims.widthMm) * 100}cqw`,
+                gap: `${(template.gapMm * printPreview.scale / printPreview.pageDims.widthMm) * 100}cqw`,
+                justifyContent: 'center',
+                alignContent: 'start',
+                padding: `${(template.pageMarginMm / printPreview.pageDims.widthMm) * 100}cqw`
+              }}
+            >
+              {printItems.slice(0, printPreview.gridDims.count).map((item) => (
+                <div
+                  key={item.qr.id}
+                  className="relative overflow-hidden"
+                  style={{ outline: template.cutMarks ? '1px dashed #94a3b8' : undefined }}
+                >
+                  <div
+                    style={{
+                      width: `${(printPreview.cardDims.widthMm / printPreview.pageDims.widthMm) * 100}cqw`,
+                      height: `${(printPreview.cardDims.heightMm / printPreview.pageDims.widthMm) * 100}cqw`,
+                      transform: `scale(${printPreview.scale})`,
+                      transformOrigin: 'top left'
+                    }}
+                  >
+                    <StudentCard {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       <p className="text-xs text-slate-500">
-        Tombol <strong>Cetak kartu</strong> ada di header halaman ini. Atur kertas dan tata letak di sini sebelum mencetak.
+        Tombol <strong>Cetak kartu</strong> ada di header halaman ini dan di header editor visual. Atur kertas dan tata
+        letak di sini sebelum mencetak.
       </p>
     </div>
   );
@@ -2010,61 +2032,7 @@ export function QrCodesPage() {
                       onChange={(backgroundGradientTo) => update({ backgroundGradientTo })}
                     />
                   )}
-                  <Field
-                    label="Gambar background"
-                    hint="Pilih dari HP/laptop — mode background otomatis beralih ke gambar. Otomatis dikompresi agar tetap tersimpan."
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                            type="file"
-                            accept="image/*"
-                            aria-label="Pilih gambar background"
-                            onChange={(event) => void handleBackgroundImage(event)}
-                            className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
-                          />
-                          {template.backgroundImageDataUrl && (
-                            <>
-                              <img
-                                src={template.backgroundImageDataUrl}
-                                alt="Pratinjau background"
-                                className="h-12 w-16 rounded border border-slate-200 object-cover"
-                              />
-                              <Button
-                                variant="secondary"
-                                onClick={() => update({ backgroundImageDataUrl: null })}
-                              >
-                                Hapus gambar
-                              </Button>
-                            </>
-                          )}
-                          {imageBusy && <span className="text-xs text-slate-500">Memproses gambar…</span>}
-                        </div>
-                  </Field>
-                  {(template.backgroundStyle === 'image' || template.backgroundImageDataUrl) && (
-                    <>
-                      <Field label="Cara gambar mengisi kartu">
-                        <SelectInput
-                          value={template.backgroundImageFit}
-                          onChange={(event) =>
-                            update({ backgroundImageFit: event.target.value as typeof template.backgroundImageFit })
-                          }
-                        >
-                          <option value="cover">Penuh (crop)</option>
-                          <option value="contain">Sesuai (tanpa crop)</option>
-                          <option value="stretch">Regangkan</option>
-                        </SelectInput>
-                      </Field>
-                      <NumberField
-                        label="Ketajaman gambar"
-                        unit="%"
-                        min={5}
-                        max={100}
-                        step={5}
-                        value={Math.round(template.backgroundImageOpacity * 100)}
-                        onChange={(value) => update({ backgroundImageOpacity: value / 100 })}
-                      />
-                    </>
-                  )}
+                                    <p className="text-xs text-slate-500 sm:col-span-2 lg:col-span-3">Gambar latar (tema) diatur satu tempat di Editor Visual → Properti → Latar kartu.</p>
                   <ColorField
                     label="Warna aksen (judul)"
                     value={template.accentColor}
@@ -2476,60 +2444,7 @@ export function QrCodesPage() {
                         onChange={(backBackgroundGradientTo) => update({ backBackgroundGradientTo })}
                       />
                     )}
-                        <Field
-                          label="Gambar background belakang"
-                          hint="Pilih dari HP/laptop — mode belakang otomatis beralih ke gambar. Otomatis dikompresi agar tetap tersimpan."
-                        >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <input
-                              type="file"
-                              accept="image/*"
-                              aria-label="Pilih gambar background belakang"
-                              onChange={(event) => void handleBackBackgroundImage(event)}
-                              className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
-                            />
-                            {template.backBackgroundImageDataUrl && (
-                              <>
-                                <img
-                                  src={template.backBackgroundImageDataUrl}
-                                  alt="Pratinjau background belakang"
-                                  className="h-12 w-16 rounded border border-slate-200 object-cover"
-                                />
-                                <Button variant="secondary" onClick={() => update({ backBackgroundImageDataUrl: null })}>
-                                  Hapus gambar
-                                </Button>
-                              </>
-                            )}
-                            {imageBusy && <span className="text-xs text-slate-500">Memproses gambar…</span>}
-                          </div>
-                        </Field>
-                        {(template.backBackgroundStyle === 'image' || template.backBackgroundImageDataUrl) && (
-                          <>
-                        <Field label="Cara gambar mengisi belakang">
-                          <SelectInput
-                            value={template.backBackgroundImageFit}
-                            onChange={(event) =>
-                              update({
-                                backBackgroundImageFit: event.target.value as typeof template.backBackgroundImageFit
-                              })
-                            }
-                          >
-                            <option value="cover">Penuh (crop)</option>
-                            <option value="contain">Sesuai (tanpa crop)</option>
-                            <option value="stretch">Regangkan</option>
-                          </SelectInput>
-                        </Field>
-                        <NumberField
-                          label="Ketajaman gambar belakang"
-                          unit="%"
-                          min={5}
-                          max={100}
-                          step={5}
-                          value={Math.round(template.backBackgroundImageOpacity * 100)}
-                          onChange={(value) => update({ backBackgroundImageOpacity: value / 100 })}
-                        />
-                          </>
-                        )}
+                                            <p className="text-xs text-slate-500 sm:col-span-2 lg:col-span-3">Gambar latar belakang diatur di Editor Visual sisi Belakang → Properti.</p>
                     <Field label="Judul belakang">
                       <TextInput
                         value={template.backTitleText}
@@ -2920,7 +2835,7 @@ export function QrCodesPage() {
           </div>
         }
       />
-      <ErrorBanner message={error ?? actionError ?? imageError ?? fontError ?? groupError} />
+      <ErrorBanner message={error ?? actionError ?? fontError ?? groupError} />
       {notice && (
         <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           <span>{notice}</span>

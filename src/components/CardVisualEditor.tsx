@@ -29,6 +29,8 @@ import {
   BoxSelect,
   Expand,
   PenTool,
+  Printer,
+  Menu as MenuIcon,
   X,
   History as HistoryIcon,
   Eye,
@@ -347,10 +349,9 @@ export function CardVisualEditor({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const clipboardRef = useRef<TemplateObjectClipboard | null>(null);
   const menuTemplateInputRef = useRef<HTMLInputElement>(null);
-  const menuThemeInputRef = useRef<HTMLInputElement>(null);
   const menuImageInputRef = useRef<HTMLInputElement>(null);
   const menuReplaceInputRef = useRef<HTMLInputElement>(null);
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const bgInputRef = useRef<HTMLInputElement>(null);
   const backBgInputRef = useRef<HTMLInputElement>(null);
   const [side, setSide] = useState<'front' | 'back'>('front');
@@ -1585,7 +1586,7 @@ export function CardVisualEditor({
         if (event.key.toLowerCase() === 'k') {
           event.preventDefault();
           setDialog('search');
-          setOpenMenu(null);
+          setMenuOpen(false);
           return;
         }
         if (event.key === '+' || event.key === '=') {
@@ -4449,31 +4450,6 @@ export function CardVisualEditor({
       <Button variant="secondary" className="w-full" onClick={() => imageInputRef.current?.click()}>
         <ImageIcon className="h-4 w-4" aria-hidden /> Tambah gambar dari perangkat
       </Button>
-      <div className="rounded-xl bg-brand-50 p-3 ring-1 ring-brand-200">
-        <p className="mb-2 text-xs font-semibold text-brand-800">Tema latar kartu</p>
-        <input
-          ref={bgInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(event) => void handleThemeImage(event)}
-          aria-label="Pilih tema latar dari perangkat"
-        />
-        <Button
-          variant="secondary"
-          className="w-full"
-          onClick={() => bgInputRef.current?.click()}
-          disabled={bgBusy}
-        >
-          <ImageIcon className="h-4 w-4" aria-hidden />{' '}
-          {template.backgroundImageDataUrl ? 'Ganti tema dari perangkat' : 'Impor tema dari perangkat'}
-        </Button>
-        {bgBusy && <p className="mt-1 text-xs text-slate-500">Memproses gambar…</p>}
-        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
-          Jenis latar, preset gradasi, cara gambar mengisi, dan ketajaman diatur lengkap di tab Properti (ketuk area
-          kosong kanvas).
-        </p>
-      </div>
       {editorError && <p className="text-xs font-medium text-rose-600">{editorError}</p>}
       <div>
         <p className="mb-1.5 text-xs font-semibold text-slate-700">Tambah bentuk</p>
@@ -4680,7 +4656,6 @@ export function CardVisualEditor({
         { label: 'Ekspor template (JSON)', onClick: exportTemplateJson },
         { label: 'Impor template (JSON)…', onClick: () => menuTemplateInputRef.current?.click() },
         'sep',
-        { label: 'Impor tema latar dari perangkat…', onClick: () => menuThemeInputRef.current?.click() },
         { label: 'Tambah gambar dari perangkat…', onClick: () => menuImageInputRef.current?.click() }
       ]
     },
@@ -4754,7 +4729,6 @@ export function CardVisualEditor({
       items: [
         { label: 'Tambah teks bebas', onClick: addCustomText },
         { label: 'Tambah gambar dari perangkat…', onClick: () => menuImageInputRef.current?.click() },
-        { label: 'Impor tema latar…', onClick: () => menuThemeInputRef.current?.click() },
         'sep',
         ...(Object.entries(SHAPE_LABELS) as Array<[CardShapeType, string]>).map(([type, label]) => ({
           label: `Bentuk: ${label}`,
@@ -5129,66 +5103,68 @@ export function CardVisualEditor({
         <button type="button" onClick={toggleFullscreen} aria-label="Layar penuh" title="Layar penuh" className={toolBtn}>
           <Expand className="h-5 w-5" />
         </button>
+        <button
+          type="button"
+          onClick={() => setMenuOpen((value) => !value)}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-label="Menu editor"
+          title="Menu editor"
+          className={`${toolBtn} ${menuOpen ? 'bg-white/15 text-cyan-soft' : ''}`}
+        >
+          <MenuIcon className="h-5 w-5" />
+        </button>
+        <Button onClick={() => window.print()} className="ml-1 hidden sm:inline-flex">
+          <Printer className="h-4 w-4" aria-hidden /> Cetak
+        </Button>
+        <button type="button" onClick={() => window.print()} aria-label="Cetak" title="Cetak kartu" className={`${toolBtn} sm:hidden`}>
+          <Printer className="h-5 w-5" />
+        </button>
       </header>
-      <div
-        className="relative flex items-center gap-1 overflow-x-auto border-b border-white/10 bg-brand-950 px-2 py-1"
-        role="menubar"
-        aria-label="Menu editor"
-      >
-        <input
-          ref={menuTemplateInputRef}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          onChange={(event) => void importTemplateJson(event)}
-          aria-label="Impor template JSON"
-        />
-        <input
-          ref={menuThemeInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(event) => void handleThemeImage(event)}
-          aria-label="Impor tema latar dari menu"
-        />
-        <input
-          ref={menuImageInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(event) => void handleAddImage(event)}
-          aria-label="Tambah gambar dari menu"
-        />
-        <input
-          ref={menuReplaceInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(event) => {
-            if (menuSelImage) void handleReplaceImage(menuSelImage.id, event);
-          }}
-          aria-label="Ganti gambar dari menu"
-        />
-        {menus.map((menu) => (
-          <div key={menu.id} className={`relative shrink-0 ${openMenu === menu.id ? 'z-50' : 'z-10'}`}>
-            <button
-              type="button"
-              role="menuitem"
-              aria-haspopup="menu"
-              aria-expanded={openMenu === menu.id}
-              onClick={() => setOpenMenu(openMenu === menu.id ? null : menu.id)}
-              className={`rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition ${
-                openMenu === menu.id ? 'bg-white text-brand-900' : 'text-slate-200 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              {menu.label}
-            </button>
-            {openMenu === menu.id && (
-              <div
-                className="absolute top-full left-0 z-50 mt-1 min-w-56 rounded-xl bg-white p-1.5 text-slate-800 shadow-2xl ring-1 ring-slate-200"
-                role="menu"
-                aria-label={menu.label}
-              >
+      {menuOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Tutup menu"
+            className="fixed inset-0 z-[60] cursor-default bg-brand-950/40"
+            onClick={() => setMenuOpen(false)}
+          />
+          <div
+            className="fixed top-16 right-2 z-[65] max-h-[78vh] w-[min(88vw,320px)] overflow-y-auto rounded-2xl bg-white p-2 text-slate-800 shadow-2xl ring-1 ring-slate-200"
+            role="menu"
+            aria-label="Menu editor"
+          >
+            <input
+              ref={menuTemplateInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(event) => void importTemplateJson(event)}
+              aria-label="Impor template JSON"
+            />
+            <input
+              ref={menuImageInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => void handleAddImage(event)}
+              aria-label="Tambah gambar dari menu"
+            />
+            <input
+              ref={menuReplaceInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => {
+                if (menuSelImage) void handleReplaceImage(menuSelImage.id, event);
+              }}
+              aria-label="Ganti gambar dari menu"
+            />
+            {menus.map((menu) => (
+              <div key={menu.id} className="mb-1.5">
+                <p className="px-2 pt-1.5 pb-0.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                  {menu.label}
+                </p>
                 {menu.items.map((item, itemIdx) =>
                   item === 'sep' ? (
                     <div key={itemIdx} className="my-1 border-t border-slate-100" />
@@ -5200,7 +5176,7 @@ export function CardVisualEditor({
                       disabled={item.disabled}
                       onClick={() => {
                         item.onClick();
-                        setOpenMenu(null);
+                        setMenuOpen(false);
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
@@ -5213,20 +5189,10 @@ export function CardVisualEditor({
                   )
                 )}
               </div>
-            )}
+            ))}
           </div>
-        ))}
-        {openMenu && (
-          <button
-            type="button"
-            aria-label="Tutup menu"
-            className="fixed inset-0 z-40 cursor-default"
-            onClick={() => setOpenMenu(null)}
-          />
-        )}
-      </div>
-
-
+        </>
+      )}
       {dialog !== null && (
         <div
           className="fixed inset-0 z-[70] flex items-end justify-center bg-brand-950/60 p-3 sm:items-center"
