@@ -330,7 +330,11 @@ export function CardVisualEditor({
   const [labPalette, setLabPalette] = useState<string[]>([]);
   const smartAssetInputRef = useRef<HTMLInputElement>(null);
   const [focusMode, setFocusMode] = useState(false);
-  const [panelAutoHidden, setPanelAutoHidden] = useState(false);
+  const [panelAutoHidden, setPanelAutoHidden] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(max-width: 1023px)').matches || window.matchMedia('(pointer: coarse)').matches)
+  );
   const panelLastActivityRef = useRef(Date.now());
   const [showSafeArea, setShowSafeArea] = useState(false);
 
@@ -347,7 +351,7 @@ export function CardVisualEditor({
         window.matchMedia('(max-width: 1023px)').matches || window.matchMedia('(pointer: coarse)').matches;
       if (coarseOrNarrow && Date.now() - panelLastActivityRef.current > 3000) setPanelAutoHidden(true);
     }, 500);
-    markActivity();
+    panelLastActivityRef.current = Date.now();
     window.addEventListener('pointerdown', markActivity, { passive: true });
     window.addEventListener('keydown', markActivity);
     window.addEventListener('touchstart', markActivity, { passive: true });
