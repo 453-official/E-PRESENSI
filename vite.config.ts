@@ -45,7 +45,7 @@ export default defineConfig({
         display: 'standalone',
         // Rotasi otomatis: ikuti orientasi perangkat (HP/tablet boleh lanskap).
         orientation: 'any',
-        background_color: '#ffffff',
+        background_color: '#0a1533',
         theme_color: '#1e4fd6',
         icons: [
           { src: `${base}icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },

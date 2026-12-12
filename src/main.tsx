@@ -5,14 +5,9 @@ import App from './App';
 import './index.css';
 
 if ('serviceWorker' in navigator) {
-  const hadController = Boolean(navigator.serviceWorker.controller);
+  // registerType autoUpdate: plugin yang memuat ulang halaman SEKALI saat service
+  // worker baru aktif. Jangan tambah reload manual — itu menimbulkan kilat splash ganda.
   const update = registerSW({ immediate: true });
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
-    reloading = true;
-    window.location.reload();
-  });
   window.setInterval(() => {
     void update(true);
   }, 60_000);
