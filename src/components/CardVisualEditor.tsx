@@ -5114,12 +5114,9 @@ export function CardVisualEditor({
         >
           <MenuIcon className="h-5 w-5" />
         </button>
-        <Button onClick={() => window.print()} className="ml-1 hidden sm:inline-flex">
+        <Button onClick={() => window.print()} className="ml-1 inline-flex">
           <Printer className="h-4 w-4" aria-hidden /> Cetak
         </Button>
-        <button type="button" onClick={() => window.print()} aria-label="Cetak" title="Cetak kartu" className={`${toolBtn} sm:hidden`}>
-          <Printer className="h-5 w-5" />
-        </button>
       </header>
       {menuOpen && (
         <>
@@ -5661,7 +5658,7 @@ export function CardVisualEditor({
           </span>
         </section>
 
-        <div className="order-2 flex gap-1 border-t border-slate-200 bg-white px-3 py-2 lg:hidden" role="tablist" aria-label="Panel editor" style={{ display: focusMode ? 'none' : undefined }}>
+        <div className="order-4 flex gap-1 border-t border-slate-200 bg-white px-3 py-2 lg:hidden" role="tablist" aria-label="Panel editor" style={{ display: focusMode ? 'none' : undefined }}>
           {tabButton('properti', 'Properti', SlidersHorizontal)}
           {tabButton('layer', 'Layer', Layers)}
           {tabButton('aset', 'Aset', LayoutGrid)}

@@ -670,12 +670,9 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
         <button type="button" onClick={toggleFullscreen} aria-label="Layar penuh" title="Layar penuh" className={toolBtn}>
           <Expand className="h-5 w-5" />
         </button>
-        <Button onClick={() => window.print()} className="ml-1 hidden sm:inline-flex">
+        <Button onClick={() => window.print()} className="ml-1 inline-flex">
           <Printer className="h-4 w-4" aria-hidden /> Cetak
         </Button>
-        <button type="button" onClick={() => window.print()} aria-label="Cetak" title="Cetak piagam" className={`${toolBtn} sm:hidden`}>
-          <Printer className="h-5 w-5" />
-        </button>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[240px_minmax(0,1fr)_320px]">
@@ -824,7 +821,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           </div>
         </section>
 
-        <div className="order-2 flex gap-1 border-t border-slate-200 bg-white px-3 py-2 lg:hidden" role="tablist" aria-label="Panel editor sertifikat">
+        <div className="order-4 flex gap-1 border-t border-slate-200 bg-white px-3 py-2 lg:hidden" role="tablist" aria-label="Panel editor sertifikat">
           {tabButton('properti', 'Properti', SlidersHorizontal)}
           {tabButton('blok', 'Blok', Layers)}
         </div>
