@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MonitorSmartphone, School, ShieldCheck, UserRound } from 'lucide-react';
 import {
@@ -81,20 +81,23 @@ export function SettingsPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      try {
-        const entries = await getRecentActivity(20);
-        if (alive) setActivity(entries);
-      } catch {
-        // Log belum tersedia; bagian ini tetap kosong.
-      }
-    })();
-    return () => {
-      alive = false;
-    };
+  const loadActivity = useCallback(async () => {
+    try {
+      setActivity(await getRecentActivity(20));
+    } catch {
+      // Log belum tersedia; bagian ini tetap kosong.
+    }
   }, []);
+
+  // Log dimuat ulang setiap kali tab Sistem dibuka agar tidak basi.
+  useEffect(() => {
+    if (tab === 'sistem') void loadActivity();
+  }, [tab, loadActivity]);
+
+  const logActivity = async (action: string, detail?: string) => {
+    await recordActivity(action, detail);
+    await loadActivity();
+  };
 
   useEffect(() => {
     if (settings) {
@@ -169,7 +172,7 @@ export function SettingsPage() {
       anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setRestoreMsg(`Cadangan dibuat: ${data.students.length} siswa, ${data.teachers.length} guru.`);
-      void recordActivity('cadangan-diunduh', `${data.students.length} siswa, ${data.teachers.length} guru`);
+      void logActivity('cadangan-diunduh', `${data.students.length} siswa, ${data.teachers.length} guru`);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -201,7 +204,7 @@ export function SettingsPage() {
     setError(null);
     try {
       await restoreBackup(pendingBackup, (label) => setRestoreMsg(label));
-      void recordActivity('cadangan-dipulihkan');
+      void logActivity('cadangan-dipulihkan');
       setPendingBackup(null);
       await refresh();
       setRestoreMsg('Pemulihan selesai. Muat ulang aplikasi bila tampilan belum berubah.');
@@ -274,7 +277,7 @@ export function SettingsPage() {
         geofence_enabled: geoEnabled
       });
       await refresh();
-      void recordActivity(
+      void logActivity(
         'identitas-sekolah',
         `${schoolName.trim()}${geoEnabled ? ' (geofence aktif)' : ''}`
       );
@@ -306,7 +309,7 @@ export function SettingsPage() {
         geofence_enabled: geoEnabled
       });
       await refresh();
-      void recordActivity('logo-dihapus');
+      void logActivity('logo-dihapus');
       const { error: deleteError } = await requireSupabase()
         .storage.from(SCHOOL_ASSETS_BUCKET)
         .remove([SCHOOL_LOGO_PATH]);
