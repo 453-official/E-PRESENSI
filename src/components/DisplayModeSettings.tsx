@@ -1,52 +1,6 @@
-import type { LucideIcon } from 'lucide-react';
-import { Monitor, MonitorSmartphone, RotateCw, Smartphone, Tablet } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 import { Card } from './ui';
-import {
-  useDisplaySettings,
-  useEffectiveMode,
-  useEffectiveOrientation,
-  type DeviceMode
-} from '../lib/displayMode';
-
-const DEVICE_OPTIONS: Array<{ id: DeviceMode; label: string; hint: string; icon: LucideIcon }> = [
-  { id: 'auto', label: 'Otomatis', hint: 'Ikuti perangkat', icon: MonitorSmartphone },
-  { id: 'mobile', label: 'HP', hint: 'Drawer + navigasi bawah', icon: Smartphone },
-  { id: 'tablet', label: 'Tablet', hint: 'Sidebar ringkas', icon: Tablet },
-  { id: 'desktop', label: 'Desktop', icon: Monitor, hint: 'Sidebar penuh + topbar' }
-];
-
-
-function OptionTile({
-  active,
-  label,
-  hint,
-  icon: Icon,
-  onClick
-}: {
-  active: boolean;
-  label: string;
-  hint: string;
-  icon: LucideIcon;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      aria-label={label}
-      title={`${label} — ${hint}`}
-      className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-[11px] font-semibold transition-all duration-200 ${
-        active
-          ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30'
-          : 'bg-white/85 text-slate-600 ring-1 ring-slate-200 hover:-translate-y-0.5 hover:text-brand-800 hover:shadow-card hover:ring-brand-300'
-      }`}
-    >
-      <Icon className="h-6 w-6 shrink-0" aria-hidden />
-      <span className={active ? 'block leading-tight' : 'hidden'}>{label}</span>
-    </button>
-  );
-}
+import { useDisplaySettings, useEffectiveMode, useEffectiveOrientation } from '../lib/displayMode';
 
 /** Kartu pengaturan mode layar: perangkat (HP/Tablet/Desktop) dan orientasi (vertikal/horizontal). */
 export function DisplayModeSettings() {
@@ -58,43 +12,37 @@ export function DisplayModeSettings() {
     <Card>
       <h2 className="font-heading font-semibold text-slate-900">Mode Tampilan Layar</h2>
       <p className="mt-1 text-sm text-slate-500">
-        Aturan tampilan aplikasi ini. Mode **Otomatis** mengikuti perangkat yang digunakan — ubah kapan saja, langsung
-        berlaku tanpa memuat ulang.
+        Tampilan aplikasi selalu mengikuti perangkat yang sedang dipakai (HP, tablet, atau desktop) dan berputar
+        mengikuti sensor. Tidak perlu diatur manual.
       </p>
-      <p className="mt-2 text-xs font-semibold text-brand-700">
-        Saat ini: {effectiveMode === 'mobile' ? 'HP' : effectiveMode === 'tablet' ? 'Tablet' : 'Desktop'} ·{' '}
-        {effectiveOrientation === 'portrait' ? 'Vertikal' : 'Horizontal'} (mengikuti sensor perangkat)
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        <div className="rounded-2xl bg-brand-50 px-4 py-3 ring-1 ring-brand-200">
+          <p className="text-[11px] font-semibold tracking-wider text-brand-700 uppercase">Mode perangkat</p>
+          <p className="mt-0.5 text-sm font-semibold text-brand-900">
+            {effectiveMode === 'mobile' ? 'HP' : effectiveMode === 'tablet' ? 'Tablet' : 'Desktop'} (otomatis)
+          </p>
+        </div>
+        <div className="rounded-2xl bg-brand-50 px-4 py-3 ring-1 ring-brand-200">
+          <p className="text-[11px] font-semibold tracking-wider text-brand-700 uppercase">Orientasi</p>
+          <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-brand-900">
+            <RotateCw className="h-4 w-4" aria-hidden />
+            {effectiveOrientation === 'portrait' ? 'Vertikal' : 'Horizontal'} (sensor)
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-slate-500">
+        Jika aplikasi tidak ikut berputar, pastikan 'Putar otomatis' aktif di panel kontrol HP. Tata letak menyesuaikan
+        lebar layar secara otomatis.
       </p>
       {(settings.device !== 'auto' || settings.orientation !== 'auto') && (
         <button
           type="button"
           onClick={() => update({ device: 'auto', orientation: 'auto' })}
-          className="mt-2 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-100"
+          className="mt-3 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-100"
         >
           Kembalikan ke Otomatis (ikuti perangkat)
         </button>
       )}
-
-      <p className="mt-4 mb-1.5 text-xs font-semibold text-slate-700">Mode perangkat</p>
-      <div className="grid grid-cols-4 gap-2" role="tablist" aria-label="Mode perangkat">
-        {DEVICE_OPTIONS.map((option) => (
-          <OptionTile
-            key={option.id}
-            active={settings.device === option.id}
-            label={option.label}
-            hint={option.hint}
-            icon={option.icon}
-            onClick={() => update({ device: option.id })}
-          />
-        ))}
-      </div>
-
-      <p className="mt-4 mb-1.5 text-xs font-semibold text-slate-700">Orientasi layar</p>
-      <p className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-xs leading-relaxed text-brand-800 ring-1 ring-brand-200">
-        <RotateCw className="h-4 w-4 shrink-0" aria-hidden />
-        Mengikuti sensor HP (rotasi otomatis). Pastikan 'Putar otomatis' aktif di panel kontrol HP agar aplikasi ikut
-        berputar.
-      </p>
     </Card>
   );
 }

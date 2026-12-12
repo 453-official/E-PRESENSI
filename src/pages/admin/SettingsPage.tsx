@@ -497,27 +497,27 @@ export function SettingsPage() {
           <Card>
             <h2 className="font-semibold text-slate-900">Status sistem</h2>
             <dl className="mt-3 space-y-2 text-sm">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <dt className="text-slate-500">Koneksi</dt>
                 <dd><Badge tone={online ? 'success' : 'warning'}>{online ? 'Online' : 'Offline'}</Badge></dd>
               </div>
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <dt className="text-slate-500">Supabase</dt>
                 <dd><Badge tone={supabaseConfig.configured ? 'success' : 'danger'}>{supabaseConfig.configured ? 'Terhubung' : 'Belum diisi'}</Badge></dd>
               </div>
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <dt className="text-slate-500">Pendaftaran publik</dt>
                 <dd><Badge tone="success">Dinonaktifkan</Badge></dd>
               </div>
-              <div className="flex justify-between gap-4">
+              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
                 <dt className="text-slate-500">Zona waktu</dt>
                 <dd className="font-medium">{SCHOOL_TIME_ZONE}</dd>
               </div>
-              <div className="flex justify-between gap-4">
+              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
                 <dt className="text-slate-500">Akun</dt>
-                <dd className="text-right font-medium">{profile?.full_name}</dd>
+                <dd className="min-w-0 text-right font-medium break-words">{profile?.full_name}</dd>
               </div>
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <dt className="text-slate-500">Versi aplikasi</dt>
                 <dd className="font-mono text-xs font-medium">{APP_VERSION}</dd>
               </div>

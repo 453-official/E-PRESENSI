@@ -97,9 +97,8 @@ export function resolveMode(width: number, touch: boolean): EffectiveMode {
   return 'desktop';
 }
 
-/** Mode efektif: pilihan manual menang; 'auto' mengikuti perangkat yang digunakan. */
+/** Mode efektif: selalu mengikuti perangkat yang digunakan (override manual lama diabaikan). */
 export function useEffectiveMode(): EffectiveMode {
-  const [settings] = useDisplaySettings();
   const width = useViewportWidth();
   const [touch, setTouch] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
@@ -110,7 +109,6 @@ export function useEffectiveMode(): EffectiveMode {
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
-  if (settings.device !== 'auto') return settings.device;
   return resolveMode(width, touch);
 }
 

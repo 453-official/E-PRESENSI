@@ -142,11 +142,11 @@ export function AdminProfilePage({ embedded = false }: { embedded?: boolean } = 
         <Card>
           <h2 className="font-semibold text-slate-900">Data administrator</h2>
           <dl className="mt-3 space-y-2 text-sm">
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <dt className="text-slate-500">Peran</dt>
               <dd><Badge tone="info">Administrator</Badge></dd>
             </div>
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <dt className="text-slate-500">Status akun</dt>
               <dd>
                 <Badge tone={profile?.is_active ? 'success' : 'warning'}>
@@ -154,7 +154,7 @@ export function AdminProfilePage({ embedded = false }: { embedded?: boolean } = 
                 </Badge>
               </dd>
             </div>
-            <div className="flex justify-between gap-4">
+            <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
               <dt className="text-slate-500">Email login saat ini</dt>
               <dd className="break-all text-right">{activeEmail || '-'}</dd>
             </div>
