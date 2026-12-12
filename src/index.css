@@ -173,17 +173,18 @@ body.pdf-exporting .print-sheet-root {
  */
 .dark {
   color-scheme: dark;
-  --color-white: #111a30;
-  --color-slate-50: #0d1628;
-  --color-slate-100: #141f3a;
-  --color-slate-200: #21315a;
-  --color-slate-500: #9db0d6;
+  --color-white: #16223f;
+  --color-slate-50: #0f1a30;
+  --color-slate-100: #1b2947;
+  --color-slate-200: #2a3c68;
+  --color-slate-400: #a8badd;
+  --color-slate-500: #a9bde0;
   --color-slate-600: #b3c3e3;
   --color-slate-700: #c9d8f5;
   --color-slate-800: #dde8fb;
   --color-slate-900: #eef3ff;
-  --color-brand-50: #16223f;
-  --color-brand-100: #1c2c52;
+  --color-brand-50: #1d2c52;
+  --color-brand-100: #24365f;
 }
 
 .dark body {
@@ -200,4 +201,52 @@ body.pdf-exporting .print-sheet-root {
 .dark .text-brand-900,
 .dark .text-brand-950 {
   color: #bcd2fb !important;
+}
+
+/* Link biru brand diterangkan khusus untuk teks (latar tombol tetap). */
+.dark .text-brand-500,
+.dark .text-brand-600 {
+  color: #7db0ff !important;
+}
+
+/* Tint badge/banner digelapkan; teksnya diterangkan agar tetap kontras. */
+.dark {
+  --color-emerald-50: #0a2e22;
+  --color-amber-50: #332406;
+  --color-rose-50: #36121c;
+  --color-sky-50: #0b2a44;
+}
+
+.dark .text-emerald-700 {
+  color: #34d399 !important;
+}
+
+.dark .text-emerald-800 {
+  color: #6ee7b7 !important;
+}
+
+.dark .text-amber-700 {
+  color: #fbbf24 !important;
+}
+
+.dark .text-amber-800 {
+  color: #fcd34d !important;
+}
+
+.dark .text-rose-700 {
+  color: #fb7185 !important;
+}
+
+.dark .text-rose-800 {
+  color: #fda4af !important;
+}
+
+.dark .text-sky-800 {
+  color: #7dd3fc !important;
+}
+
+/* Placeholder & teks kecil redup tetap terbaca nyaman. */
+.dark ::placeholder {
+  color: #93a7cf !important;
+  opacity: 1;
 }
