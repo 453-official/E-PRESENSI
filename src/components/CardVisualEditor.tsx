@@ -57,6 +57,7 @@ import {
 import { imageFileToDataUrl, portraitFileToBlob, processImageDataUrl, type ImageRetouchOperation } from '../lib/cardImage';
 import { formatDateTimeJakarta } from '../lib/time';
 import { APP_VERSION } from '../lib/version';
+import { loadDisplaySettings, saveDisplaySettings, useDisplaySettings } from '../lib/displayMode';
 import { SCHOOL_ASSETS_BUCKET } from '../lib/school';
 import { errorMessage, requireSupabase } from '../lib/supabase';
 import { StudentCard, type CardPrintItem } from './StudentCard';
@@ -330,6 +331,7 @@ export function CardVisualEditor({
   const [labPalette, setLabPalette] = useState<string[]>([]);
   const smartAssetInputRef = useRef<HTMLInputElement>(null);
   const [focusMode, setFocusMode] = useState(false);
+  const [displaySettings, updateDisplay] = useDisplaySettings();
   const [panelAutoHidden, setPanelAutoHidden] = useState(
     () =>
       typeof window !== 'undefined' &&
@@ -2436,6 +2438,36 @@ export function CardVisualEditor({
       })
     });
   };
+
+  // Rotasi sensor: masuk editor berarti kunci orientasi manual dilepas (auto),
+  // kunci layar browser dibuka bila tersedia, dan kanvas me-refit saat perangkat berputar.
+  useEffect(() => {
+    const stored = loadDisplaySettings();
+    if (stored.orientation !== 'auto') {
+      saveDisplaySettings({ device: stored.device, orientation: 'auto' });
+    }
+    try {
+      screen.orientation?.unlock?.();
+    } catch {
+      // Tidak semua browser mendukung unlock; tidak fatal.
+    }
+    let wasLandscape = window.innerWidth >= window.innerHeight;
+    let refitTimer: number | null = null;
+    const onResize = () => {
+      const nowLandscape = window.innerWidth >= window.innerHeight;
+      if (nowLandscape === wasLandscape) return;
+      wasLandscape = nowLandscape;
+      if (refitTimer != null) window.clearTimeout(refitTimer);
+      refitTimer = window.setTimeout(() => fitView(), 150);
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      if (refitTimer != null) window.clearTimeout(refitTimer);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, [fitView]);
 
   /** Kontrol efek objek (bayangan & pendaran) untuk bentuk dan gambar. */
   const renderObjectEffects = (
@@ -4752,6 +4784,11 @@ export function CardVisualEditor({
         'sep',
         { label: 'Layar penuh', onClick: toggleFullscreen },
         { label: 'Mode fokus', checked: focusMode, onClick: () => setFocusMode((v) => !v) },
+        {
+          label: 'Rotasi sensor layar',
+          checked: displaySettings.orientation === 'auto',
+          onClick: () => updateDisplay({ orientation: 'auto' })
+        },
         'sep',
         { label: 'Tab Properti', checked: tab === 'properti', onClick: () => setTab('properti') },
         { label: 'Tab Layer', checked: tab === 'layer', onClick: () => setTab('layer') },
