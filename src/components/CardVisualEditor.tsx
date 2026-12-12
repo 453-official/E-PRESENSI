@@ -265,6 +265,9 @@ export function CardVisualEditor({
     committed: boolean;
   }>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const bgInputRef = useRef<HTMLInputElement>(null);
+  const [bgBusy, setBgBusy] = useState(false);
+  const [dropActive, setDropActive] = useState(false);
   const [tab, setTab] = useState<'properti' | 'layer' | 'tambah' | 'aset'>('properti');
   const [assetTab, setAssetTab] = useState<'template' | 'model' | 'siswa' | 'kelompok' | 'cetak'>('model');
   const [showGrid, setShowGrid] = useState(true);
@@ -1977,10 +1980,116 @@ export function CardVisualEditor({
     </div>
   );
 
+  /** Kontrol latar kartu: jenis, warna, tema gambar dari perangkat, cara mengisi, dan ketajaman. */
+  const renderBackgroundProps = () => (
+    <div className="space-y-3">
+      <Field label="Jenis latar kartu">
+        <SelectInput
+          value={template.backgroundStyle}
+          onChange={(event) =>
+            commitUpdate({ backgroundStyle: event.target.value as CardTemplate['backgroundStyle'] })
+          }
+        >
+          <option value="gradient">Gradasi dua warna</option>
+          <option value="solid">Warna polos</option>
+          <option value="image">Gambar dari perangkat</option>
+        </SelectInput>
+      </Field>
+      <Field label="Warna background utama">
+        <input
+          type="color"
+          value={template.backgroundColor}
+          onChange={(event) => commitUpdate({ backgroundColor: event.target.value })}
+          className="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+          aria-label="Warna background utama"
+        />
+      </Field>
+      {template.backgroundStyle === 'gradient' && (
+        <Field label="Warna background akhir">
+          <input
+            type="color"
+            value={template.backgroundGradientTo}
+            onChange={(event) => commitUpdate({ backgroundGradientTo: event.target.value })}
+            className="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+            aria-label="Warna background akhir"
+          />
+        </Field>
+      )}
+      <input
+        ref={bgInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => void handleThemeImage(event)}
+        aria-label="Pilih tema latar dari perangkat"
+      />
+      <Button
+        variant="secondary"
+        className="w-full"
+        onClick={() => bgInputRef.current?.click()}
+        disabled={bgBusy}
+      >
+        <ImageIcon className="h-4 w-4" aria-hidden />{' '}
+        {template.backgroundImageDataUrl ? 'Ganti tema dari perangkat' : 'Impor tema dari perangkat'}
+      </Button>
+      {bgBusy && <p className="text-xs text-slate-500">Memproses gambar…</p>}
+      {template.backgroundImageDataUrl && (
+        <div className="flex items-center gap-2">
+          <img
+            src={template.backgroundImageDataUrl}
+            alt="Pratinjau tema latar"
+            className="h-12 w-16 rounded border border-slate-200 object-cover"
+          />
+          <Button variant="secondary" onClick={() => commitUpdate({ backgroundImageDataUrl: null })}>
+            Hapus tema
+          </Button>
+        </div>
+      )}
+      {(template.backgroundStyle === 'image' || template.backgroundImageDataUrl) && (
+        <>
+          <Field label="Cara gambar mengisi kartu">
+            <SelectInput
+              value={template.backgroundImageFit}
+              onChange={(event) =>
+                commitUpdate({ backgroundImageFit: event.target.value as CardTemplate['backgroundImageFit'] })
+              }
+            >
+              <option value="cover">Penuh (crop)</option>
+              <option value="contain">Sesuai (tanpa crop)</option>
+              <option value="stretch">Regangkan</option>
+            </SelectInput>
+          </Field>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-slate-700">Ketajaman gambar</p>
+            <div className="flex items-center gap-2">
+              <input
+                type="range"
+                min={5}
+                max={100}
+                step={5}
+                value={Math.round(template.backgroundImageOpacity * 100)}
+                onChange={(event) => commitUpdate({ backgroundImageOpacity: Number(event.target.value) / 100 })}
+                className="flex-1 accent-brand-700"
+                aria-label="Ketajaman gambar tema"
+              />
+              <span className="w-10 text-xs font-semibold text-slate-600">
+                {Math.round(template.backgroundImageOpacity * 100)}%
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   const renderProps = () => {
     if (!selectedDef) {
       return (
         <div className="space-y-3 text-sm text-slate-600">
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-slate-700">Latar kartu</p>
+            {renderBackgroundProps()}
+          </div>
           <p>
             Ketuk objek pada kanvas atau daftar <strong>Layer</strong> untuk mulai mengedit.
           </p>
@@ -2131,10 +2240,7 @@ export function CardVisualEditor({
     setSelectedIds([`image:${copy.id}`]);
   };
 
-  const handleAddImage = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  const addImageFromFile = async (file: File) => {
     setEditorError(null);
     try {
       const dataUrl = await imageFileToDataUrl(file);
@@ -2159,6 +2265,48 @@ export function CardVisualEditor({
       setEditorError(errorMessage(caught));
     }
   };
+
+  const handleAddImage = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) await addImageFromFile(file);
+  };
+
+  /** Impor gambar dari perangkat sebagai tema latar kartu (depan), langsung terlihat di kanvas. */
+  const handleThemeImage = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setEditorError(null);
+    setBgBusy(true);
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      const keepingOpacity = template.backgroundStyle === 'image' && template.backgroundImageDataUrl;
+      commitUpdate({
+        backgroundImageDataUrl: dataUrl,
+        backgroundStyle: 'image',
+        backgroundImageOpacity: keepingOpacity ? template.backgroundImageOpacity : 1
+      });
+    } catch (caught) {
+      setEditorError(errorMessage(caught));
+    } finally {
+      setBgBusy(false);
+    }
+  };
+
+  // Tempel gambar dari clipboard langsung menjadi objek gambar (abaikan saat sedang mengetik di kolom teks).
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      const file = Array.from(event.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'));
+      if (!file) return;
+      event.preventDefault();
+      void addImageFromFile(file);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  });
 
   const handleReplaceImage = async (imageId: string, event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -2392,6 +2540,10 @@ export function CardVisualEditor({
       <Button variant="secondary" className="w-full" onClick={() => imageInputRef.current?.click()}>
         <ImageIcon className="h-4 w-4" aria-hidden /> Tambah gambar dari perangkat
       </Button>
+      <div className="rounded-xl bg-brand-50 p-3 ring-1 ring-brand-200">
+        <p className="mb-2 text-xs font-semibold text-brand-800">Tema latar kartu</p>
+        {renderBackgroundProps()}
+      </div>
       {editorError && <p className="text-xs font-medium text-rose-600">{editorError}</p>}
       <div>
         <p className="mb-1.5 text-xs font-semibold text-slate-700">Tambah bentuk</p>
@@ -2415,7 +2567,7 @@ export function CardVisualEditor({
       </div>
       <p className="text-xs leading-relaxed text-slate-500">
         Teks bebas bisa digeser, diputar, dan diatur font/warnanya langsung di kanvas. Gunakan untuk label tambahan,
-        keterangan, atau catatan apa pun di atas kartu.
+        keterangan, atau catatan apa pun di atas kartu. Gambar juga bisa diseret ke kanvas (drag-and-drop) atau ditempel dari clipboard.
       </p>
       {defs.filter((def) => def.canToggle && !def.visible).length > 0 && (
         <div>
@@ -2554,7 +2706,30 @@ export function CardVisualEditor({
             const factor = Math.exp(-event.deltaY * 0.001);
             zoomAt(event.clientX, event.clientY, zoom * factor);
           }}
+          onDragOver={(event) => {
+            if (event.dataTransfer.types.includes('Files')) {
+              event.preventDefault();
+              setDropActive(true);
+            }
+          }}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropActive(false);
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDropActive(false);
+            const file = event.dataTransfer.files?.[0];
+            if (file) void addImageFromFile(file);
+          }}
         >
+          {dropActive && (
+            <div
+              className="pointer-events-none absolute inset-3 z-40 flex items-center justify-center rounded-2xl border-2 border-dashed border-cyan-300 bg-brand-950/70 text-sm font-semibold text-cyan-100"
+              aria-hidden
+            >
+              Lepaskan gambar untuk menambahkan ke kartu
+            </div>
+          )}
           {showGrid && (
             <>
               <div
