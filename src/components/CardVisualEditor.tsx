@@ -71,6 +71,7 @@ import {
   CARD_IMAGE_FILTER_PRESETS,
   CARD_GRADIENT_PRESETS,
   type ObjectFxFields,
+  normalizeCardTemplate,
   freeObjectZ,
   groupTemplateObjects,
   ungroupTemplateObjects,
@@ -310,6 +311,11 @@ export function CardVisualEditor({
   }>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const clipboardRef = useRef<TemplateObjectClipboard | null>(null);
+  const menuTemplateInputRef = useRef<HTMLInputElement>(null);
+  const menuThemeInputRef = useRef<HTMLInputElement>(null);
+  const menuImageInputRef = useRef<HTMLInputElement>(null);
+  const menuReplaceInputRef = useRef<HTMLInputElement>(null);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const bgInputRef = useRef<HTMLInputElement>(null);
   const backBgInputRef = useRef<HTMLInputElement>(null);
   const [side, setSide] = useState<'front' | 'back'>('front');
@@ -1386,6 +1392,28 @@ export function CardVisualEditor({
       if (event.key === 'Escape') {
         setMarquee(null);
         return;
+      }
+      if (event.ctrlKey || event.metaKey) {
+        if (event.key === '+' || event.key === '=') {
+          event.preventDefault();
+          zoomCenter(1.2);
+          return;
+        }
+        if (event.key === '-') {
+          event.preventDefault();
+          zoomCenter(0.8);
+          return;
+        }
+        if (event.key === '0') {
+          event.preventDefault();
+          fitView();
+          return;
+        }
+        if (event.key === '1') {
+          event.preventDefault();
+          setZoom(1);
+          return;
+        }
       }
       if (side !== 'back' && (event.ctrlKey || event.metaKey)) {
         const keyName = event.key.toLowerCase();
@@ -3995,6 +4023,369 @@ export function CardVisualEditor({
     </button>
   );
 
+  const exportTemplateJson = () => {
+    const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchorEl = document.createElement('a');
+    anchorEl.href = url;
+    anchorEl.download = 'template-kartu.json';
+    anchorEl.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const importTemplateJson = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text()) as Partial<CardTemplate>;
+      commitUpdate(normalizeCardTemplate(parsed));
+      setSelectedIds([]);
+    } catch {
+      setEditorError('Berkas template tidak valid.');
+    }
+  };
+
+  const deleteSelectedObjects = () => {
+    const deletable = selectedIds.filter(
+      (id) => id.startsWith('custom:') || id.startsWith('shape:') || id.startsWith('image:') || id.startsWith('stroke:')
+    );
+    if (deletable.length === 0) return;
+    commitUpdate(removeTemplateObjects(template, deletable));
+    setSelectedIds([]);
+  };
+
+  type MenuEntry =
+    | { label: string; shortcut?: string; checked?: boolean; disabled?: boolean; onClick: () => void }
+    | 'sep';
+
+  const menuSelImage =
+    selectedDef?.kind === 'image'
+      ? (template.images ?? []).find((item) => `image:${item.id}` === selectedDef.id)
+      : undefined;
+  const menuSelCustom =
+    selectedDef?.kind === 'custom'
+      ? (template.customTexts ?? []).find((item) => `custom:${item.id}` === selectedDef.id)
+      : undefined;
+  const menuSelShape =
+    selectedDef?.kind === 'shape'
+      ? (template.shapes ?? []).find((item) => `shape:${item.id}` === selectedDef.id)
+      : undefined;
+  const menuFxTarget = menuSelShape ?? menuSelImage;
+  const applyMenuFx = (fields: Partial<ObjectFxFields>) => {
+    if (menuSelShape) commitUpdate(patchShape(menuSelShape.id, fields as Partial<CardShapeItem>));
+    else if (menuSelImage) commitUpdate(patchImage(menuSelImage.id, fields as Partial<CardImageItem>));
+  };
+  const menuFreeSelected =
+    selected && selectedIds.length === 1 && ['custom:', 'shape:', 'image:', 'stroke:'].some((p) => selected.startsWith(p))
+      ? selected
+      : null;
+  const hasDeletable = selectedIds.some(
+    (id) => id.startsWith('custom:') || id.startsWith('shape:') || id.startsWith('image:') || id.startsWith('stroke:')
+  );
+
+  const menus: Array<{ id: string; label: string; items: MenuEntry[] }> = [
+    {
+      id: 'file',
+      label: 'File',
+      items: [
+        { label: 'Ekspor template (JSON)', onClick: exportTemplateJson },
+        { label: 'Impor template (JSON)…', onClick: () => menuTemplateInputRef.current?.click() },
+        'sep',
+        { label: 'Impor tema latar dari perangkat…', onClick: () => menuThemeInputRef.current?.click() },
+        { label: 'Tambah gambar dari perangkat…', onClick: () => menuImageInputRef.current?.click() }
+      ]
+    },
+    {
+      id: 'edit',
+      label: 'Edit',
+      items: [
+        { label: 'Urungkan', shortcut: 'Ctrl+Z', disabled: past.length === 0, onClick: undo },
+        { label: 'Ulangi', shortcut: 'Ctrl+Shift+Z', disabled: future.length === 0, onClick: redo },
+        'sep',
+        {
+          label: 'Salin',
+          shortcut: 'Ctrl+C',
+          disabled: selectedIds.length === 0,
+          onClick: () => {
+            copySelectedObjects(false);
+          }
+        },
+        {
+          label: 'Potong',
+          shortcut: 'Ctrl+X',
+          disabled: selectedIds.length === 0,
+          onClick: () => {
+            copySelectedObjects(true);
+          }
+        },
+        { label: 'Tempel', shortcut: 'Ctrl+V', disabled: !clipboardRef.current, onClick: pasteCopiedObjects },
+        {
+          label: 'Duplikat',
+          shortcut: 'Ctrl+D',
+          disabled: selectedIds.length === 0,
+          onClick: () => {
+            if (copySelectedObjects(false)) pasteCopiedObjects();
+          }
+        },
+        'sep',
+        { label: 'Hapus terpilih', shortcut: 'Delete', disabled: !hasDeletable, onClick: deleteSelectedObjects }
+      ]
+    },
+    {
+      id: 'view',
+      label: 'View',
+      items: [
+        { label: 'Pas ke layar', shortcut: 'Ctrl+0', onClick: fitView },
+        { label: 'Zoom 100%', shortcut: 'Ctrl+1', onClick: () => setZoom(1) },
+        { label: 'Perbesar', shortcut: 'Ctrl++', onClick: () => zoomCenter(1.2) },
+        { label: 'Perkecil', shortcut: 'Ctrl+−', onClick: () => zoomCenter(0.8) },
+        'sep',
+        { label: 'Grid pembantu', checked: showGrid, onClick: () => setShowGrid((v) => !v) },
+        { label: 'Magnet snap', checked: snapOn, onClick: () => setSnapOn((v) => !v) },
+        'sep',
+        { label: 'Layar penuh', onClick: toggleFullscreen },
+        'sep',
+        { label: 'Tab Properti', checked: tab === 'properti', onClick: () => setTab('properti') },
+        { label: 'Tab Layer', checked: tab === 'layer', onClick: () => setTab('layer') },
+        { label: 'Tab Aset', checked: tab === 'aset', onClick: () => setTab('aset') },
+        { label: 'Tab Tambah', checked: tab === 'tambah', onClick: () => setTab('tambah') },
+        { label: 'Tab Riwayat', checked: tab === 'riwayat', onClick: () => setTab('riwayat') }
+      ]
+    },
+    {
+      id: 'insert',
+      label: 'Insert',
+      items: [
+        { label: 'Tambah teks bebas', onClick: addCustomText },
+        { label: 'Tambah gambar dari perangkat…', onClick: () => menuImageInputRef.current?.click() },
+        { label: 'Impor tema latar…', onClick: () => menuThemeInputRef.current?.click() },
+        'sep',
+        ...(Object.entries(SHAPE_LABELS) as Array<[CardShapeType, string]>).map(([type, label]) => ({
+          label: `Bentuk: ${label}`,
+          onClick: () => addShape(type)
+        }))
+      ]
+    },
+    {
+      id: 'arrange',
+      label: 'Arrange',
+      items: [
+        {
+          label: 'Ratakan ke kartu: kiri',
+          disabled: !selectedDef || !['custom', 'shape', 'photo', 'image'].includes(selectedDef.kind),
+          onClick: () => alignSelected('left')
+        },
+        {
+          label: 'Ratakan ke kartu: tengah ×',
+          disabled: !selectedDef || !['custom', 'shape', 'photo', 'image'].includes(selectedDef.kind),
+          onClick: () => alignSelected('centerH')
+        },
+        {
+          label: 'Ratakan ke kartu: kanan',
+          disabled: !selectedDef || !['custom', 'shape', 'photo', 'image'].includes(selectedDef.kind),
+          onClick: () => alignSelected('right')
+        },
+        {
+          label: 'Ratakan ke kartu: atas',
+          disabled: !selectedDef || !['custom', 'shape', 'photo', 'image'].includes(selectedDef.kind),
+          onClick: () => alignSelected('top')
+        },
+        {
+          label: 'Ratakan ke kartu: tengah Y',
+          disabled: !selectedDef || !['custom', 'shape', 'photo', 'image'].includes(selectedDef.kind),
+          onClick: () => alignSelected('centerV')
+        },
+        {
+          label: 'Ratakan ke kartu: bawah',
+          disabled: !selectedDef || !['custom', 'shape', 'photo', 'image'].includes(selectedDef.kind),
+          onClick: () => alignSelected('bottom')
+        },
+        'sep',
+        {
+          label: 'Sebar horizontal',
+          disabled: selectedIds.length < 3,
+          onClick: () => distributeSelected('x')
+        },
+        {
+          label: 'Sebar vertikal',
+          disabled: selectedIds.length < 3,
+          onClick: () => distributeSelected('y')
+        },
+        'sep',
+        {
+          label: 'Naikkan layer',
+          shortcut: 'Panel Layer',
+          disabled: !menuFreeSelected,
+          onClick: () => {
+            if (menuFreeSelected) moveFreeObject(menuFreeSelected, 1);
+          }
+        },
+        {
+          label: 'Turunkan layer',
+          disabled: !menuFreeSelected,
+          onClick: () => {
+            if (menuFreeSelected) moveFreeObject(menuFreeSelected, -1);
+          }
+        },
+        'sep',
+        { label: 'Grupkan', shortcut: 'Ctrl+G', disabled: selectedIds.length < 2, onClick: groupSelectedObjects },
+        { label: 'Lepas grup', shortcut: 'Ctrl+Shift+G', onClick: ungroupSelectedObjects }
+      ]
+    },
+    {
+      id: 'select',
+      label: 'Select',
+      items: [
+        {
+          label: 'Pilih semua',
+          shortcut: 'Ctrl+A',
+          onClick: () => setSelectedIds(defs.filter((def) => def.visible).map((def) => def.id))
+        },
+        { label: 'Alat pilih', checked: toolMode === 'select', onClick: () => setToolMode('select') },
+        { label: 'Pilih area', checked: toolMode === 'marquee', onClick: () => setToolMode('marquee') },
+        'sep',
+        { label: 'Batalkan pilihan', disabled: selectedIds.length === 0, onClick: () => setSelectedIds([]) }
+      ]
+    },
+    {
+      id: 'image',
+      label: 'Image',
+      items: [
+        {
+          label: 'Ganti gambar…',
+          disabled: !menuSelImage,
+          onClick: () => menuReplaceInputRef.current?.click()
+        },
+        'sep',
+        ...CARD_IMAGE_FILTER_PRESETS.filter((preset) =>
+          ['normal', 'grayscale', 'sepia', 'vintage', 'invert'].includes(preset.id)
+        ).map((preset) => ({
+          label: `Filter: ${preset.label}`,
+          disabled: !menuSelImage,
+          checked: menuSelImage
+            ? Object.entries(preset.patch).every(
+                ([key, value]) => (menuSelImage as unknown as Record<string, unknown>)[key] === value
+              )
+            : false,
+          onClick: () => {
+            if (menuSelImage) commitUpdate(patchImage(menuSelImage.id, { ...preset.patch }));
+          }
+        })),
+        'sep',
+        {
+          label: menuSelImage?.maskEnabled ? 'Nonaktifkan mask' : 'Aktifkan mask',
+          disabled: !menuSelImage?.maskDataUrl,
+          onClick: () => {
+            if (menuSelImage) commitUpdate(patchImage(menuSelImage.id, { maskEnabled: !menuSelImage.maskEnabled }));
+          }
+        },
+        {
+          label: 'Hapus mask',
+          disabled: !menuSelImage?.maskDataUrl,
+          onClick: () => {
+            if (menuSelImage) {
+              commitUpdate(patchImage(menuSelImage.id, { maskDataUrl: undefined, maskEnabled: false }));
+              setLabMaskPreview(null);
+              labCanvasRef.current = null;
+              labSourceRef.current = '';
+            }
+          }
+        },
+        {
+          label: 'Buka Background Lab',
+          disabled: !menuSelImage,
+          onClick: () => setTab('properti')
+        }
+      ]
+    },
+    {
+      id: 'text',
+      label: 'Text',
+      items: [
+        {
+          label: 'Tebal',
+          checked: !!menuSelCustom?.bold,
+          disabled: !menuSelCustom,
+          onClick: () => {
+            if (menuSelCustom) commitUpdate(patchCustom(menuSelCustom.id, { bold: !menuSelCustom.bold }));
+          }
+        },
+        {
+          label: 'Miring',
+          checked: !!menuSelCustom?.italic,
+          disabled: !menuSelCustom,
+          onClick: () => {
+            if (menuSelCustom) commitUpdate(patchCustom(menuSelCustom.id, { italic: !menuSelCustom.italic }));
+          }
+        },
+        {
+          label: 'Coret',
+          checked: !!menuSelCustom?.strike,
+          disabled: !menuSelCustom,
+          onClick: () => {
+            if (menuSelCustom) commitUpdate(patchCustom(menuSelCustom.id, { strike: !menuSelCustom.strike }));
+          }
+        },
+        {
+          label: 'Vertikal',
+          checked: !!menuSelCustom?.vertical,
+          disabled: !menuSelCustom,
+          onClick: () => {
+            if (menuSelCustom) commitUpdate(patchCustom(menuSelCustom.id, { vertical: !menuSelCustom.vertical }));
+          }
+        }
+      ]
+    },
+    {
+      id: 'effects',
+      label: 'Effects',
+      items: [
+        {
+          label: 'Bayangan jatuh',
+          checked: (menuFxTarget?.fxShadowBlur ?? 0) > 0,
+          disabled: !menuFxTarget,
+          onClick: () => applyMenuFx({ fxShadowBlur: (menuFxTarget?.fxShadowBlur ?? 0) > 0 ? 0 : 1.5 })
+        },
+        {
+          label: 'Pendaran (glow)',
+          checked: (menuFxTarget?.fxGlowBlur ?? 0) > 0,
+          disabled: !menuFxTarget,
+          onClick: () => applyMenuFx({ fxGlowBlur: (menuFxTarget?.fxGlowBlur ?? 0) > 0 ? 0 : 3 })
+        },
+        {
+          label: 'Atur ulang efek',
+          disabled: !menuFxTarget,
+          onClick: () => applyMenuFx({ fxShadowBlur: 0, fxGlowBlur: 0 })
+        }
+      ]
+    },
+    {
+      id: 'layers',
+      label: 'Layers',
+      items: [
+        { label: 'Buka panel Layer', onClick: () => setTab('layer') },
+        {
+          label: 'Naikkan layer terpilih',
+          disabled: !menuFreeSelected,
+          onClick: () => {
+            if (menuFreeSelected) moveFreeObject(menuFreeSelected, 1);
+          }
+        },
+        {
+          label: 'Turunkan layer terpilih',
+          disabled: !menuFreeSelected,
+          onClick: () => {
+            if (menuFreeSelected) moveFreeObject(menuFreeSelected, -1);
+          }
+        },
+        'sep',
+        { label: 'Grupkan', shortcut: 'Ctrl+G', disabled: selectedIds.length < 2, onClick: groupSelectedObjects },
+        { label: 'Lepas grup', shortcut: 'Ctrl+Shift+G', onClick: ungroupSelectedObjects }
+      ]
+    }
+  ];
+
   return (
     <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-brand-950 text-white">
       <header className="flex items-center gap-1.5 overflow-x-auto border-b border-white/10 bg-brand-900 px-3 py-2 sm:gap-2 sm:px-4">
@@ -4104,6 +4495,102 @@ export function CardVisualEditor({
           <Expand className="h-5 w-5" />
         </button>
       </header>
+      <div
+        className="relative flex items-center gap-1 overflow-x-auto border-b border-white/10 bg-brand-950 px-2 py-1"
+        role="menubar"
+        aria-label="Menu editor"
+      >
+        <input
+          ref={menuTemplateInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(event) => void importTemplateJson(event)}
+          aria-label="Impor template JSON"
+        />
+        <input
+          ref={menuThemeInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(event) => void handleThemeImage(event)}
+          aria-label="Impor tema latar dari menu"
+        />
+        <input
+          ref={menuImageInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(event) => void handleAddImage(event)}
+          aria-label="Tambah gambar dari menu"
+        />
+        <input
+          ref={menuReplaceInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(event) => {
+            if (menuSelImage) void handleReplaceImage(menuSelImage.id, event);
+          }}
+          aria-label="Ganti gambar dari menu"
+        />
+        {menus.map((menu) => (
+          <div key={menu.id} className={`relative shrink-0 ${openMenu === menu.id ? 'z-50' : 'z-10'}`}>
+            <button
+              type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === menu.id}
+              onClick={() => setOpenMenu(openMenu === menu.id ? null : menu.id)}
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition ${
+                openMenu === menu.id ? 'bg-white text-brand-900' : 'text-slate-200 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {menu.label}
+            </button>
+            {openMenu === menu.id && (
+              <div
+                className="absolute top-full left-0 z-50 mt-1 min-w-56 rounded-xl bg-white p-1.5 text-slate-800 shadow-2xl ring-1 ring-slate-200"
+                role="menu"
+                aria-label={menu.label}
+              >
+                {menu.items.map((item, itemIdx) =>
+                  item === 'sep' ? (
+                    <div key={itemIdx} className="my-1 border-t border-slate-100" />
+                  ) : (
+                    <button
+                      key={itemIdx}
+                      type="button"
+                      role="menuitem"
+                      disabled={item.disabled}
+                      onClick={() => {
+                        item.onClick();
+                        setOpenMenu(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <span className="w-4 shrink-0 text-center font-bold text-brand-700">
+                        {item.checked ? '✓' : ''}
+                      </span>
+                      <span className="flex-1">{item.label}</span>
+                      {item.shortcut && <span className="text-[10px] text-slate-400">{item.shortcut}</span>}
+                    </button>
+                  )
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+        {openMenu && (
+          <button
+            type="button"
+            aria-label="Tutup menu"
+            className="fixed inset-0 z-40 cursor-default"
+            onClick={() => setOpenMenu(null)}
+          />
+        )}
+      </div>
+
 
       <div
         className={`flex min-h-0 flex-1 flex-col lg:grid ${

@@ -318,7 +318,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
               />
             ); })()}
-            {template.showNis && (() => { const s = styleOf('nis'); return (
+            {template.showNis && student.nis && (() => { const s = styleOf('nis'); return (
               <FittingText
                 text={`NIS: ${student.nis}`}
                 dataObj="nis"

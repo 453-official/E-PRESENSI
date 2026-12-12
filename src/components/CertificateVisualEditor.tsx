@@ -18,14 +18,13 @@ import {
   Maximize,
   Minus,
   Plus,
-  Printer,
   Redo2,
   RotateCw,
   SlidersHorizontal,
   Undo2
 } from 'lucide-react';
 import { CertificateSheet, type CertificateSheetProps } from './CertificateSheet';
-import { Button, Field, SelectInput, TextInput } from './ui';
+import { Field, SelectInput, TextInput } from './ui';
 import {
   CERT_BLOCKS,
   CERT_SIZES,
@@ -669,12 +668,6 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
         </span>
         <button type="button" onClick={toggleFullscreen} aria-label="Layar penuh" title="Layar penuh" className={toolBtn}>
           <Expand className="h-5 w-5" />
-        </button>
-        <Button onClick={() => window.print()} className="ml-1 hidden sm:inline-flex">
-          <Printer className="h-4 w-4" aria-hidden /> Cetak
-        </Button>
-        <button type="button" onClick={() => window.print()} aria-label="Cetak" title="Cetak piagam" className={`${toolBtn} sm:hidden`}>
-          <Printer className="h-5 w-5" />
         </button>
       </header>
 
