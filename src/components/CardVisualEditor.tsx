@@ -45,6 +45,7 @@ import { imageFileToDataUrl, portraitFileToBlob } from '../lib/cardImage';
 import { SCHOOL_ASSETS_BUCKET } from '../lib/school';
 import { errorMessage, requireSupabase } from '../lib/supabase';
 import { StudentCard, type CardPrintItem } from './StudentCard';
+import { StudentCardBack } from './StudentCardBack';
 import { Badge, Button, Field, SelectInput, TextInput } from './ui';
 import {
   CARD_FONTS,
@@ -266,6 +267,8 @@ export function CardVisualEditor({
   }>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const bgInputRef = useRef<HTMLInputElement>(null);
+  const backBgInputRef = useRef<HTMLInputElement>(null);
+  const [side, setSide] = useState<'front' | 'back'>('front');
   const [bgBusy, setBgBusy] = useState(false);
   const [dropActive, setDropActive] = useState(false);
   const [tab, setTab] = useState<'properti' | 'layer' | 'tambah' | 'aset'>('properti');
@@ -1153,6 +1156,35 @@ export function CardVisualEditor({
   const rotateWholeCard = (turns: 1 | 3) => {
     commitUpdate(rotateCardTemplate(template, turns));
     setSelectedIds([]);
+  };
+
+  /** Beralih sisi kartu di kanvas; sisi belakang berlayout tetap sehingga seleksi objek dan kuas dinonaktifkan. */
+  const switchSide = (next: 'front' | 'back') => {
+    setSide(next);
+    setSelectedIds([]);
+    setInlineEdit(null);
+    if (next === 'back') setToolMode('select');
+  };
+
+  const handleBackThemeImage = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setEditorError(null);
+    setBgBusy(true);
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      const keepingOpacity = template.backBackgroundStyle === 'image' && template.backBackgroundImageDataUrl;
+      commitUpdate({
+        backBackgroundImageDataUrl: dataUrl,
+        backBackgroundStyle: 'image',
+        backBackgroundImageOpacity: keepingOpacity ? template.backBackgroundImageOpacity : 1
+      });
+    } catch (caught) {
+      setEditorError(errorMessage(caught));
+    } finally {
+      setBgBusy(false);
+    }
   };
 
   const toolBtn =
@@ -2082,14 +2114,186 @@ export function CardVisualEditor({
     </div>
   );
 
+  /** Kontrol sisi belakang kartu: mode cetak, latar/tema, teks, dan elemen yang tampil. */
+  const renderBackProps = () => (
+    <div className="space-y-3">
+      <Field label="Sisi yang dicetak" hint="Sisi belakang hanya tercetak bila mode bolak-balik aktif.">
+        <SelectInput
+          value={template.printMode}
+          onChange={(event) => commitUpdate({ printMode: event.target.value as CardTemplate['printMode'] })}
+        >
+          <option value="front">Satu sisi (depan saja)</option>
+          <option value="front-back">Bolak-balik (depan + belakang)</option>
+        </SelectInput>
+      </Field>
+      <Field label="Jenis background belakang">
+        <SelectInput
+          value={template.backBackgroundStyle}
+          onChange={(event) =>
+            commitUpdate({ backBackgroundStyle: event.target.value as CardTemplate['backBackgroundStyle'] })
+          }
+        >
+          <option value="gradient">Gradasi dua warna</option>
+          <option value="solid">Warna polos</option>
+          <option value="image">Gambar dari perangkat</option>
+        </SelectInput>
+      </Field>
+      <Field label="Warna background belakang">
+        <input
+          type="color"
+          value={template.backBackgroundColor}
+          onChange={(event) => commitUpdate({ backBackgroundColor: event.target.value })}
+          className="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+          aria-label="Warna background belakang"
+        />
+      </Field>
+      {template.backBackgroundStyle === 'gradient' && (
+        <Field label="Warna akhir belakang">
+          <input
+            type="color"
+            value={template.backBackgroundGradientTo}
+            onChange={(event) => commitUpdate({ backBackgroundGradientTo: event.target.value })}
+            className="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+            aria-label="Warna akhir belakang"
+          />
+        </Field>
+      )}
+      <input
+        ref={backBgInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => void handleBackThemeImage(event)}
+        aria-label="Pilih tema latar belakang dari perangkat"
+      />
+      <Button
+        variant="secondary"
+        className="w-full"
+        onClick={() => backBgInputRef.current?.click()}
+        disabled={bgBusy}
+      >
+        <ImageIcon className="h-4 w-4" aria-hidden />{' '}
+        {template.backBackgroundImageDataUrl ? 'Ganti tema belakang dari perangkat' : 'Impor tema belakang dari perangkat'}
+      </Button>
+      {bgBusy && <p className="text-xs text-slate-500">Memproses gambar…</p>}
+      {template.backBackgroundImageDataUrl && (
+        <div className="flex items-center gap-2">
+          <img
+            src={template.backBackgroundImageDataUrl}
+            alt="Pratinjau tema latar belakang"
+            className="h-12 w-16 rounded border border-slate-200 object-cover"
+          />
+          <Button variant="secondary" onClick={() => commitUpdate({ backBackgroundImageDataUrl: null })}>
+            Hapus tema
+          </Button>
+        </div>
+      )}
+      {(template.backBackgroundStyle === 'image' || template.backBackgroundImageDataUrl) && (
+        <>
+          <Field label="Cara gambar mengisi belakang">
+            <SelectInput
+              value={template.backBackgroundImageFit}
+              onChange={(event) =>
+                commitUpdate({ backBackgroundImageFit: event.target.value as CardTemplate['backBackgroundImageFit'] })
+              }
+            >
+              <option value="cover">Penuh (crop)</option>
+              <option value="contain">Sesuai (tanpa crop)</option>
+              <option value="stretch">Regangkan</option>
+            </SelectInput>
+          </Field>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-slate-700">Ketajaman gambar belakang</p>
+            <div className="flex items-center gap-2">
+              <input
+                type="range"
+                min={5}
+                max={100}
+                step={5}
+                value={Math.round(template.backBackgroundImageOpacity * 100)}
+                onChange={(event) => commitUpdate({ backBackgroundImageOpacity: Number(event.target.value) / 100 })}
+                className="flex-1 accent-brand-700"
+                aria-label="Ketajaman gambar tema belakang"
+              />
+              <span className="w-10 text-xs font-semibold text-slate-600">
+                {Math.round(template.backBackgroundImageOpacity * 100)}%
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+      <Field label="Judul belakang">
+        <TextInput
+          value={template.backTitleText}
+          onChange={(event) => commitUpdate({ backTitleText: event.target.value })}
+        />
+      </Field>
+      <Field label="Paragraf belakang" hint="Variabel: {school}, {name}, {nis}, {nisn}, {class}, {startDate}, {endDate}.">
+        <TextInput
+          value={template.backBodyText}
+          onChange={(event) => commitUpdate({ backBodyText: event.target.value })}
+        />
+      </Field>
+      {(
+        [
+          ['showBackLogo', 'Tampilkan logo sekolah'],
+          ['showBackSchoolName', 'Tampilkan nama sekolah'],
+          ['showBackIdentity', 'Tampilkan identitas siswa'],
+          ['showBackCode', 'Tampilkan QR/barcode']
+        ] as const
+      ).map(([key, label]) => (
+        <label key={key} className="flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={template[key]}
+            onChange={(event) => commitUpdate({ [key]: event.target.checked } as Partial<CardTemplate>)}
+            className="h-4 w-4 accent-brand-700"
+          />{' '}
+          {label}
+        </label>
+      ))}
+      {template.showBackCode && (
+        <div>
+          <p className="mb-1.5 text-xs font-semibold text-slate-700">Ukuran kode belakang</p>
+          <div className="flex items-center gap-2">
+            <input
+              type="range"
+              min={8}
+              max={60}
+              step={1}
+              value={template.backCodeSizeMm}
+              onChange={(event) => commitUpdate({ backCodeSizeMm: Number(event.target.value) })}
+              className="flex-1 accent-brand-700"
+              aria-label="Ukuran kode belakang"
+            />
+            <span className="w-14 text-xs font-semibold text-slate-600">{template.backCodeSizeMm} mm</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   const renderProps = () => {
     if (!selectedDef) {
       return (
         <div className="space-y-3 text-sm text-slate-600">
-          <div>
-            <p className="mb-1.5 text-xs font-semibold text-slate-700">Latar kartu</p>
-            {renderBackgroundProps()}
-          </div>
+          {side === 'back' ? (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-slate-700">Belakang kartu</p>
+              {renderBackProps()}
+            </div>
+          ) : (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-slate-700">Latar kartu</p>
+              {renderBackgroundProps()}
+            </div>
+          )}
+          {side === 'back' && (
+            <p className="rounded-xl bg-brand-50 p-3 text-xs leading-relaxed text-brand-800 ring-1 ring-brand-200">
+              Sisi belakang memakai layout tetap. Teks bebas, gambar, bentuk, dan foto hanya berlaku di sisi depan —
+              gunakan menu Depan di atas untuk beralih.
+            </p>
+          )}
           <p>
             Ketuk objek pada kanvas atau daftar <strong>Layer</strong> untuk mulai mengedit.
           </p>
@@ -2384,6 +2588,12 @@ export function CardVisualEditor({
 
   const layersContent = (
     <div className="space-y-1.5">
+      {side === 'back' && (
+        <p className="rounded-xl bg-brand-50 p-3 text-xs leading-relaxed text-brand-800 ring-1 ring-brand-200">
+          Daftar layer ini berlaku untuk sisi depan. Sisi belakang memakai layout tetap — beralih lewat menu
+          Depan/Belakang di atas.
+        </p>
+      )}
       {defs.map((def) => {
         const isSelected = selectedIds.includes(def.id);
         const isLocked = locked.includes(def.id);
@@ -2524,7 +2734,16 @@ export function CardVisualEditor({
     </div>
   );
 
-  const tambahContent = (
+  const tambahContent = side === 'back' ? (
+    <div className="space-y-3">
+      <p className="rounded-xl bg-brand-50 p-3 text-xs leading-relaxed text-brand-800 ring-1 ring-brand-200">
+        Sisi belakang memakai layout tetap — teks bebas, gambar, dan bentuk hanya berlaku di sisi depan. Atur latar,
+        tema, teks, dan elemen belakang di bawah ini.
+      </p>
+      {renderBackProps()}
+      {editorError && <p className="text-xs font-medium text-rose-600">{editorError}</p>}
+    </div>
+  ) : (
     <div className="space-y-3">
       <Button variant="primary" className="w-full" onClick={addCustomText}>
         <Type className="h-4 w-4" aria-hidden /> Tambah teks bebas
@@ -2615,8 +2834,36 @@ export function CardVisualEditor({
         <div className="min-w-0 flex-1">
           <p className="truncate font-heading text-sm font-bold">Editor Kartu</p>
           <p className="truncate text-xs text-slate-400">
-            {sample.student.full_name} · {dims.widthMm} × {dims.heightMm} mm
+            {sample.student.full_name} · {dims.widthMm} × {dims.heightMm} mm{side === 'back' ? ' · Belakang' : ''}
           </p>
+        </div>
+        <div
+          className="flex shrink-0 items-center gap-0.5 rounded-lg bg-white/10 p-0.5"
+          role="tablist"
+          aria-label="Sisi kartu"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={side === 'front'}
+            onClick={() => switchSide('front')}
+            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+              side === 'front' ? 'bg-white text-brand-800 shadow' : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            Depan
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={side === 'back'}
+            onClick={() => switchSide('back')}
+            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+              side === 'back' ? 'bg-white text-brand-800 shadow' : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            Belakang
+          </button>
         </div>
         <button type="button" onClick={undo} disabled={past.length === 0} aria-label="Urungkan" title="Urungkan (Ctrl+Z)" className={toolBtn}>
           <Undo2 className="h-5 w-5" />
@@ -2657,10 +2904,10 @@ export function CardVisualEditor({
         <button type="button" onClick={() => setToolMode('select')} aria-label="Alat pilih" title="Pilih & geser objek" aria-pressed={toolMode === 'select'} className={`${toolBtn} ${toolMode === 'select' ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <MousePointer2 className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setToolMode('brush')} aria-label="Kuas" title="Kuas — gambar bebas di kanvas" aria-pressed={toolMode === 'brush'} className={`${toolBtn} ${toolMode === 'brush' ? 'bg-white/15 text-cyan-soft' : ''}`}>
+        <button type="button" onClick={() => setToolMode('brush')} disabled={side === 'back'} aria-label="Kuas" title="Kuas — gambar bebas di kanvas" aria-pressed={toolMode === 'brush'} className={`${toolBtn} ${toolMode === 'brush' ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <Brush className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setToolMode('eraser')} aria-label="Penghapus" title="Penghapus goresan" aria-pressed={toolMode === 'eraser'} className={`${toolBtn} ${toolMode === 'eraser' ? 'bg-white/15 text-cyan-soft' : ''}`}>
+        <button type="button" onClick={() => setToolMode('eraser')} disabled={side === 'back'} aria-label="Penghapus" title="Penghapus goresan" aria-pressed={toolMode === 'eraser'} className={`${toolBtn} ${toolMode === 'eraser' ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <Eraser className="h-5 w-5" />
         </button>
         <button type="button" onClick={() => setShowGrid((v) => !v)} aria-label="Tampilkan grid" title="Grid pembantu" aria-pressed={showGrid} className={`${toolBtn} ${showGrid ? 'bg-white/15 text-cyan-soft' : ''}`}>
@@ -2788,14 +3035,25 @@ export function CardVisualEditor({
             }}
           >
             <div ref={measureRef} className="relative" style={{ width: cardW, height: cardH }}>
-              <StudentCard {...sample} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+              {side === 'back' ? (
+                <StudentCardBack
+                  student={sample.student}
+                  qr={sample.qr}
+                  classNameLabel={sample.classNameLabel}
+                  template={template}
+                  schoolName={schoolName}
+                  logoUrl={logoUrl}
+                />
+              ) : (
+                <StudentCard {...sample} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+              )}
               {guides.v && (
                 <div aria-hidden className="pointer-events-none absolute top-0 bottom-0 w-px bg-gold/80" style={{ left: cardW / 2, zIndex: 40 }} />
               )}
               {guides.h && (
                 <div aria-hidden className="pointer-events-none absolute left-0 right-0 h-px bg-gold/80" style={{ top: cardH / 2, zIndex: 40 }} />
               )}
-              {livePoints.length > 1 && (
+              {side === 'front' && livePoints.length > 1 && (
                 <svg
                   aria-hidden
                   className="pointer-events-none absolute inset-0 h-full w-full"
@@ -2813,7 +3071,7 @@ export function CardVisualEditor({
                   />
                 </svg>
               )}
-              {defs.map((def) => {
+              {side === 'front' && defs.map((def) => {
                 const rect = rects[def.id];
                 if (!rect) return null;
                 const isSelected = selectedIds.includes(def.id);
