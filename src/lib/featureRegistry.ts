@@ -88,6 +88,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'dashboard-agenda', phase: 6, title: 'Agenda ujian terdekat di Dashboard', status: 'tested' },
   { id: 'teacher-queue-widget', phase: 6, title: 'Widget antrean offline di Beranda guru', status: 'tested', note: 'Jumlah menunggu + sinkron terakhir' },
   { id: 'pwa-shortcuts', phase: 8, title: 'Shortcut PWA layar utama', status: 'tested', note: 'Presensi Masuk, Scanner, Rekap dari ikon aplikasi' },
+  { id: 'student-portal-monitoring', phase: 6, title: 'Monitoring siswa lewat portal website', status: 'tested', note: 'portal_email + view kehadiran/nilai/sertifikat/kegiatan; siswa tanpa akun E-PRESENSI' },
   { id: 'haptic-feedback', phase: 8, title: 'Umpan balik getar (haptic) scan', status: 'tested', note: 'Pola sukses/duplikat/geofence/galat/antrean' },
   { id: 'offline-queue-badge', phase: 6, title: 'Badge antrean offline di navigasi guru', status: 'tested', note: 'Sinkronisasi menampilkan jumlah menunggu' },
   { id: 'dynamic-fields', phase: 6, title: 'Field dinamis pada kartu & sertifikat', status: 'passed' },

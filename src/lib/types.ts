@@ -35,6 +35,7 @@ export interface Student {
   id: string;
   nis: string | null;
   nisn: string | null;
+  portal_email: string | null;
   full_name: string;
   class_id: string | null;
   gender: 'male' | 'female' | null;

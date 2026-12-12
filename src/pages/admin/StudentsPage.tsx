@@ -27,7 +27,7 @@ import {
 } from '../../lib/studentImport';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import type { ClassRow, Student, StudentAchievementRow } from '../../lib/types';
-import { nameError, nisError, nisnError, sessionLabel, statusLabel } from '../../lib/validation';
+import { contactEmailError, nameError, nisError, nisnError, sessionLabel, statusLabel } from '../../lib/validation';
 import { formatDateTimeJakarta, formatDisplayDate } from '../../lib/time';
 import { SCHOOL_ASSETS_BUCKET, studentPhotoUrl } from '../../lib/school';
 import { portraitFileToBlob } from '../../lib/cardImage';
@@ -36,6 +36,7 @@ interface FormState {
   id: string | null;
   nis: string;
   nisn: string;
+  portal_email: string;
   full_name: string;
   class_id: string;
   gender: string;
@@ -47,6 +48,7 @@ const emptyForm: FormState = {
   id: null,
   nis: '',
   nisn: '',
+  portal_email: '',
   full_name: '',
   class_id: '',
   gender: '',
@@ -273,6 +275,7 @@ export function StudentsPage() {
             id: student.id,
             nis: student.nis ?? '',
             nisn: student.nisn ?? '',
+            portal_email: student.portal_email ?? '',
             full_name: student.full_name,
             class_id: student.class_id ?? '',
             gender: student.gender ?? '',
@@ -345,7 +348,10 @@ export function StudentsPage() {
     event.preventDefault();
     if (!form) return;
     const invalid =
-      nisError(form.nis) ?? nisnError(form.nisn) ?? nameError(form.full_name);
+      nisError(form.nis) ??
+      nisnError(form.nisn) ??
+      nameError(form.full_name) ??
+      (form.portal_email.trim() ? contactEmailError(form.portal_email.trim()) : null);
     if (invalid) {
       setFormError(invalid);
       return;
@@ -356,6 +362,7 @@ export function StudentsPage() {
     const payload = {
       nis: form.nis.trim() || null,
       nisn: form.nisn.trim() || null,
+      portal_email: form.portal_email.trim().toLowerCase() || null,
       full_name: form.full_name.trim(),
       class_id: form.class_id || null,
       gender: form.gender || null,
@@ -519,7 +526,10 @@ export function StudentsPage() {
                       <td className="py-2 font-mono text-xs">{student.nis ?? '-'}</td>
                       <td className="py-2 font-medium">
                         {student.full_name}
-                        <span className="block text-xs text-slate-500">{student.nisn ?? 'NISN kosong'}</span>
+                        <span className="block text-xs text-slate-500">
+                            {student.nisn ?? 'NISN kosong'}
+                            {student.portal_email ? <span> · Portal: {student.portal_email}</span> : null}
+                          </span>
                       </td>
                       <td className="py-2">
                         {studentPhotoUrl(student.photo_path) ? (
@@ -589,6 +599,9 @@ export function StudentsPage() {
             </Field>
             <Field label="NIS (opsional)">
               <TextInput value={form.nis} onChange={(event) => setForm({ ...form, nis: event.target.value })} />
+            </Field>
+            <Field label="Email portal siswa (opsional)" hint="Email akun portal website milik siswa ini, untuk monitoring oleh siswa sendiri.">
+              <TextInput type="email" value={form.portal_email} onChange={(event) => setForm({ ...form, portal_email: event.target.value })} placeholder="nama@siswa.sch.id" />
             </Field>
             <Field label="Nama lengkap">
               <TextInput value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} required />

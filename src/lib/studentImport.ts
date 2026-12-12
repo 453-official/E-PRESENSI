@@ -1,5 +1,5 @@
 import type { ClassRow, Student } from './types';
-import { nameError, nisError, nisnError } from './validation';
+import { contactEmailError, nameError, nisError, nisnError } from './validation';
 
 /** Batas aman berkas yang dibaca di browser (2 MB, sekitar 2000 baris). */
 export const STUDENT_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
@@ -18,6 +18,7 @@ export interface StudentImportRow {
   gender: Student['gender'];
   date_of_birth: string | null;
   is_active: boolean;
+  portal_email: string | null;
   action: StudentImportAction;
   matchId: string | null;
   errors: string[];
@@ -58,7 +59,7 @@ export interface StudentImportOptions {
   updateExisting: boolean;
 }
 
-type Column = 'nis' | 'nisn' | 'fullName' | 'className' | 'gender' | 'dob' | 'status';
+type Column = 'nis' | 'nisn' | 'fullName' | 'className' | 'gender' | 'dob' | 'status' | 'portalEmail';
 
 const HEADER_ALIASES: Record<Column, string[]> = {
   nis: ['nis', 'nomor_induk_siswa', 'nomor_induk', 'no_induk'],
@@ -67,7 +68,8 @@ const HEADER_ALIASES: Record<Column, string[]> = {
   className: ['kelas', 'nama_kelas', 'class', 'class_name'],
   gender: ['jenis_kelamin', 'jk', 'gender', 'sex'],
   dob: ['tanggal_lahir', 'tgl_lahir', 'date_of_birth', 'birth_date', 'dob'],
-  status: ['status', 'aktif', 'is_active', 'active', 'keaktifan']
+  status: ['status', 'aktif', 'is_active', 'active', 'keaktifan'],
+  portalEmail: ['email_portal', 'portal_email', 'email_siswa', 'email']
 };
 
 const GENDERS = new Map<string, Student['gender']>([
@@ -263,6 +265,7 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
     const genderRaw = read('gender').toLowerCase().replace(/\s+/g, ' ');
     const dobRaw = read('dob');
     const statusRaw = read('status').toLowerCase().replace(/\s+/g, '_');
+    const portalEmailRaw = read('portalEmail').toLowerCase();
 
     if (!nis && !fullName && !nisn && !className) return;
 
@@ -275,6 +278,11 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
     if (invalidNisn) errors.push(invalidNisn);
     const invalidName = nameError(fullName);
     if (invalidName) errors.push(invalidName);
+
+    if (portalEmailRaw) {
+      const invalidPortalEmail = contactEmailError(portalEmailRaw);
+      if (invalidPortalEmail) errors.push(invalidPortalEmail);
+    }
 
     const date = parseIsoDate(dobRaw);
     if (date.error) errors.push(date.error);
@@ -328,6 +336,7 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
     let outGender = gender;
     let outDob = date.value;
     let outActive = isActive;
+    let outPortalEmail: string | null = portalEmailRaw || null;
     if (existingStudent) {
       if (!nis) outNis = existingStudent.nis ?? '';
       if (!nisn) outNisn = existingStudent.nisn ?? null;
@@ -336,6 +345,7 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
       if (!genderRaw) outGender = existingStudent.gender ?? null;
       if (!dobRaw) outDob = existingStudent.date_of_birth ?? null;
       if (!statusRaw) outActive = existingStudent.is_active;
+      if (!portalEmailRaw) outPortalEmail = existingStudent.portal_email ?? null;
       // jika kelas ditulis tapi tidak ditemukan, jangan hapus kelas lama
       if (className && !classId) outClassId = existingStudent.class_id ?? null;
     }
@@ -361,6 +371,7 @@ export function parseStudentRows(allRows: string[][], options: StudentImportOpti
       gender: outGender,
       date_of_birth: outDob,
       is_active: outActive,
+      portal_email: outPortalEmail,
       action,
       matchId,
       errors,
@@ -387,6 +398,7 @@ export interface StudentWriteRow {
     gender: Student['gender'];
     date_of_birth: string | null;
     is_active: boolean;
+    portal_email: string | null;
   };
 }
 
@@ -404,7 +416,8 @@ export function studentWriteRows(preview: StudentImportPreview): StudentWriteRow
         class_id: row.class_id,
         gender: row.gender,
         date_of_birth: row.date_of_birth,
-        is_active: row.is_active
+        is_active: row.is_active,
+        portal_email: row.portal_email?.trim().toLowerCase() || null
       }
     }));
 }

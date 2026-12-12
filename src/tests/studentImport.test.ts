@@ -37,7 +37,8 @@ const existing: Student[] = [
     gender: 'male',
     date_of_birth: '2009-01-01',
     is_active: true,
-    photo_path: null
+    photo_path: null,
+    portal_email: null
   }
 ];
 
@@ -49,6 +50,29 @@ const options = (overrides: Partial<StudentImportOptions> = {}): StudentImportOp
 });
 
 describe('impor data siswa', () => {
+  it('mengimpor email portal siswa (kolom opsional) dan mempertahankan yang lama saat kosong', () => {
+    const existingWithPortal = [{ ...existing[0], portal_email: 'lama@siswa.sch.id' }];
+    const withPortal = parseStudentRows(
+      parseDelimited('NISN;Nama;Email Portal\n1234567890;Siswa Lama;Anak@Siswa.Sch.id\n'),
+      options({ existing: existingWithPortal, updateExisting: true })
+    );
+    expect(withPortal.rows[0].action).toBe('update');
+    expect(withPortal.rows[0].errors).toEqual([]);
+    expect(withPortal.rows[0].portal_email).toBe('anak@siswa.sch.id');
+
+    const withoutPortal = parseStudentRows(
+      parseDelimited('NISN;Nama\n1234567890;Siswa Lama\n'),
+      options({ existing: existingWithPortal, updateExisting: true })
+    );
+    expect(withoutPortal.rows[0].portal_email).toBe('lama@siswa.sch.id');
+
+    const invalidPortal = parseStudentRows(
+      parseDelimited('NISN;Nama;Email Portal\n1234567890;Siswa Lama;bukan-email\n'),
+      options({ existing: existingWithPortal, updateExisting: true })
+    );
+    expect(invalidPortal.rows[0].errors.join(' ')).toMatch(/email/i);
+  });
+
   it('mendeteksi pemisah koma, titik koma, tab, dan pipa', () => {
     expect(parseDelimited('NIS,Nama\n1001,"Nama, Lengkap"')).toEqual([
       ['NIS', 'Nama'],
