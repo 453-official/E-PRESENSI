@@ -44,10 +44,11 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   // Fase 2 — Image & background studio
   { id: 'image-import', phase: 2, title: 'Impor gambar: berkas, drag-drop, paste', status: 'passed' },
   { id: 'image-adjustments-photo', phase: 2, title: 'Penyesuaian pas foto (terang/kontras/saturasi/blur/abu/opasitas/crop)', status: 'implemented' },
-  { id: 'image-filters', phase: 2, title: 'Filter gambar objek (sepia, duotone, pixelate, dst.)', status: 'planned', note: 'Baru tersedia pada pas foto (abu-abu, blur)' },
-  { id: 'background-lab-manual', phase: 2, title: 'Background Lab manual (eraser/polygon/warna)', status: 'planned' },
+  { id: 'image-filters', phase: 2, title: 'Filter & penyesuaian gambar objek', status: 'tested', note: 'Preset + slider CSS; posterize/threshold via SVG pada kartu' },
+  { id: 'background-lab-manual', phase: 2, title: 'Background Lab manual (kunci warna/pipet/kuas)', status: 'tested', note: 'Pratinjau checkerboard; AI tetap deferred' },
   { id: 'background-lab-ai', phase: 2, title: 'Background Lab AI (segmentasi otomatis)', status: 'deferred', note: 'Butuh layanan pemrosesan; wajib fallback lokal' },
-  { id: 'masking', phase: 2, title: 'Masking non-destruktif', status: 'planned' },
+  { id: 'image-retouching', phase: 2, title: 'Retouching (healing, clone stamp, dodge/burn)', status: 'planned' },
+  { id: 'masking', phase: 2, title: 'Masking non-destruktif', status: 'tested', note: 'Mask grayscale per objek gambar; gambar asli utuh' },
 
   // Fase 3 — Vector & typography
   { id: 'vector-shapes-basic', phase: 3, title: 'Bentuk dasar (persegi, lingkaran, elips, garis, panah)', status: 'implemented' },

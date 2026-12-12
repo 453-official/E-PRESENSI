@@ -28,7 +28,9 @@ import {
   pasteTemplateObjects,
   removeTemplateObjects,
   groupTemplateObjects,
-  ungroupTemplateObjects
+  ungroupTemplateObjects,
+  cardImageFilter,
+  CARD_IMAGE_FILTER_PRESETS
 } from '../lib/cardTemplate';
 import type { Student } from '../lib/types';
 
@@ -472,5 +474,82 @@ describe('z-order dan grup objek', () => {
     const clip = collectTemplateObjects(groupedTemplate, ['custom:ct-1']);
     const pasted = pasteTemplateObjects(groupedTemplate, clip);
     expect(pasted.patch.customTexts?.[1].groupId).toBeUndefined();
+  });
+});
+
+describe('filter dan mask gambar', () => {
+  const imageItem = {
+    id: 'im-1',
+    dataUrl: 'data:image/png;base64,AA',
+    x: 20,
+    y: 10,
+    widthMm: 40,
+    heightMm: 30,
+    rotation: 0,
+    opacity: 1,
+    border: false,
+    visible: true,
+    cropX: 50,
+    cropY: 50
+  };
+
+  it('memberi nilai bawaan filter dan mempertahankan nilai yang diatur', () => {
+    const base = normalizeCardTemplate({ images: [imageItem] });
+    expect(base.images[0].brightness).toBe(100);
+    expect(base.images[0].contrast).toBe(100);
+    expect(base.images[0].saturation).toBe(100);
+    expect(base.images[0].grayscale).toBe(0);
+    expect(base.images[0].imageEffect).toBeUndefined();
+    expect(base.images[0].maskDataUrl).toBeUndefined();
+    expect(base.images[0].maskEnabled).toBe(false);
+
+    const custom = normalizeCardTemplate({
+      images: [{ ...imageItem, brightness: 999, grayscale: -5, imageEffect: 'posterize' as const }]
+    });
+    expect(custom.images[0].brightness).toBe(200);
+    expect(custom.images[0].grayscale).toBe(0);
+    expect(custom.images[0].imageEffect).toBe('posterize');
+  });
+
+  it('hanya mempertahankan maskDataUrl gambar yang valid', () => {
+    const ok = normalizeCardTemplate({
+      images: [{ ...imageItem, maskDataUrl: 'data:image/png;base64,AA', maskEnabled: true }]
+    });
+    expect(ok.images[0].maskEnabled).toBe(true);
+    expect(ok.images[0].maskDataUrl).toBe('data:image/png;base64,AA');
+
+    const bad = normalizeCardTemplate({ images: [{ ...imageItem, maskDataUrl: 'https://example.com/x.png' }] });
+    expect(bad.images[0].maskDataUrl).toBeUndefined();
+  });
+
+  it('cardImageFilter menyusun filter CSS dan none pada nilai bawaan', () => {
+    const base = normalizeCardTemplate({ images: [imageItem] });
+    expect(cardImageFilter(base.images[0])).toBe('none');
+
+    const custom = cardImageFilter({
+      ...base.images[0],
+      brightness: 150,
+      saturation: 120,
+      hueRotate: 45,
+      blur: 2,
+      imageEffect: 'posterize'
+    });
+    expect(custom).toContain('url(#ep-posterize)');
+    expect(custom).toContain('brightness(150%)');
+    expect(custom).toContain('saturate(120%)');
+    expect(custom).toContain('hue-rotate(45deg)');
+    expect(custom).toContain('blur(2px)');
+  });
+
+  it('preset filter lengkap (selalu mereset nilai lain ke bawaan)', () => {
+    const normal = CARD_IMAGE_FILTER_PRESETS.find((p) => p.id === 'normal');
+    const posterize = CARD_IMAGE_FILTER_PRESETS.find((p) => p.id === 'posterize');
+    expect(normal?.patch.brightness).toBe(100);
+    expect(normal?.patch.grayscale).toBe(0);
+    expect(posterize?.patch.imageEffect).toBe('posterize');
+    for (const preset of CARD_IMAGE_FILTER_PRESETS) {
+      expect(preset.patch.brightness).toBeDefined();
+      expect(preset.patch.contrast).toBeDefined();
+    }
   });
 });

@@ -61,6 +61,7 @@ import {
   pasteTemplateObjects,
   removeTemplateObjects,
   type TemplateObjectClipboard,
+  CARD_IMAGE_FILTER_PRESETS,
   freeObjectZ,
   groupTemplateObjects,
   ungroupTemplateObjects,
@@ -262,6 +263,19 @@ export function CardVisualEditor({
   const [toolMode, setToolMode] = useState<'select' | 'brush' | 'eraser' | 'marquee'>('select');
   const [layerQuery, setLayerQuery] = useState('');
   const [marquee, setMarquee] = useState<null | { startX: number; startY: number; currentX: number; currentY: number }>(null);
+  const [labKeyColor, setLabKeyColor] = useState('#ffffff');
+  const [labTolerance, setLabTolerance] = useState(30);
+  const [labFeather, setLabFeather] = useState(6);
+  const [labInvert, setLabInvert] = useState(false);
+  const [labPicking, setLabPicking] = useState(false);
+  const [labBrush, setLabBrush] = useState<'off' | 'erase' | 'restore'>('off');
+  const [labBrushSize, setLabBrushSize] = useState(28);
+  const [labMaskPreview, setLabMaskPreview] = useState<string | null>(null);
+  const labCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const labSourceRef = useRef('');
+  const labImageRef = useRef<HTMLImageElement | null>(null);
+  const brushCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const labDrawingRef = useRef(false);
   const [brushColor, setBrushColor] = useState('#1e4fd6');
   const [brushWidth, setBrushWidth] = useState(1.5);
   const [livePoints, setLivePoints] = useState<Array<{ x: number; y: number }>>([]);
@@ -501,6 +515,21 @@ export function CardVisualEditor({
   const patchShape = (shapeId: string, patch: Partial<CardShapeItem>) => ({
     shapes: (template.shapes ?? []).map((shape) => (shape.id === shapeId ? { ...shape, ...patch } : shape))
   });
+
+  useEffect(() => {
+    if (!selected || kindOf(selected) !== 'image') return;
+    const item = (template.images ?? []).find((entry) => `image:${entry.id}` === selected);
+    setLabKeyColor('#ffffff');
+    setLabTolerance(30);
+    setLabFeather(6);
+    setLabInvert(false);
+    setLabPicking(false);
+    setLabBrush('off');
+    setLabMaskPreview(item?.maskDataUrl ?? null);
+    labCanvasRef.current = null;
+    labSourceRef.current = '';
+    labImageRef.current = null;
+  }, [selected]);
 
   type FreeKind = 'custom' | 'shape' | 'image' | 'stroke';
   const FREE_RANK: Record<FreeKind, number> = { shape: 0, image: 1, custom: 2, stroke: 3 };
@@ -2092,6 +2121,379 @@ export function CardVisualEditor({
     </div>
   );
 
+  const loadLabImage = (src: string) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Gambar tidak dapat dibaca.'));
+      img.src = src;
+    });
+
+  /** Kanvas kerja mask (maks 640 px): putih semua, lalu mask tersimpan digambar di atasnya. */
+  const ensureLabCanvas = async (item: CardImageItem): Promise<HTMLCanvasElement | null> => {
+    if (labCanvasRef.current && labSourceRef.current === item.dataUrl) return labCanvasRef.current;
+    try {
+      const img =
+        labImageRef.current && labSourceRef.current === item.dataUrl
+          ? labImageRef.current
+          : await loadLabImage(item.dataUrl);
+      labImageRef.current = img;
+      labSourceRef.current = item.dataUrl;
+      const scale = Math.min(1, 640 / Math.max(1, Math.max(img.naturalWidth, img.naturalHeight)));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (item.maskDataUrl) {
+        try {
+          const existing = await loadLabImage(item.maskDataUrl);
+          ctx.drawImage(existing, 0, 0, canvas.width, canvas.height);
+        } catch {
+          // Mask lama tidak terbaca; mulai dari kanvas putih.
+        }
+      }
+      labCanvasRef.current = canvas;
+      return canvas;
+    } catch {
+      return null;
+    }
+  };
+
+  const labHexToRgb = (hex: string) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+    if (!m) return { r: 255, g: 255, b: 255 };
+    const n = parseInt(m[1], 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  };
+
+  /** Kunci warna: hitung mask baru dari gambar berdasarkan jarak warna ke warna kunci. */
+  const applyChromaKey = async (item: CardImageItem) => {
+    const canvas = await ensureLabCanvas(item);
+    const img = labImageRef.current;
+    if (!canvas || !img) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const src = document.createElement('canvas');
+    src.width = canvas.width;
+    src.height = canvas.height;
+    const sctx = src.getContext('2d');
+    if (!sctx) return;
+    sctx.drawImage(img, 0, 0, src.width, src.height);
+    const px = sctx.getImageData(0, 0, src.width, src.height).data;
+    const key = labHexToRgb(labKeyColor);
+    const tol = (labTolerance / 100) * 320;
+    const band = Math.max(1, labFeather * 4);
+    const out = ctx.createImageData(canvas.width, canvas.height);
+    const op = out.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const dr = px[i] - key.r;
+      const dg = px[i + 1] - key.g;
+      const db = px[i + 2] - key.b;
+      const d = Math.sqrt(dr * dr + dg * dg + db * db);
+      let visible = d <= tol ? 0 : d >= tol + band ? 1 : (d - tol) / band;
+      if (labInvert) visible = 1 - visible;
+      const v = Math.round(visible * 255);
+      op[i] = v;
+      op[i + 1] = v;
+      op[i + 2] = v;
+      op[i + 3] = 255;
+    }
+    ctx.putImageData(out, 0, 0);
+    setLabMaskPreview(canvas.toDataURL('image/png'));
+  };
+
+  const labPointFor = (target: HTMLCanvasElement, event: ReactPointerEvent) => {
+    const r = target.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return {
+      x: ((event.clientX - r.left) / r.width) * target.width,
+      y: ((event.clientY - r.top) / r.height) * target.height,
+      scale: target.width / r.width
+    };
+  };
+
+  const drawMaskStamp = (target: HTMLCanvasElement, x: number, y: number, radius: number, gray: number) => {
+    const ctx = target.getContext('2d');
+    if (!ctx) return;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    g.addColorStop(0, `rgba(${gray},${gray},${gray},1)`);
+    g.addColorStop(1, `rgba(${gray},${gray},${gray},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  const drawTintStamp = (target: HTMLCanvasElement, x: number, y: number, radius: number) => {
+    const ctx = target.getContext('2d');
+    if (!ctx) return;
+    const col = labBrush === 'erase' ? '239,68,68' : '34,197,94';
+    const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    g.addColorStop(0, `rgba(${col},0.55)`);
+    g.addColorStop(1, `rgba(${col},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  const sampleLabColor = async (item: CardImageItem, event: ReactPointerEvent) => {
+    const canvas = await ensureLabCanvas(item);
+    const img = labImageRef.current;
+    const overlay = brushCanvasRef.current;
+    if (!canvas || !img || !overlay) return;
+    const r = overlay.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const nx = (event.clientX - r.left) / r.width;
+    const ny = (event.clientY - r.top) / r.height;
+    const tmp = document.createElement('canvas');
+    tmp.width = Math.max(1, img.naturalWidth);
+    tmp.height = Math.max(1, img.naturalHeight);
+    const tctx = tmp.getContext('2d');
+    if (!tctx) return;
+    tctx.drawImage(img, 0, 0);
+    const px = tctx.getImageData(
+      clamp(Math.floor(nx * tmp.width), 0, tmp.width - 1),
+      clamp(Math.floor(ny * tmp.height), 0, tmp.height - 1),
+      1,
+      1
+    ).data;
+    setLabKeyColor(`#${[px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`);
+    setLabPicking(false);
+  };
+
+  const labPointerDown = async (item: CardImageItem, event: ReactPointerEvent) => {
+    if (labPicking) {
+      await sampleLabColor(item, event);
+      return;
+    }
+    if (labBrush === 'off') return;
+    const canvas = await ensureLabCanvas(item);
+    const overlay = brushCanvasRef.current;
+    if (!canvas || !overlay) return;
+    if (overlay.width !== canvas.width || overlay.height !== canvas.height) {
+      overlay.width = canvas.width;
+      overlay.height = canvas.height;
+    }
+    try {
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    } catch {
+      // Penangkapan tidak tersedia; gerakan tetap tercatat selama di dalam area pratinjau.
+    }
+    labDrawingRef.current = true;
+    const pt = labPointFor(overlay, event);
+    if (!pt) return;
+    drawMaskStamp(canvas, pt.x, pt.y, (labBrushSize / 2) * pt.scale, labBrush === 'erase' ? 0 : 255);
+    drawTintStamp(overlay, pt.x, pt.y, (labBrushSize / 2) * pt.scale);
+  };
+
+  const labPointerMove = (event: ReactPointerEvent) => {
+    if (!labDrawingRef.current || labBrush === 'off') return;
+    const canvas = labCanvasRef.current;
+    const overlay = brushCanvasRef.current;
+    if (!canvas || !overlay) return;
+    const pt = labPointFor(overlay, event);
+    if (!pt) return;
+    drawMaskStamp(canvas, pt.x, pt.y, (labBrushSize / 2) * pt.scale, labBrush === 'erase' ? 0 : 255);
+    drawTintStamp(overlay, pt.x, pt.y, (labBrushSize / 2) * pt.scale);
+  };
+
+  const labPointerUp = () => {
+    if (!labDrawingRef.current) return;
+    labDrawingRef.current = false;
+    const overlay = brushCanvasRef.current;
+    const canvas = labCanvasRef.current;
+    if (overlay) overlay.getContext('2d')?.clearRect(0, 0, overlay.width, overlay.height);
+    if (canvas) setLabMaskPreview(canvas.toDataURL('image/png'));
+  };
+
+  const applyLabMask = async (item: CardImageItem) => {
+    const canvas = await ensureLabCanvas(item);
+    if (!canvas) return;
+    commitUpdate(
+      patchImage(item.id, { maskDataUrl: canvas.toDataURL('image/png'), maskEnabled: true })
+    );
+  };
+
+  const renderImageLab = (image: CardImageItem) => (
+    <div className="space-y-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
+      <p className="text-xs font-semibold text-slate-700">Background Lab</p>
+      <div
+        className="relative overflow-hidden rounded-lg ring-1 ring-slate-200"
+        style={{
+          backgroundImage: 'conic-gradient(#cbd5e1 25%, #f8fafc 0 50%, #cbd5e1 0 75%, #f8fafc 0)',
+          backgroundSize: '16px 16px',
+          touchAction: labBrush !== 'off' || labPicking ? 'none' : 'auto'
+        }}
+        onPointerDown={(event) => void labPointerDown(image, event)}
+        onPointerMove={labPointerMove}
+        onPointerUp={labPointerUp}
+      >
+        <img
+          src={image.dataUrl}
+          alt=""
+          draggable={false}
+          className="block w-full"
+          style={
+            labMaskPreview
+              ? {
+                  WebkitMaskImage: `url(${labMaskPreview})`,
+                  maskImage: `url(${labMaskPreview})`,
+                  WebkitMaskSize: '100% 100%',
+                  maskSize: '100% 100%'
+                }
+              : undefined
+          }
+        />
+        <canvas ref={brushCanvasRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />
+      </div>
+      <p className="text-[11px] leading-relaxed text-slate-500">
+        Mask non-destruktif — gambar asli tidak diubah dan perubahan bisa di-undo. Kunci warna menghitung ulang
+        mask dari gambar; kuas dipakai untuk merapikan sesudahnya.
+      </p>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          value={labKeyColor}
+          onChange={(event) => setLabKeyColor(event.target.value)}
+          className="h-8 w-12 shrink-0 cursor-pointer rounded border border-slate-300 bg-white p-0.5"
+          aria-label="Warna kunci latar"
+        />
+        <span className="text-[11px] font-semibold text-slate-600">{labKeyColor}</span>
+        <button
+          type="button"
+          onClick={() => setLabPicking((value) => !value)}
+          className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ring-1 transition ${
+            labPicking
+              ? 'bg-brand-600 text-white ring-brand-600'
+              : 'bg-white text-brand-800 ring-brand-200 hover:bg-brand-50'
+          }`}
+        >
+          Pipet: klik gambar
+        </button>
+      </div>
+      <label className="block text-xs font-medium text-slate-600">
+        <span className="flex justify-between">
+          <span>Toleransi warna</span>
+          <span className="text-slate-400">{labTolerance}%</span>
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={labTolerance}
+          aria-label="Toleransi warna kunci"
+          onChange={(event) => setLabTolerance(Number(event.target.value))}
+          className="mt-1 w-full accent-brand-600"
+        />
+      </label>
+      <label className="block text-xs font-medium text-slate-600">
+        <span className="flex justify-between">
+          <span>Tepi lembut (feather)</span>
+          <span className="text-slate-400">{labFeather}px</span>
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={20}
+          value={labFeather}
+          aria-label="Feather tepi mask"
+          onChange={(event) => setLabFeather(Number(event.target.value))}
+          className="mt-1 w-full accent-brand-600"
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          checked={labInvert}
+          onChange={(event) => setLabInvert(event.target.checked)}
+          className="h-4 w-4 accent-brand-700"
+        />{' '}
+        Balik pilihan (hapus selain warna kunci)
+      </label>
+      <Button variant="secondary" className="w-full" onClick={() => void applyChromaKey(image)}>
+        Terapkan kunci warna
+      </Button>
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-slate-700">Kuas mask</p>
+        <div className="flex gap-1.5">
+          {(
+            [
+              ['off', 'Mati'],
+              ['erase', 'Hapus latar'],
+              ['restore', 'Pulihkan']
+            ] as const
+          ).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setLabBrush(mode)}
+              className={`flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold ring-1 transition ${
+                labBrush === mode
+                  ? 'bg-brand-600 text-white ring-brand-600'
+                  : 'bg-white text-brand-800 ring-brand-200 hover:bg-brand-50'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {labBrush !== 'off' && (
+          <>
+            <label className="mt-2 block text-xs font-medium text-slate-600">
+              <span className="flex justify-between">
+                <span>Ukuran kuas</span>
+                <span className="text-slate-400">{labBrushSize}px</span>
+              </span>
+              <input
+                type="range"
+                min={6}
+                max={80}
+                value={labBrushSize}
+                aria-label="Ukuran kuas mask"
+                onChange={(event) => setLabBrushSize(Number(event.target.value))}
+                className="mt-1 w-full accent-brand-600"
+              />
+            </label>
+            <p className="text-[11px] text-slate-500">Lukis di gambar untuk {labBrush === 'erase' ? 'menghapus' : 'memulihkan'} latar.</p>
+          </>
+        )}
+      </div>
+      <Button variant="primary" className="w-full" onClick={() => void applyLabMask(image)} disabled={!labMaskPreview}>
+        Terapkan mask ke kartu
+      </Button>
+      <div className="flex items-center gap-2">
+        <label className="flex flex-1 items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={!!image.maskEnabled}
+            disabled={!image.maskDataUrl}
+            onChange={(event) => commitUpdate(patchImage(image.id, { maskEnabled: event.target.checked }))}
+            className="h-4 w-4 accent-brand-700"
+          />{' '}
+          Mask aktif
+        </label>
+        {image.maskDataUrl && (
+          <button
+            type="button"
+            onClick={() => {
+              commitUpdate(patchImage(image.id, { maskDataUrl: undefined, maskEnabled: false }));
+              setLabMaskPreview(null);
+              labCanvasRef.current = null;
+              labSourceRef.current = '';
+            }}
+            className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
+          >
+            Hapus mask
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   const renderImageProps = (image: CardImageItem) => (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
@@ -2178,6 +2580,67 @@ export function CardVisualEditor({
           Tengahkan crop
         </Button>
       </div>
+      <div className="space-y-2">
+        <p className="text-xs font-semibold text-slate-700">Filter & penyesuaian gambar</p>
+        <div className="flex flex-wrap gap-1.5">
+          {CARD_IMAGE_FILTER_PRESETS.map((preset) => {
+            const active = Object.entries(preset.patch).every(
+              ([key, value]) => (image as unknown as Record<string, unknown>)[key] === value
+            );
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => commitUpdate(patchImage(image.id, { ...preset.patch }))}
+                className={`rounded-lg px-2 py-1 text-[11px] font-semibold ring-1 transition ${
+                  active
+                    ? 'bg-brand-600 text-white ring-brand-600'
+                    : 'bg-brand-50 text-brand-800 ring-brand-200 hover:bg-brand-100'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+        {(
+          [
+            ['Kecerahan', 'brightness', 50, 200, 100, '%', 1],
+            ['Kontras', 'contrast', 50, 200, 100, '%', 1],
+            ['Saturasi', 'saturation', 0, 200, 100, '%', 1],
+            ['Abu-abu', 'grayscale', 0, 100, 0, '%', 1],
+            ['Sepia', 'sepia', 0, 100, 0, '%', 1],
+            ['Blur', 'blur', 0, 20, 0, ' px', 0.5],
+            ['Balik warna', 'invert', 0, 100, 0, '%', 1],
+            ['Putar hue', 'hueRotate', -180, 180, 0, '°', 1]
+          ] as const
+        ).map(([label, key, min, max, def, unit, step]) => (
+          <label key={key} className="block text-xs font-medium text-slate-600">
+            <span className="flex justify-between">
+              <span>{label}</span>
+              <span className="text-slate-400">
+                {image[key] ?? def}
+                {unit}
+              </span>
+            </span>
+            <input
+              type="range"
+              min={min}
+              max={max}
+              step={step}
+              value={image[key] ?? def}
+              aria-label={label}
+              onPointerDown={anchorHistory}
+              onPointerUp={commitAnchored}
+              onChange={(event) =>
+                update(patchImage(image.id, { [key]: Number(event.target.value) } as Partial<CardImageItem>))
+              }
+              className="mt-1 w-full accent-brand-600"
+            />
+          </label>
+        ))}
+      </div>
+      {renderImageLab(image)}
       <label className="flex items-center gap-2 text-sm text-slate-700">
         <input type="checkbox" checked={image.border} onChange={(e) => commitUpdate(patchImage(image.id, { border: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Bingkai gambar
       </label>
@@ -2822,7 +3285,7 @@ export function CardVisualEditor({
     setEditorError(null);
     try {
       const dataUrl = await imageFileToDataUrl(file);
-      commitUpdate(patchImage(imageId, { dataUrl }));
+      commitUpdate(patchImage(imageId, { dataUrl, maskDataUrl: undefined, maskEnabled: false }));
     } catch (caught) {
       setEditorError(errorMessage(caught));
     }

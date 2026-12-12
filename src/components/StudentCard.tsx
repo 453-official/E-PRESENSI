@@ -5,6 +5,7 @@ import {
   cardDimensions,
   cardFontStack,
   cardPhotoFilter,
+  cardImageFilter,
   cardTextColor,
   cardTextFontStack,
   cardTextStyle,
@@ -559,7 +560,20 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                objectPosition: `${image.cropX}% ${image.cropY}%`
+                objectPosition: `${image.cropX}% ${image.cropY}%`,
+                filter: cardImageFilter(image),
+                ...(image.maskEnabled && image.maskDataUrl
+                  ? {
+                      WebkitMaskImage: `url(${image.maskDataUrl})`,
+                      maskImage: `url(${image.maskDataUrl})`,
+                      WebkitMaskSize: 'cover',
+                      maskSize: 'cover',
+                      WebkitMaskPosition: `${image.cropX}% ${image.cropY}%`,
+                      maskPosition: `${image.cropX}% ${image.cropY}%`,
+                      WebkitMaskRepeat: 'no-repeat',
+                      maskRepeat: 'no-repeat'
+                    }
+                  : {})
               }}
             />
           </div>
@@ -615,6 +629,28 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
           {renderCardText(ct.text, variables)}
         </div>
       ))}
+      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+        <defs>
+          <filter id="ep-posterize">
+            <feComponentTransfer>
+              <feFuncR type="discrete" tableValues="0 0.33 0.66 1" />
+              <feFuncG type="discrete" tableValues="0 0.33 0.66 1" />
+              <feFuncB type="discrete" tableValues="0 0.33 0.66 1" />
+            </feComponentTransfer>
+          </filter>
+          <filter id="ep-threshold">
+            <feColorMatrix
+              type="matrix"
+              values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"
+            />
+            <feComponentTransfer>
+              <feFuncR type="discrete" tableValues="0 1" />
+              <feFuncG type="discrete" tableValues="0 1" />
+              <feFuncB type="discrete" tableValues="0 1" />
+            </feComponentTransfer>
+          </filter>
+        </defs>
+      </svg>
     </div>
   );
 }

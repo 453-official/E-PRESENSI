@@ -119,6 +119,17 @@ export interface CardImageItem {
   flipY?: boolean;
   z?: number;
   groupId?: string;
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  grayscale?: number;
+  sepia?: number;
+  blur?: number;
+  invert?: number;
+  hueRotate?: number;
+  imageEffect?: 'posterize' | 'threshold';
+  maskDataUrl?: string;
+  maskEnabled?: boolean;
   cropX: number;
   cropY: number;
 }
@@ -1293,6 +1304,22 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
           y: numberIn(image?.y, 0, 300, 10),
           widthMm: numberIn(image?.widthMm, 2, 200, 40),
           heightMm: numberIn(image?.heightMm, 2, 200, 30),
+          brightness: numberIn(image?.brightness, 50, 200, 100),
+          contrast: numberIn(image?.contrast, 50, 200, 100),
+          saturation: numberIn(image?.saturation, 0, 200, 100),
+          grayscale: numberIn(image?.grayscale, 0, 100, 0),
+          sepia: numberIn(image?.sepia, 0, 100, 0),
+          blur: numberIn(image?.blur, 0, 20, 0),
+          invert: numberIn(image?.invert, 0, 100, 0),
+          hueRotate: numberIn(image?.hueRotate, -180, 180, 0),
+          imageEffect: image?.imageEffect === 'posterize' || image?.imageEffect === 'threshold' ? image.imageEffect : undefined,
+          maskDataUrl:
+            typeof image?.maskDataUrl === 'string' &&
+            image.maskDataUrl.startsWith('data:image/') &&
+            image.maskDataUrl.length <= 1500000
+              ? image.maskDataUrl
+              : undefined,
+          maskEnabled: boolOr(image?.maskEnabled, false),
           cropX: numberIn(image?.cropX, 0, 100, 50),
           cropY: numberIn(image?.cropY, 0, 100, 50),
           rotation: numberIn(image?.rotation, -180, 180, 0),
@@ -1398,6 +1425,57 @@ export function ungroupTemplateObjects(template: CardTemplate, ids: readonly str
     images: clear(template.images) as CardImageItem[],
     strokes: clear(template.strokes) as CardStroke[]
   };
+}
+
+export interface CardImageFilterPreset {
+  id: string;
+  label: string;
+  patch: Partial<CardImageItem>;
+}
+
+const IMAGE_FILTER_NORMAL: Partial<CardImageItem> = {
+  brightness: 100,
+  contrast: 100,
+  saturation: 100,
+  grayscale: 0,
+  sepia: 0,
+  blur: 0,
+  invert: 0,
+  hueRotate: 0,
+  imageEffect: undefined
+};
+
+export const CARD_IMAGE_FILTER_PRESETS: CardImageFilterPreset[] = [
+  { id: 'normal', label: 'Normal', patch: { ...IMAGE_FILTER_NORMAL } },
+  { id: 'grayscale', label: 'Abu-abu', patch: { ...IMAGE_FILTER_NORMAL, grayscale: 100 } },
+  { id: 'sepia', label: 'Sepia', patch: { ...IMAGE_FILTER_NORMAL, sepia: 80, brightness: 105 } },
+  { id: 'vintage', label: 'Vintage', patch: { ...IMAGE_FILTER_NORMAL, sepia: 45, contrast: 92, brightness: 106, saturation: 88 } },
+  { id: 'warm', label: 'Hangat', patch: { ...IMAGE_FILTER_NORMAL, sepia: 22, saturation: 125 } },
+  { id: 'cool', label: 'Dingin', patch: { ...IMAGE_FILTER_NORMAL, hueRotate: -12, brightness: 104, saturation: 95 } },
+  { id: 'cinematic', label: 'Sinematik', patch: { ...IMAGE_FILTER_NORMAL, contrast: 118, saturation: 85, brightness: 96 } },
+  { id: 'bw', label: 'Hitam-putih', patch: { ...IMAGE_FILTER_NORMAL, grayscale: 100, contrast: 125, brightness: 105 } },
+  { id: 'posterize', label: 'Posterize', patch: { ...IMAGE_FILTER_NORMAL, imageEffect: 'posterize' } },
+  { id: 'threshold', label: 'Threshold', patch: { ...IMAGE_FILTER_NORMAL, imageEffect: 'threshold' } },
+  { id: 'invert', label: 'Balik warna', patch: { ...IMAGE_FILTER_NORMAL, invert: 100 } }
+];
+
+/** Rangkaian filter CSS objek gambar; 'none' bila semua nilai bawaan. */
+export function cardImageFilter(item: CardImageItem): string {
+  const parts: string[] = [];
+  if (item.imageEffect === 'posterize') parts.push('url(#ep-posterize)');
+  else if (item.imageEffect === 'threshold') parts.push('url(#ep-threshold)');
+  const brightness = item.brightness ?? 100;
+  if (brightness !== 100) parts.push(`brightness(${brightness}%)`);
+  const contrast = item.contrast ?? 100;
+  if (contrast !== 100) parts.push(`contrast(${contrast}%)`);
+  const saturation = item.saturation ?? 100;
+  if (saturation !== 100) parts.push(`saturate(${saturation}%)`);
+  if ((item.grayscale ?? 0) > 0) parts.push(`grayscale(${item.grayscale}%)`);
+  if ((item.sepia ?? 0) > 0) parts.push(`sepia(${item.sepia}%)`);
+  if ((item.hueRotate ?? 0) !== 0) parts.push(`hue-rotate(${item.hueRotate}deg)`);
+  if ((item.blur ?? 0) > 0) parts.push(`blur(${item.blur}px)`);
+  if ((item.invert ?? 0) > 0) parts.push(`invert(${item.invert}%)`);
+  return parts.length > 0 ? parts.join(' ') : 'none';
 }
 
 /** Filter CSS pas foto dari pengaturan editor (brightness/contrast/dll). */
