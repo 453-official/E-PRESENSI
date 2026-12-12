@@ -32,6 +32,7 @@ import {
   saveTeachingAssignment,
   updateSubject
 } from '../../lib/api';
+import { detectTeachingAssignmentIssues } from '../../lib/scheduleConflicts';
 import {
   ASSESSMENT_KINDS,
   assessmentKindLabel,
@@ -490,7 +491,24 @@ export function AcademicPage() {
                 </form>
 
                 <div className="mt-4 overflow-x-auto">
-                  {data.assignments.length === 0 ? (
+                                  {(() => {
+                  const issues = detectTeachingAssignmentIssues(data.assignments, {
+                    className: (id) => data.classes.find((item) => item.id === id)?.name ?? id,
+                    subjectName: (id) => data.subjects.find((item) => item.id === id)?.name ?? id,
+                    teacherName: (id) => data.teachers.find((item) => item.id === id)?.full_name ?? 'guru'
+                  });
+                  return issues.length > 0 ? (
+                    <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                      <p className="font-semibold">Periksa penugasan mengajar:</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                        {issues.map((issue) => (
+                          <li key={issue}>{issue}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null;
+                })()}
+{data.assignments.length === 0 ? (
                     <p className="text-sm text-slate-500">Belum ada penugasan mengajar.</p>
                   ) : (
                     <table className="w-full min-w-[640px] text-left text-sm">

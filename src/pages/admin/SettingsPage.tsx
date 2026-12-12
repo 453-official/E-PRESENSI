@@ -64,6 +64,11 @@ export function SettingsPage() {
   const [email, setEmail] = useState('');
   const [website, setWebsite] = useState('');
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [geoEnabled, setGeoEnabled] = useState(false);
+  const [geoLat, setGeoLat] = useState('');
+  const [geoLng, setGeoLng] = useState('');
+  const [geoRadius, setGeoRadius] = useState('200');
+  const [geoBusy, setGeoBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +81,10 @@ export function SettingsPage() {
       setPhone(settings.phone ?? '');
       setEmail(settings.email ?? '');
       setWebsite(settings.website ?? '');
+      setGeoEnabled(settings.geofence_enabled ?? false);
+      setGeoLat(settings.school_lat != null ? String(settings.school_lat) : '');
+      setGeoLng(settings.school_lng != null ? String(settings.school_lng) : '');
+      setGeoRadius(String(settings.geofence_radius_m ?? 200));
     }
   }, [settings]);
 
@@ -84,13 +93,49 @@ export function SettingsPage() {
     if (fileRef.current) fileRef.current.value = '';
   };
 
+  const geoLatNumber = geoLat.trim() === '' ? null : Number(geoLat);
+    const geoLngNumber = geoLng.trim() === '' ? null : Number(geoLng);
+  const geoRadiusNumber = Math.max(25, Math.min(5000, Math.round(Number(geoRadius) || 200)));
+
+  const captureGeo = () => {
+    if (!('geolocation' in navigator)) {
+      setError('Perangkat ini tidak mendukung lokasi.');
+      return;
+    }
+    setGeoBusy(true);
+    setError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGeoLat(pos.coords.latitude.toFixed(6));
+        setGeoLng(pos.coords.longitude.toFixed(6));
+        setGeoBusy(false);
+      },
+      () => {
+        setGeoBusy(false);
+        setError('Lokasi perangkat tidak dapat dibaca. Izinkan akses lokasi lalu coba lagi.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
   const validate = (): string | null =>
     schoolNameError(schoolName) ??
     npsnError(npsn) ??
     contactEmailError(email) ??
     contactPhoneError(phone) ??
     websiteError(website) ??
-    addressError(address);
+    addressError(address) ??
+    (geoEnabled &&
+    (geoLatNumber == null ||
+      geoLngNumber == null ||
+      !Number.isFinite(geoLatNumber) ||
+      !Number.isFinite(geoLngNumber) ||
+      geoLatNumber < -90 ||
+      geoLatNumber > 90 ||
+      geoLngNumber < -180 ||
+      geoLngNumber > 180)
+      ? 'Geofence aktif membutuhkan lintang (-90..90) dan bujur (-180..180) sekolah yang valid.'
+      : null);
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -128,7 +173,11 @@ export function SettingsPage() {
         phone: phone.trim() || null,
         email: email.trim() || null,
         website: website.trim() || null,
-        logo_path: logoPath
+        logo_path: logoPath,
+        school_lat: geoLatNumber,
+        school_lng: geoLngNumber,
+        geofence_radius_m: geoRadiusNumber,
+        geofence_enabled: geoEnabled
       });
       await refresh();
       clearFile();
@@ -152,7 +201,11 @@ export function SettingsPage() {
         phone: phone.trim() || null,
         email: email.trim() || null,
         website: website.trim() || null,
-        logo_path: null
+        logo_path: null,
+        school_lat: geoLatNumber,
+        school_lng: geoLngNumber,
+        geofence_radius_m: geoRadiusNumber,
+        geofence_enabled: geoEnabled
       });
       await refresh();
       const { error: deleteError } = await requireSupabase()
@@ -257,6 +310,36 @@ export function SettingsPage() {
                 placeholder="https://..."
               />
             </Field>
+
+            <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={geoEnabled}
+                  onChange={(event) => setGeoEnabled(event.target.checked)}
+                  className="h-4 w-4 accent-brand-700"
+                />
+                Aktifkan pagar geografis (geofence) presensi scan
+              </label>
+              <p className="text-xs leading-relaxed text-slate-500">
+                Scan QR hanya diterima bila perangkat berada dalam radius dari titik sekolah. Presensi manual di sesi
+                kelas tidak dibatasi fitur ini.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <Field label="Lintang sekolah">
+                  <TextInput type="number" step="any" value={geoLat} onChange={(event) => setGeoLat(event.target.value)} placeholder="-7.123456" />
+                </Field>
+                <Field label="Bujur sekolah">
+                  <TextInput type="number" step="any" value={geoLng} onChange={(event) => setGeoLng(event.target.value)} placeholder="112.123456" />
+                </Field>
+                <Field label="Radius (meter)">
+                  <TextInput type="number" value={geoRadius} onChange={(event) => setGeoRadius(event.target.value)} />
+                </Field>
+              </div>
+              <Button type="button" variant="secondary" onClick={captureGeo} disabled={geoBusy}>
+                {geoBusy ? 'Mengambil lokasi…' : 'Ambil lokasi perangkat ini'}
+              </Button>
+            </div>
 
             <div>
               <span className="mb-1.5 block text-sm font-medium text-slate-700">Logo sekolah</span>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Badge, Card, EmptyState, ErrorBanner, Field, LoadingState, PageHeader, TextInput } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorBanner, Field, LoadingState, PageHeader, TextInput } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { getRecords, getStudents } from '../../lib/api';
+import { getClasses, getRecords, getStudents } from '../../lib/api';
+import { buildRecapDetailRows, buildRecapSummaryRows } from '../../lib/recapExport';
 import { todayInJakarta } from '../../lib/time';
 import type { AttendanceStatus } from '../../lib/types';
 import { dateRangeError, statusLabel } from '../../lib/validation';
@@ -12,12 +13,15 @@ export function RecapPage() {
   const [from, setFrom] = useState(() => todayInJakarta());
   const [to, setTo] = useState(() => todayInJakarta());
   const rangeValid = !dateRangeError(from, to);
+  const [excelBusy, setExcelBusy] = useState(false);
+  const [excelError, setExcelError] = useState<string | null>(null);
 
   const { data, loading, error } = useAsyncData(async () => {
     if (!rangeValid) return null;
-    const [records, students] = await Promise.all([
+    const [records, students, classes] = await Promise.all([
       getRecords({ from, to, limit: 2000 }),
-      getStudents()
+      getStudents(),
+      getClasses()
     ]);
     const byStudent = new Map<string, Record<AttendanceStatus, number>>();
     for (const record of records) {
@@ -31,12 +35,45 @@ export function RecapPage() {
       current[record.status] += 1;
       byStudent.set(record.student_id, current);
     }
-    return { records, students, byStudent };
+    return { records, students, classes, byStudent };
   }, [from, to, rangeValid]);
+
+  const exportExcel = async () => {
+    if (!data || excelBusy) return;
+    setExcelBusy(true);
+    setExcelError(null);
+    try {
+      const XLSX = await import('xlsx');
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.aoa_to_sheet(buildRecapSummaryRows(data.students, data.classes, data.byStudent)),
+        'Rekap per Siswa'
+      );
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.aoa_to_sheet(buildRecapDetailRows(data.records, data.students, data.classes)),
+        'Detail Catatan'
+      );
+      XLSX.writeFile(workbook, `rekap-presensi-${from}-sd-${to}.xlsx`);
+    } catch {
+      setExcelError('Ekspor Excel gagal dibuat di perangkat ini.');
+    } finally {
+      setExcelBusy(false);
+    }
+  };
 
   return (
     <>
-      <PageHeader title="Rekap Kehadiran" subtitle="Rekapitulasi dihitung dari catatan presensi yang tersimpan." />
+      <PageHeader
+        title="Rekap Kehadiran"
+        subtitle="Rekapitulasi dihitung dari catatan presensi yang tersimpan."
+        action={
+          <Button variant="secondary" onClick={() => void exportExcel()} loading={excelBusy} disabled={!data}>
+            Unduh Excel
+          </Button>
+        }
+      />
       <div className="mb-5 grid gap-4 sm:grid-cols-2">
         <Field label="Dari tanggal">
           <TextInput
@@ -60,6 +97,7 @@ export function RecapPage() {
         <ErrorBanner message={dateRangeError(from, to)} />
       )}
       <ErrorBanner message={error} />
+      <ErrorBanner message={excelError} />
       {loading && rangeValid && <LoadingState />}
       {!loading && data && (
         <Card>

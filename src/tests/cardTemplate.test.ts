@@ -49,6 +49,10 @@ import {
 import { sharpenPixels, reduceRedEyePixels, blurPixels, adjustBrightnessPixels } from '../lib/cardImage';
 import { studioFeatureById } from '../lib/featureRegistry';
 import { booleanPathRings } from '../lib/pathBoolean';
+import { evaluateGeofence, haversineMeters } from '../lib/geofence';
+import { detectScheduleConflicts, detectTeachingAssignmentIssues } from '../lib/scheduleConflicts';
+import { buildRecapDetailRows, buildRecapSummaryRows } from '../lib/recapExport';
+import type { AttendanceStatus, ClassRow, ExamSchedule, TeachingAssignment } from '../lib/types';
 import { formatCertificateNumber, normalizeCertificateTemplate } from '../lib/certificateTemplate';
 import type { Student } from '../lib/types';
 
@@ -989,5 +993,137 @@ describe('batch penutup semua fase', () => {
     expect(formatCertificateNumber(tpl, 8, '2026-12-12')).toBe('008/SMP45-3/XII/2026');
     expect(formatCertificateNumber({ certNumberPrefix: 'SK-', certNumberStart: 10, certNumberDigits: 2 }, 1)).toBe('SK-10');
     expect(formatCertificateNumber({ certNumberPrefix: 'SK-', certNumberStart: 10, certNumberDigits: 2 }, 3)).toBe('SK-12');
+  });
+});
+
+describe('geofence, bentrok jadwal, dan ekspor rekap', () => {
+  it('haversine dan vonis geofence', () => {
+    expect(haversineMeters({ latitude: -6.2, longitude: 106.8 }, { latitude: -6.2, longitude: 106.8 })).toBe(0);
+    const jakartaBandung = haversineMeters(
+      { latitude: -6.2, longitude: 106.8 },
+      { latitude: -6.9, longitude: 107.6 }
+    );
+    expect(jakartaBandung).toBeGreaterThan(100000);
+    expect(jakartaBandung).toBeLessThan(140000);
+
+    expect(evaluateGeofence({ geofence_enabled: false }, null)).toEqual({ status: 'disabled' });
+    expect(evaluateGeofence({ geofence_enabled: true, school_lat: null, school_lng: null }, null)).toEqual({
+      status: 'no-school-point'
+    });
+    expect(
+      evaluateGeofence({ geofence_enabled: true, school_lat: 0, school_lng: 0, geofence_radius_m: 200 }, null)
+    ).toEqual({ status: 'no-position' });
+    const outside = evaluateGeofence(
+      { geofence_enabled: true, school_lat: 0, school_lng: 0, geofence_radius_m: 100 },
+      { latitude: 0.01, longitude: 0 }
+    );
+    expect(outside.status).toBe('outside');
+    const allowed = evaluateGeofence(
+      { geofence_enabled: true, school_lat: 0, school_lng: 0, geofence_radius_m: 200 },
+      { latitude: 0.0001, longitude: 0 }
+    );
+    expect(allowed.status).toBe('allowed');
+  });
+
+  const schedule = (over: Partial<ExamSchedule>): ExamSchedule =>
+    ({
+      id: 'sch',
+      exam_id: 'exam-1',
+      subject_id: 'sub-1',
+      class_id: 'cls-1',
+      exam_date: '2026-12-15',
+      start_time: '08:00',
+      end_time: '09:30',
+      room: 'Lab 1',
+      supervisor_id: 'teach-1',
+      created_at: '2026-12-01T00:00:00.000Z',
+      ...over
+    }) as ExamSchedule;
+
+  it('mendeteksi bentrok ruang, pengawas, dan kelas — berurutan tidak bentrok', () => {
+    const a = schedule({ id: 'a' });
+    const roomClash = schedule({ id: 'b', subject_id: 'sub-2', start_time: '09:00', end_time: '10:00' });
+    expect(detectScheduleConflicts([a, roomClash]).join(' ')).toContain('Ruang Lab 1 bentrok');
+
+    const supervisorClash = schedule({
+      id: 'c',
+      subject_id: 'sub-2',
+      class_id: 'cls-2',
+      room: 'Lab 2',
+      start_time: '09:00',
+      end_time: '10:00'
+    });
+    expect(detectScheduleConflicts([a, supervisorClash]).join(' ')).toContain('Pengawas');
+
+    const classClash = schedule({
+      id: 'd',
+      subject_id: 'sub-2',
+      room: 'Lab 2',
+      supervisor_id: 'teach-2',
+      start_time: '09:00',
+      end_time: '10:00'
+    });
+    expect(detectScheduleConflicts([a, classClash]).join(' ')).toContain('Kelas');
+
+    const backToBack = schedule({ id: 'e', subject_id: 'sub-2', start_time: '09:30', end_time: '11:00' });
+    expect(detectScheduleConflicts([a, backToBack])).toEqual([]);
+  });
+
+  it('mendeteksi penugasan ganda dan kelas dengan dua guru', () => {
+    const base: TeachingAssignment = {
+      id: 'ta-1',
+      subject_id: 'sub-1',
+      class_id: 'cls-1',
+      teacher_id: 'teach-1',
+      academic_year_id: 'year-1',
+      created_at: '2026-12-01T00:00:00.000Z'
+    };
+    const duplicate = { ...base, id: 'ta-2' } as TeachingAssignment;
+    expect(detectTeachingAssignmentIssues([base, duplicate]).join(' ')).toContain('Penugasan ganda');
+
+    const secondTeacher = { ...base, id: 'ta-3', teacher_id: 'teach-2' } as TeachingAssignment;
+    expect(detectTeachingAssignmentIssues([base, secondTeacher]).join(' ')).toContain('dipegang 2 guru');
+  });
+
+  it('baris Excel rekap dan detail tersusun benar', () => {
+    const students = [
+      { id: 's1', nis: '1001', full_name: 'Budi Santoso', class_id: 'c1' }
+    ] as unknown as Student[];
+    const classes = [{ id: 'c1', name: '7A' }] as unknown as ClassRow[];
+    const counts: Record<AttendanceStatus, number> = {
+      present: 3,
+      late: 1,
+      absent: 0,
+      sick: 1,
+      excused: 0
+    };
+    const summary = buildRecapSummaryRows(students, classes, new Map([['s1', counts]]));
+    expect(summary[0]).toEqual(['NIS', 'Nama Siswa', 'Kelas', 'Hadir', 'Terlambat', 'Alfa', 'Sakit', 'Izin', 'Total']);
+    expect(summary[1]).toEqual(['1001', 'Budi Santoso', '7A', '3', '1', '0', '1', '0', '5']);
+
+    const detail = buildRecapDetailRows(
+      [
+        {
+          id: 'r1',
+          student_id: 's1',
+          schedule_id: null,
+          qr_code_id: null,
+          session_type: 'check_in',
+          recorded_at: '2026-12-12T06:30:00.000Z',
+          status: 'present',
+          source: 'scanner',
+          sync_id: null,
+          device_id: null,
+          created_by: null,
+          notes: null
+        }
+      ] as never[],
+      students,
+      classes
+    );
+    expect(detail[0]).toEqual(['Tanggal', 'Waktu', 'NIS', 'Nama Siswa', 'Kelas', 'Status', 'Sesi']);
+    expect(detail[1][0]).toBe('2026-12-12');
+    expect(detail[1][2]).toBe('1001');
+    expect(detail[1][5]).toBe('Hadir');
   });
 });

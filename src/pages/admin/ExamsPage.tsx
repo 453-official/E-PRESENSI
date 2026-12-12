@@ -36,6 +36,7 @@ import {
   updateExam,
   updateExamParticipant
 } from '../../lib/api';
+import { detectScheduleConflicts } from '../../lib/scheduleConflicts';
 import { errorMessage } from '../../lib/supabase';
 import { schoolLogoUrl, studentPhotoUrl } from '../../lib/school';
 import { formatDisplayDate } from '../../lib/time';
@@ -352,6 +353,11 @@ export function ExamsPage() {
   };
 
   const printSchedule = schedules.find((item) => item.id === printScheduleId) ?? null;
+  const scheduleWarnings = detectScheduleConflicts(schedules, {
+    className: (id) => data?.classes.find((item) => item.id === id)?.name ?? id,
+    subjectName: (id) => data?.subjects.find((item) => item.id === id)?.name ?? id,
+    teacherName: (id) => data?.teachers.find((item) => item.id === id)?.full_name ?? 'pengawas'
+  });
 
   const attendanceRows = useMemo(() => {
     if (!printSchedule) return [];
@@ -599,7 +605,17 @@ export function ExamsPage() {
                   </Button>
                 </div>
               </div>
-              {schedules.length === 0 && (
+                            {scheduleWarnings.length > 0 && (
+                <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                  <p className="font-semibold">Bentrok jadwal terdeteksi:</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                    {scheduleWarnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+{schedules.length === 0 && (
                 <p className="mb-3 text-sm text-amber-700">Tambahkan jadwal ujian terlebih dahulu agar peserta bisa dibuat otomatis.</p>
               )}
               {participants.length === 0 ? (

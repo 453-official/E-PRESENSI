@@ -8,6 +8,8 @@ import type { SessionType } from '../lib/types';
 import { sessionLabel } from '../lib/validation';
 import { useAuth } from './useAuth';
 import { useOnline } from './useOnline';
+import { useSchoolSettings } from './useSchoolSettings';
+import { currentPosition, evaluateGeofence } from '../lib/geofence';
 
 export interface ScanResult {
   title: string;
@@ -24,17 +26,23 @@ function nextSyncId(): string {
 export function useQrAttendance(sessionType: SessionType, onDataChange?: () => void) {
   const online = useOnline();
   const { user } = useAuth();
+  const { settings: schoolSettings } = useSchoolSettings();
   const [processing, setProcessing] = useState(false);
   const [result, setResult] = useState<ScanResult | null>(null);
 
   const processingRef = useRef(false);
   const lastScanRef = useRef<{ payload: string; at: number }>({ payload: '', at: 0 });
   const sessionRef = useRef(sessionType);
+  const schoolSettingsRef = useRef(schoolSettings);
   const onDataChangeRef = useRef(onDataChange);
 
   useEffect(() => {
     sessionRef.current = sessionType;
   }, [sessionType]);
+
+  useEffect(() => {
+    schoolSettingsRef.current = schoolSettings;
+  }, [schoolSettings]);
 
   useEffect(() => {
     onDataChangeRef.current = onDataChange;
@@ -64,6 +72,38 @@ export function useQrAttendance(sessionType: SessionType, onDataChange?: () => v
           });
           lastScanRef.current = { payload, at: now };
           return;
+        }
+
+        const geoSettings = schoolSettingsRef.current;
+        if (geoSettings?.geofence_enabled) {
+          const verdict = evaluateGeofence(geoSettings, await currentPosition());
+          if (verdict.status === 'no-position') {
+            setResult({
+              tone: 'warning',
+              title: 'Lokasi tidak terbaca',
+              detail: 'Aktifkan izin lokasi perangkat untuk presensi scan di dalam pagar sekolah.'
+            });
+            lastScanRef.current = { payload, at: now };
+            return;
+          }
+          if (verdict.status === 'no-school-point') {
+            setResult({
+              tone: 'warning',
+              title: 'Titik sekolah belum diatur',
+              detail: 'Geofence aktif tetapi koordinat sekolah kosong. Hubungi administrator.'
+            });
+            lastScanRef.current = { payload, at: now };
+            return;
+          }
+          if (verdict.status === 'outside') {
+            setResult({
+              tone: 'warning',
+              title: `${resolution.student.full_name} di luar area sekolah`,
+              detail: `Jarak Anda dari sekolah ±${verdict.distanceM} m (batas ${verdict.radiusM} m). Presensi tidak dicatat.`
+            });
+            lastScanRef.current = { payload, at: now };
+            return;
+          }
         }
 
         if (!user) throw new Error('Sesi login berakhir. Silakan masuk lagi.');

@@ -281,11 +281,25 @@ export interface SchoolSettings {
   email: string | null;
   website: string | null;
   logo_path: string | null;
+  school_lat: number | null;
+  school_lng: number | null;
+  geofence_radius_m: number;
+  geofence_enabled: boolean;
   updated_by: string | null;
   updated_at: string;
 }
 
 export type SchoolSettingsInput = Pick<
   SchoolSettings,
-  'school_name' | 'npsn' | 'address' | 'phone' | 'email' | 'website' | 'logo_path'
+  | 'school_name'
+  | 'npsn'
+  | 'address'
+  | 'phone'
+  | 'email'
+  | 'website'
+  | 'logo_path'
+  | 'school_lat'
+  | 'school_lng'
+  | 'geofence_radius_m'
+  | 'geofence_enabled'
 >;

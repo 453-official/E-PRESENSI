@@ -72,6 +72,9 @@ export const STUDIO_FEATURES: StudioFeature[] = [
 
   // Fase 6 — Document & data studio
   { id: 'qr-barcode', phase: 6, title: 'QR (logo overlay) & barcode multi-format', status: 'passed', note: 'Code128/39, EAN13/8, UPC, CODE93, Codabar' },
+  { id: 'geofence-scan', phase: 6, title: 'Geofence presensi scan', status: 'tested', note: 'Titik + radius sekolah; hanya jalur scan QR' },
+  { id: 'excel-export-recap', phase: 6, title: 'Ekspor Excel rekap presensi', status: 'tested', note: 'Rekap per siswa + detail catatan' },
+  { id: 'schedule-conflicts', phase: 6, title: 'Deteksi bentrok jadwal ujian & penugasan mengajar', status: 'tested' },
   { id: 'dynamic-fields', phase: 6, title: 'Field dinamis pada kartu & sertifikat', status: 'passed' },
   { id: 'data-merge-csv', phase: 6, title: 'Data merge CSV/TSV siswa', status: 'passed' },
   { id: 'excel-import', phase: 6, title: 'Impor Excel', status: 'tested', note: 'SheetJS lembar pertama (.xlsx/.xls)' },
