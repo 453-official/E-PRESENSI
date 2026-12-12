@@ -87,6 +87,40 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
   const [tab, setTab] = useState<'properti' | 'blok'>('properti');
   const [showGrid, setShowGrid] = useState(true);
   const [snapOn, setSnapOn] = useState(true);
+  const [panelAutoHidden, setPanelAutoHidden] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(max-width: 1023px)').matches || window.matchMedia('(pointer: coarse)').matches)
+  );
+  const panelLastActivityRef = useRef(Date.now());
+
+  // Panel bawah (mobile) otomatis bersembunyi setelah 3 detik tanpa interaksi
+  // agar kanvas tampil penuh; interaksi apa pun memunculkannya kembali.
+  useEffect(() => {
+    const markActivity = () => {
+      panelLastActivityRef.current = Date.now();
+      setPanelAutoHidden(false);
+    };
+    const interval = window.setInterval(() => {
+      const coarseOrNarrow =
+        window.matchMedia('(max-width: 1023px)').matches || window.matchMedia('(pointer: coarse)').matches;
+      if (coarseOrNarrow && Date.now() - panelLastActivityRef.current > 3000) setPanelAutoHidden(true);
+    }, 500);
+    panelLastActivityRef.current = Date.now();
+    window.addEventListener('pointerdown', markActivity, { passive: true });
+    window.addEventListener('keydown', markActivity);
+    window.addEventListener('touchstart', markActivity, { passive: true });
+    window.addEventListener('wheel', markActivity, { passive: true });
+    window.addEventListener('scroll', markActivity, true);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('pointerdown', markActivity);
+      window.removeEventListener('keydown', markActivity);
+      window.removeEventListener('touchstart', markActivity);
+      window.removeEventListener('wheel', markActivity);
+      window.removeEventListener('scroll', markActivity, true);
+    };
+  }, []);
   const [locked, setLocked] = useState<CertBlockId[]>([]);
   const [past, setPast] = useState<string[]>([]);
   const [future, setFuture] = useState<string[]>([]);
@@ -821,6 +855,15 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           </div>
         </section>
 
+        {!panelAutoHidden ? null : (
+          <button
+            type="button"
+            onClick={() => setPanelAutoHidden(false)}
+            className="fixed right-3 bottom-16 z-40 inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-xl"
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden /> Panel
+          </button>
+        )}
         <div className="order-4 flex gap-1 border-t border-slate-200 bg-white px-3 py-2 lg:hidden" role="tablist" aria-label="Panel editor sertifikat">
           {tabButton('properti', 'Properti', SlidersHorizontal)}
           {tabButton('blok', 'Blok', Layers)}
@@ -830,6 +873,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           className={`order-3 h-[38vh] shrink-0 flex-col gap-2 overflow-y-auto border-t border-slate-200 bg-white p-3 text-slate-800 lg:order-1 lg:h-auto lg:border-r lg:border-t-0 ${
             tab === 'blok' ? 'flex' : 'hidden'
           } lg:flex`}
+          style={{ display: panelAutoHidden ? 'none' : undefined }}
           aria-label="Blok piagam"
         >
           <p className="font-heading text-sm font-bold">Blok Piagam</p>
@@ -840,6 +884,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           className={`order-3 h-[38vh] shrink-0 flex-col overflow-y-auto border-t border-slate-200 bg-white lg:order-3 lg:h-auto lg:border-l lg:border-t-0 ${
             tab === 'blok' ? 'hidden' : 'flex'
           } lg:flex`}
+          style={{ display: panelAutoHidden ? 'none' : undefined }}
           aria-label="Properti blok"
         >
           <div className="p-3">
