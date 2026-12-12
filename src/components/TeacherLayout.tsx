@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -18,6 +18,7 @@ import {
   X
 } from 'lucide-react';
 import { useAutoSync } from '../hooks/useAutoSync';
+import { countPendingAttendance } from '../lib/offline/db';
 import { useAuth } from '../hooks/useAuth';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { errorMessage } from '../lib/supabase';
@@ -37,6 +38,32 @@ export function TeacherLayout() {
   const { profile, signOut } = useAuth();
   const { schoolName, logoUrl } = useSchoolSettings();
   const { error: syncError } = useAutoSync();
+  const [pendingCount, setPendingCount] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    const refresh = async () => {
+      try {
+        const count = await countPendingAttendance();
+        if (alive) setPendingCount(count);
+      } catch {
+        if (alive) setPendingCount(0);
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 10000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+    };
+  }, []);
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -118,7 +145,14 @@ export function TeacherLayout() {
         >
           {({ isActive }) => (
             <>
-              <Icon className="h-5 w-5 shrink-0" aria-hidden />
+              <span className="relative shrink-0">
+                <Icon className="h-5 w-5 shrink-0" aria-hidden />
+                {to === '/teacher/sync' && pendingCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold text-brand-950">
+                    {pendingCount > 99 ? '99+' : pendingCount}
+                  </span>
+                )}
+              </span>
               {variant === 'drawer' ? (
                 <span className="text-center leading-tight">{label}</span>
               ) : (
@@ -414,13 +448,18 @@ export function TeacherLayout() {
             {({ isActive }) => (
               <>
                 <span
-                  className={`rounded-full px-3 py-1 transition ${
+                  className={`relative rounded-full px-3 py-1 transition ${
                     isActive
                       ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30'
                       : 'text-slate-500'
                   }`}
                 >
                   <Icon className="h-5 w-5" aria-hidden />
+                  {to === '/teacher/sync' && pendingCount > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold text-brand-950">
+                      {pendingCount > 99 ? '99+' : pendingCount}
+                    </span>
+                  )}
                 </span>
                 <span className="text-[10px] leading-none">{label === 'Sinkronisasi' ? 'Sinkron' : label}</span>
               </>

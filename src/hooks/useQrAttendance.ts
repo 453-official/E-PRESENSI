@@ -10,6 +10,7 @@ import { useAuth } from './useAuth';
 import { useOnline } from './useOnline';
 import { useSchoolSettings } from './useSchoolSettings';
 import { currentPosition, evaluateGeofence } from '../lib/geofence';
+import { hapticError, hapticSelect, hapticSuccess, hapticWarning } from '../lib/haptic';
 
 export interface ScanResult {
   title: string;
@@ -65,6 +66,7 @@ export function useQrAttendance(sessionType: SessionType, onDataChange?: () => v
         const resolution = await resolveQrPayload(payload, currentSession, todayInJakarta());
 
         if (resolution.duplicate) {
+          hapticWarning();
           setResult({
             tone: 'warning',
             title: `${resolution.student.full_name} sudah tercatat`,
@@ -78,6 +80,7 @@ export function useQrAttendance(sessionType: SessionType, onDataChange?: () => v
         if (geoSettings?.geofence_enabled) {
           const verdict = evaluateGeofence(geoSettings, await currentPosition());
           if (verdict.status === 'no-position') {
+            hapticWarning();
             setResult({
               tone: 'warning',
               title: 'Lokasi tidak terbaca',
@@ -87,6 +90,7 @@ export function useQrAttendance(sessionType: SessionType, onDataChange?: () => v
             return;
           }
           if (verdict.status === 'no-school-point') {
+            hapticWarning();
             setResult({
               tone: 'warning',
               title: 'Titik sekolah belum diatur',
@@ -96,6 +100,7 @@ export function useQrAttendance(sessionType: SessionType, onDataChange?: () => v
             return;
           }
           if (verdict.status === 'outside') {
+            hapticWarning();
             setResult({
               tone: 'warning',
               title: `${resolution.student.full_name} di luar area sekolah`,
@@ -119,6 +124,7 @@ export function useQrAttendance(sessionType: SessionType, onDataChange?: () => v
           } catch (caught) {
             // Unique index database menjadi jaring terakhir bila dua perangkat memindai bersamaan.
             if (!isDuplicateRecordError(caught)) throw caught;
+            hapticWarning();
             setResult({
               tone: 'warning',
               title: `${resolution.student.full_name} sudah tercatat`,
@@ -127,6 +133,7 @@ export function useQrAttendance(sessionType: SessionType, onDataChange?: () => v
             lastScanRef.current = { payload, at: now };
             return;
           }
+          hapticSuccess();
           setResult({
             tone: 'success',
             title: `${resolution.student.full_name} tersimpan`,
@@ -137,6 +144,7 @@ export function useQrAttendance(sessionType: SessionType, onDataChange?: () => v
           onDataChangeRef.current?.();
         } else {
           if (await hasPendingAttendance(resolution.student.id, currentSession, scannedAt)) {
+            hapticWarning();
             setResult({
               tone: 'warning',
               title: `${resolution.student.full_name} sudah dalam antrean`,
@@ -157,6 +165,7 @@ export function useQrAttendance(sessionType: SessionType, onDataChange?: () => v
             last_error: null,
             created_at: scannedAt
           });
+          hapticSelect();
           setResult({
             tone: 'warning',
             title: `${resolution.student.full_name} masuk antrean`,
@@ -166,6 +175,7 @@ export function useQrAttendance(sessionType: SessionType, onDataChange?: () => v
         }
         lastScanRef.current = { payload, at: now };
       } catch (caught) {
+        hapticError();
         setResult({ tone: 'warning', title: 'Kartu belum bisa diproses', detail: errorMessage(caught) });
       } finally {
         processingRef.current = false;

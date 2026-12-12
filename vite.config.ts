@@ -52,6 +52,30 @@ export default defineConfig({
           { src: `${base}icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: `${base}icon-maskable-192.png`, sizes: '192x192', type: 'image/png', purpose: 'maskable' },
           { src: `${base}icon-maskable-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+        ],
+        // Tekan lama ikon aplikasi di layar utama: langsung ke aksi yang sering dipakai.
+        shortcuts: [
+          {
+            name: 'Presensi Masuk',
+            short_name: 'Masuk',
+            description: 'Buka sesi presensi masuk',
+            url: `${base}admin/check-in`,
+            icons: [{ src: `${base}icon-192.png`, sizes: '192x192', type: 'image/png' }]
+          },
+          {
+            name: 'Scanner QR',
+            short_name: 'Scanner',
+            description: 'Pindai QR presensi',
+            url: `${base}teacher/scanner`,
+            icons: [{ src: `${base}icon-192.png`, sizes: '192x192', type: 'image/png' }]
+          },
+          {
+            name: 'Rekap Kehadiran',
+            short_name: 'Rekap',
+            description: 'Rekapitulasi kehadiran',
+            url: `${base}admin/recap`,
+            icons: [{ src: `${base}icon-192.png`, sizes: '192x192', type: 'image/png' }]
+          }
         ]
       },
       workbox: {
