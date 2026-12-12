@@ -101,7 +101,7 @@ import {
 } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { formatDateTimeJakarta } from '../../lib/time';
-import { useEffectiveMode } from '../../lib/displayMode';
+
 import { studentPhotoUrl } from '../../lib/school';
 import {
   STUDENT_IMPORT_MAX_BYTES,
@@ -306,9 +306,11 @@ export function QrCodesPage() {
   const [zoom, setZoom] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 0.6 : 1
   );
+  // Kanvas pratinjau otomatis menyesuaikan lebar layar (termasuk saat HP diputar);
+  // tombol +/- mematikan mode otomatis, tombol Fit mengaktifkannya lagi.
+  const [autoFit, setAutoFit] = useState(true);
+  const [previewWidth, setPreviewWidth] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
-  const effectiveMode = useEffectiveMode();
-  const wideEditor = effectiveMode === 'desktop';
   const canvasTool =
     'rounded-lg bg-white/80 p-1.5 text-slate-600 ring-1 ring-slate-200 transition hover:text-brand-800 disabled:cursor-not-allowed disabled:opacity-40';
   const [groupName, setGroupName] = useState('');
@@ -518,6 +520,29 @@ export function QrCodesPage() {
   const card = cardDimensions(template);
   const page = pageDimensions(template);
   const grid = effectiveGrid(template);
+
+  // Lebar kanvas diukur ulang saat layar berubah/rotasi.
+  useEffect(() => {
+    const element = previewRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setPreviewWidth(element.clientWidth));
+    observer.observe(element);
+    setPreviewWidth(element.clientWidth);
+    return () => observer.disconnect();
+  }, [data]);
+
+  const previewCardWidth = card.widthMm * 3.7795;
+  const previewCardHeight = card.heightMm * 3.7795;
+  // Kartu yang ditampilkan menyesuaikan lebar layar: 1 di HP potret, 2 di tablet, 3 di layar lebar.
+  const previewCount = previewWidth < 560 ? 1 : previewWidth < 900 ? 2 : 3;
+  const previewGap = 16;
+  const previewNaturalWidth = previewCount * previewCardWidth + (previewCount - 1) * previewGap;
+  const fitZoom =
+    previewWidth > 0 && previewNaturalWidth > 0
+      ? Math.max(0.2, Math.min(2.5, (previewWidth - 32) / previewNaturalWidth))
+      : 1;
+  const effectiveZoom = autoFit ? fitZoom : zoom;
+
   const selectedPreset = CARD_TEMPLATE_PRESETS.find((preset) => presetPick === `preset:${preset.id}`) ?? null;
   const codeLayout = calculateCodeLayout(template);
   const codeEffectiveSize = effectiveCodeSize(template);
@@ -813,19 +838,11 @@ export function QrCodesPage() {
     });
   };
 
-  const fitCanvas = () => {
-    const width = previewRef.current?.clientWidth ?? 0;
-    const cardPx = card.widthMm * 3.7795;
-    if (!width || cardPx <= 0) {
-      setZoom(1);
-      return;
-    }
-    setZoom(Math.max(0.2, Math.min(2, (width - 48) / cardPx)));
-  };
+  const fitCanvas = () => setAutoFit(true);
 
   const toggleCanvasFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
-    else void previewRef.current?.requestFullscreen?.().catch(() => setZoom(1));
+    else void previewRef.current?.requestFullscreen?.().catch(() => setAutoFit(true));
   };
 
   const exportCardImage = async (kind: 'png' | 'jpeg') => {
@@ -2818,21 +2835,7 @@ export function QrCodesPage() {
       )}
       {loading && <LoadingState />}
       {!loading && data && (
-        <div
-          className={`grid items-start gap-5 ${
-            wideEditor ? 'xl:grid-cols-[minmax(0,1fr)_400px]' : 'grid-cols-1'
-          }`}
-        >
-          
-          
-
-          
-
-          <Card
-            className={`order-first shadow-xl xl:order-none ${previewOnly ? 'xl:col-span-2 xl:row-span-1' : 'xl:row-span-4'} ${
-              wideEditor && !previewOnly ? 'sticky top-14 z-20 xl:col-start-2 xl:top-24' : 'top-auto'
-            }`}
-          >
+        <Card className="shadow-xl">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="font-semibold text-slate-900">Kanvas pratinjau</h2>
@@ -2851,16 +2854,24 @@ export function QrCodesPage() {
                 <button
                   type="button"
                   aria-label="Perkecil kanvas"
-                  onClick={() => setZoom((z) => Math.max(0.2, +(z - 0.25).toFixed(2)))}
+                  onClick={() => {
+                    setAutoFit(false);
+                    setZoom(Math.max(0.2, +(effectiveZoom - 0.25).toFixed(2)));
+                  }}
                   className={canvasTool}
                 >
                   <Minus className="h-4 w-4" />
                 </button>
-                <span className="w-11 text-center text-xs font-semibold text-slate-600">{Math.round(zoom * 100)}%</span>
+                <span className="w-11 text-center text-xs font-semibold text-slate-600">
+                  {Math.round(effectiveZoom * 100)}%
+                </span>
                 <button
                   type="button"
                   aria-label="Perbesar kanvas"
-                  onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))}
+                  onClick={() => {
+                    setAutoFit(false);
+                    setZoom(Math.min(2.5, +(effectiveZoom + 0.25).toFixed(2)));
+                  }}
                   className={canvasTool}
                 >
                   <Plus className="h-4 w-4" />
@@ -2931,12 +2942,12 @@ export function QrCodesPage() {
               {printItems.length === 0 ? (
                 <p className="py-6 text-center text-sm text-slate-300">Pilih minimal satu kartu untuk pratinjau.</p>
               ) : (
-                <div className="relative" style={{ height: `${(card.heightMm * 3.7795 + 8) * zoom}px` }}>
+                <div className="relative" style={{ height: `${(previewCardHeight + 8) * effectiveZoom}px` }}>
                   <div
                     className="flex w-max gap-4"
-                    style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}
+                    style={{ transform: `scale(${effectiveZoom})`, transformOrigin: 'top left' }}
                   >
-                    {printItems.slice(0, 3).map((item, index) => (
+                    {printItems.slice(0, previewCount).map((item, index) => (
                       <div
                         key={`${item.qr.id}-${previewSide}`}
                         ref={index === 0 ? cardExportRef : undefined}
@@ -2967,9 +2978,10 @@ export function QrCodesPage() {
                 </div>
               )}
             </div>
-            {printItems.length > 3 && (
+            {printItems.length > previewCount && (
               <p className="mt-2 text-xs text-slate-500">
-                Menampilkan 3 kartu pertama. {printItems.length - 3} kartu lain tetap ikut dicetak.
+                Menampilkan {previewCount} kartu pertama. {printItems.length - previewCount} kartu lain tetap ikut
+                dicetak.
               </p>
             )}
             <p className="mt-2 text-xs text-slate-500">
@@ -2992,18 +3004,13 @@ export function QrCodesPage() {
               <span aria-hidden>·</span>
               <span>Halaman 1/1</span>
               <span aria-hidden>·</span>
-              <span>{Math.round(zoom * 100)}%</span>
+              <span>{Math.round(effectiveZoom * 100)}%</span>
               <span aria-hidden>·</span>
               <span className="inline-flex items-center gap-1 text-emerald-700">
                 <Check className="h-3 w-3" aria-hidden /> {savedAt ? `Tersimpan otomatis ${savedAt}` : 'Tersimpan otomatis'}
               </span>
             </div>
           </Card>
-
-          
-
-          
-        </div>
       )}
 
       <Modal open={importOpen} title="Impor data siswa" onClose={() => setImportOpen(false)}>
