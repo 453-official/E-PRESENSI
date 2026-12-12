@@ -331,33 +331,35 @@ export function CardVisualEditor({
   const smartAssetInputRef = useRef<HTMLInputElement>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [panelAutoHidden, setPanelAutoHidden] = useState(false);
-  const panelIdleTimerRef = useRef<number | null>(null);
+  const panelLastActivityRef = useRef(Date.now());
   const [showSafeArea, setShowSafeArea] = useState(false);
 
-  // Panel bawah (mobile) otomatis bersembunyi setelah 4 detik tanpa interaksi
-  // agar kanvas objek tampil penuh; interaksi apa pun memunculkannya kembali.
+  // Panel bawah (mobile) otomatis bersembunyi setelah 3 detik tanpa interaksi
+  // agar kanvas tampil penuh; interaksi apa pun memunculkannya kembali. Dicek
+  // berkala dari stempel aktivitas terakhir agar tidak bergantung pada timer.
   useEffect(() => {
-    const bump = () => {
-      if (panelIdleTimerRef.current != null) window.clearTimeout(panelIdleTimerRef.current);
-      panelIdleTimerRef.current = window.setTimeout(() => {
-        if (window.matchMedia('(max-width: 1023px)').matches) setPanelAutoHidden(true);
-      }, 4000);
-    };
-    const onActivity = () => {
+    const markActivity = () => {
+      panelLastActivityRef.current = Date.now();
       setPanelAutoHidden(false);
-      bump();
     };
-    bump();
-    window.addEventListener('pointerdown', onActivity, { passive: true });
-    window.addEventListener('keydown', onActivity);
-    window.addEventListener('touchstart', onActivity, { passive: true });
-    window.addEventListener('wheel', onActivity, { passive: true });
+    const interval = window.setInterval(() => {
+      const coarseOrNarrow =
+        window.matchMedia('(max-width: 1023px)').matches || window.matchMedia('(pointer: coarse)').matches;
+      if (coarseOrNarrow && Date.now() - panelLastActivityRef.current > 3000) setPanelAutoHidden(true);
+    }, 500);
+    markActivity();
+    window.addEventListener('pointerdown', markActivity, { passive: true });
+    window.addEventListener('keydown', markActivity);
+    window.addEventListener('touchstart', markActivity, { passive: true });
+    window.addEventListener('wheel', markActivity, { passive: true });
+    window.addEventListener('scroll', markActivity, true);
     return () => {
-      if (panelIdleTimerRef.current != null) window.clearTimeout(panelIdleTimerRef.current);
-      window.removeEventListener('pointerdown', onActivity);
-      window.removeEventListener('keydown', onActivity);
-      window.removeEventListener('touchstart', onActivity);
-      window.removeEventListener('wheel', onActivity);
+      window.clearInterval(interval);
+      window.removeEventListener('pointerdown', markActivity);
+      window.removeEventListener('keydown', markActivity);
+      window.removeEventListener('touchstart', markActivity);
+      window.removeEventListener('wheel', markActivity);
+      window.removeEventListener('scroll', markActivity, true);
     };
   }, []);
   const [dialog, setDialog] = useState<null | 'help' | 'search' | 'assistant'>(null);
