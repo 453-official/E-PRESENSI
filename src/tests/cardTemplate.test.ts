@@ -22,7 +22,8 @@ import {
   gridForCount,
   normalizeCardTemplate,
   pageDimensions,
-  renderCardText
+  renderCardText,
+  rotateCardTemplate
 } from '../lib/cardTemplate';
 import type { Student } from '../lib/types';
 
@@ -256,5 +257,99 @@ describe('template kartu', () => {
     ).toBe(landscape.maxSize);
     expect(normalizeCardTemplate({ qrSize: 8 }).qrSize).toBe(16);
     expect(effectiveCodeSize(normalizeCardTemplate({ showCode: false }))).toBe(0);
+  });
+});
+
+describe('rotasi kartu', () => {
+  const base = normalizeCardTemplate({
+    ...DEFAULT_CARD_TEMPLATE,
+    sizePreset: 'id-card',
+    orientation: 'landscape',
+    photoWidthMm: 24,
+    photoOffsetXmm: 4,
+    photoOffsetYmm: 4,
+    photoRotation: 0,
+    textStyles: {
+      ...DEFAULT_CARD_TEMPLATE.textStyles,
+      name: { ...DEFAULT_CARD_TEMPLATE.textStyles.name, offsetX: 2, offsetY: -1, rotation: 0 }
+    },
+    customTexts: [
+      { id: 'ct-1', text: 'Halo', font: 'sans', customFont: '', color: '#111111', fontSize: 10, rotation: 10, align: 'left', x: 10, y: 5, bold: false, italic: false, visible: true }
+    ],
+    shapes: [
+      { id: 'sh-1', type: 'rect', x: 10, y: 5, widthMm: 30, heightMm: 20, rotation: 0, fill: '#1e4fd6', stroke: '#101e46', strokeWidth: 1, opacity: 1, visible: true }
+    ],
+    images: [
+      { id: 'im-1', dataUrl: 'data:image/png;base64,AA', x: 20, y: 10, widthMm: 40, heightMm: 30, rotation: 0, opacity: 1, border: false, visible: true, cropX: 50, cropY: 50 }
+    ],
+    strokes: [{ id: 'st-1', points: [{ x: 0, y: 0 }, { x: 10, y: 5 }], color: '#1e4fd6', widthMm: 1.5, opacity: 1, visible: true }]
+  });
+
+  it('memutar 90 derajat: dimensi tertukar dan semua objek ikut berputar', () => {
+    const rotated = rotateCardTemplate(base, 1);
+
+    expect(cardDimensions(rotated)).toEqual({ widthMm: 54, heightMm: 85.6 });
+    expect(rotated.orientation).toBe('portrait');
+    expect(rotated.sizePreset).toBe('custom');
+
+    const shape = rotated.shapes[0];
+    expect(shape.x).toBe(24);
+    expect(shape.y).toBe(15);
+    expect(shape.rotation).toBe(90);
+
+    const custom = rotated.customTexts[0];
+    expect(custom.x).toBe(49);
+    expect(custom.y).toBe(10);
+    expect(custom.rotation).toBe(100);
+
+    expect(rotated.strokes[0].points).toEqual([
+      { x: 54, y: 0 },
+      { x: 49, y: 10 }
+    ]);
+
+    // Foto: pusatnya diputar, lalu offset kanan/atas dihitung ulang (kotak 24 x 32 mm).
+    expect(rotated.photoOffsetXmm).toBe(8);
+    expect(rotated.photoOffsetYmm).toBe(53.6);
+    expect(rotated.photoRotation).toBe(90);
+
+    // Offset teks bawaan adalah vektor: (2, -1) berputar 90 derajat menjadi (1, 2).
+    expect(rotated.textStyles.name.offsetX).toBe(1);
+    expect(rotated.textStyles.name.offsetY).toBe(2);
+    expect(rotated.textStyles.name.rotation).toBe(90);
+
+    // Hasil rotasi bertahan setelah normalisasi (ukuran custom tidak ditimpa preset).
+    expect(cardDimensions(normalizeCardTemplate(rotated))).toEqual({ widthMm: 54, heightMm: 85.6 });
+  });
+
+  it('memutar 180 derajat: dimensi dan preset tetap, objek berpindah ke sisi berlawanan', () => {
+    const rotated = rotateCardTemplate(base, 2);
+
+    expect(cardDimensions(rotated)).toEqual({ widthMm: 85.6, heightMm: 54 });
+    expect(rotated.sizePreset).toBe('id-card');
+    expect(rotated.orientation).toBe('landscape');
+
+    expect(rotated.customTexts[0].x).toBe(75.6);
+    expect(rotated.customTexts[0].y).toBe(49);
+    expect(rotated.shapes[0].x).toBe(45.6);
+    expect(rotated.shapes[0].y).toBe(29);
+    expect(rotated.photoOffsetXmm).toBe(57.6);
+    expect(rotated.photoOffsetYmm).toBe(18);
+  });
+
+  it('putar 90 lalu 270 mengembalikan posisi semula, dan 4x90 juga kembali', () => {
+    const back = rotateCardTemplate(rotateCardTemplate(base, 1), 3);
+    expect(cardDimensions(back)).toEqual({ widthMm: 85.6, heightMm: 54 });
+    expect(back.customTexts[0].x).toBe(10);
+    expect(back.customTexts[0].y).toBe(5);
+    expect(back.customTexts[0].rotation).toBe(10);
+    expect(back.shapes[0].x).toBe(10);
+    expect(back.shapes[0].y).toBe(5);
+    expect(back.photoOffsetXmm).toBe(4);
+    expect(back.photoOffsetYmm).toBe(4);
+
+    const full = rotateCardTemplate(rotateCardTemplate(rotateCardTemplate(rotateCardTemplate(base, 1), 1), 1), 1);
+    expect(full.customTexts[0].x).toBe(10);
+    expect(full.customTexts[0].y).toBe(5);
+    expect(full.shapes[0].rotation).toBe(0);
   });
 });

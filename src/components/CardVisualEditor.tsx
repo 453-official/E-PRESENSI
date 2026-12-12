@@ -33,6 +33,7 @@ import {
   Plus,
   Printer,
   Redo2,
+  RotateCcw,
   RotateCw,
   SlidersHorizontal,
   Square,
@@ -51,6 +52,7 @@ import {
   FONT_GROUPS,
   calculateCodeLayout,
   cardDimensions,
+  rotateCardTemplate,
   cardTextFontStack,
   customTextFontStack,
   type CardFont,
@@ -1142,6 +1144,12 @@ export function CardVisualEditor({
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void rootRef.current?.requestFullscreen().catch(() => {});
+  };
+
+  /** Putar seluruh kartu (termasuk semua objek) seperempat putaran; fitView otomatis menyesuaikan. */
+  const rotateWholeCard = (turns: 1 | 3) => {
+    commitUpdate(rotateCardTemplate(template, turns));
+    setSelectedIds([]);
   };
 
   const toolBtn =
@@ -2475,6 +2483,24 @@ export function CardVisualEditor({
         </div>
         <button type="button" onClick={fitView} aria-label="Pas ke layar" title="Pas ke layar" className={toolBtn}>
           <Maximize className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => rotateWholeCard(3)}
+          aria-label="Putar kartu berlawanan arah jarum jam"
+          title="Putar kartu 90° berlawanan arah jarum jam (tukar orientasi)"
+          className={toolBtn}
+        >
+          <RotateCcw className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => rotateWholeCard(1)}
+          aria-label="Putar kartu searah jarum jam"
+          title="Putar kartu 90° searah jarum jam (tukar orientasi)"
+          className={toolBtn}
+        >
+          <RotateCw className="h-4 w-4" />
         </button>
         <button type="button" onClick={() => setToolMode('select')} aria-label="Alat pilih" title="Pilih & geser objek" aria-pressed={toolMode === 'select'} className={`${toolBtn} ${toolMode === 'select' ? 'bg-white/15 text-cyan-soft' : ''}`}>
           <MousePointer2 className="h-5 w-5" />

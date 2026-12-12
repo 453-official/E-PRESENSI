@@ -80,6 +80,7 @@ import {
   gridForCount,
   pageDimensions,
   resolveCodePosition,
+  rotateCardTemplate,
   type CardFont,
   type CardTemplate,
   type CardTemplatePreset,
@@ -1721,12 +1722,13 @@ export function QrCodesPage() {
                       <option value="custom">Ukuran sendiri (custom)</option>
                     </SelectInput>
                   </Field>
-                  <Field label="Orientasi kartu">
+                  <Field label="Orientasi kartu" hint="Kartu diputar beserta seluruh objeknya.">
                     <SelectInput
                       value={template.orientation}
-                      onChange={(event) =>
-                        update({ orientation: event.target.value as typeof template.orientation })
-                      }
+                      onChange={(event) => {
+                        const next = event.target.value as typeof template.orientation;
+                        if (next !== template.orientation) update(rotateCardTemplate(template, 1));
+                      }}
                     >
                       <option value="landscape">Lanskap (lebar)</option>
                       <option value="portrait">Potret (tinggi)</option>

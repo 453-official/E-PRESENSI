@@ -1104,7 +1104,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     rotation: numberIn(c?.rotation, -180, 180, 0),
     align: oneOf(c?.align, ['left','center','right'] as const, 'left'),
     x: numberIn(c?.x, 0, 150, 4),
-    y: numberIn(c?.y, 0, 120, 4),
+    y: numberIn(c?.y, 0, 150, 4),
     bold: boolOr(c?.bold, false),
     italic: boolOr(c?.italic, false),
     visible: boolOr(c?.visible, true),
@@ -1114,7 +1114,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     version: 1,
     sizePreset: sizes,
     widthMm: preset?.widthMm ?? numberIn(value.widthMm, 30, 150, DEFAULT_CARD_TEMPLATE.widthMm),
-    heightMm: preset?.heightMm ?? numberIn(value.heightMm, 25, 120, DEFAULT_CARD_TEMPLATE.heightMm),
+    heightMm: preset?.heightMm ?? numberIn(value.heightMm, 25, 150, DEFAULT_CARD_TEMPLATE.heightMm),
     orientation: oneOf(value.orientation, ['landscape', 'portrait'] as const, 'landscape'),
     backgroundStyle: oneOf(value.backgroundStyle, ['solid', 'gradient', 'image'] as const, 'gradient'),
     backgroundColor: colorOr(value.backgroundColor, DEFAULT_CARD_TEMPLATE.backgroundColor),
@@ -1187,8 +1187,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     showPhoto: boolOr(value.showPhoto, DEFAULT_CARD_TEMPLATE.showPhoto),
     photoShape: oneOf(value.photoShape, ['rounded', 'circle', 'square'] as const, DEFAULT_CARD_TEMPLATE.photoShape),
     photoWidthMm: numberIn(value.photoWidthMm, 8, 60, DEFAULT_CARD_TEMPLATE.photoWidthMm),
-    photoOffsetXmm: numberIn(value.photoOffsetXmm, 0, 80, DEFAULT_CARD_TEMPLATE.photoOffsetXmm),
-    photoOffsetYmm: numberIn(value.photoOffsetYmm, 0, 80, DEFAULT_CARD_TEMPLATE.photoOffsetYmm),
+    photoOffsetXmm: numberIn(value.photoOffsetXmm, 0, 160, DEFAULT_CARD_TEMPLATE.photoOffsetXmm),
+    photoOffsetYmm: numberIn(value.photoOffsetYmm, 0, 160, DEFAULT_CARD_TEMPLATE.photoOffsetYmm),
     photoBorder: boolOr(value.photoBorder, DEFAULT_CARD_TEMPLATE.photoBorder),
     photoRotation: numberIn(value.photoRotation, -180, 180, DEFAULT_CARD_TEMPLATE.photoRotation),
     printMode: oneOf(value.printMode, ['front', 'front-back'] as const, DEFAULT_CARD_TEMPLATE.printMode),
@@ -1354,6 +1354,102 @@ export function cardDimensions(template: CardTemplate): { widthMm: number; heigh
   const short = Math.min(template.widthMm, template.heightMm);
   const long = Math.max(template.widthMm, template.heightMm);
   return template.orientation === 'portrait' ? { widthMm: short, heightMm: long } : { widthMm: long, heightMm: short };
+}
+
+export type CardQuarterTurns = 1 | 2 | 3;
+
+/** Putar sudut ke rentang yang sama dengan editor visual (-180 hingga 180 derajat). */
+function normalizeCardAngle(degrees: number): number {
+  return ((degrees + 180) % 360 + 360) % 360 - 180;
+}
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * Memutar seluruh kartu seperempat putaran searah jarum jam (1 = 90 derajat, 2 = 180, 3 = 270).
+ * Semua koordinat objek ikut ditransformasi mengelilingi pusat kartu: titik pusat untuk
+ * shape/gambar/foto (rotasi CSS mengelilingi pusat), titik asal kiri-atas untuk teks bebas,
+ * titik-titik goresan, dan vektor offset teks bawaan. Putaran 90/270 menukar lebar/tinggi
+ * efektif dan menjadikan ukuran custom agar tidak ditimpa preset saat normalisasi; sisi
+ * belakang ikut berputar lewat dimensi yang sama karena layoutnya tetap.
+ */
+export function rotateCardTemplate(template: CardTemplate, quarterTurns: CardQuarterTurns): CardTemplate {
+  const { widthMm: W, heightMm: H } = cardDimensions(template);
+  const swap = quarterTurns % 2 === 1;
+  const newW = swap ? H : W;
+  const newH = swap ? W : H;
+  const add = quarterTurns * 90;
+
+  const rotatePoint = (x: number, y: number) => {
+    if (quarterTurns === 1) return { x: H - y, y: x };
+    if (quarterTurns === 2) return { x: W - x, y: H - y };
+    return { x: y, y: W - x };
+  };
+  const rotateBox = (x: number, y: number, w: number, h: number) => {
+    const c = rotatePoint(x + w / 2, y + h / 2);
+    return { x: round2(c.x - w / 2), y: round2(c.y - h / 2) };
+  };
+  const rotateVector = (dx: number, dy: number) => {
+    if (quarterTurns === 1) return { x: -dy, y: dx };
+    if (quarterTurns === 2) return { x: -dx, y: -dy };
+    return { x: dy, y: -dx };
+  };
+
+  const photoW = template.photoWidthMm;
+  const photoH = (photoW * 4) / 3;
+  const photoCenter = rotatePoint(W - template.photoOffsetXmm - photoW / 2, template.photoOffsetYmm + photoH / 2);
+  const photoOffsetYmm = Math.max(0, round2(photoCenter.y - photoH / 2));
+  const photoOffsetXmm = Math.max(0, round2(newW - (photoCenter.x + photoW / 2)));
+
+  const textStyles = Object.fromEntries(
+    Object.entries(template.textStyles ?? {}).map(([key, style]) => {
+      const v = rotateVector(style.offsetX, style.offsetY);
+      return [
+        key,
+        {
+          ...style,
+          offsetX: round2(v.x),
+          offsetY: round2(v.y),
+          rotation: normalizeCardAngle(style.rotation + add)
+        }
+      ];
+    })
+  ) as CardTemplate['textStyles'];
+
+  return {
+    ...template,
+    ...(swap && W !== H
+      ? {
+          sizePreset: 'custom' as const,
+          widthMm: round2(newW),
+          heightMm: round2(newH),
+          orientation: (newW >= newH ? 'landscape' : 'portrait') as CardOrientation
+        }
+      : {}),
+    textStyles,
+    customTexts: (template.customTexts ?? []).map((ct) => {
+      const pt = rotatePoint(ct.x, ct.y);
+      return { ...ct, x: round2(pt.x), y: round2(pt.y), rotation: normalizeCardAngle(ct.rotation + add) };
+    }),
+    shapes: (template.shapes ?? []).map((shape) => {
+      const b = rotateBox(shape.x, shape.y, shape.widthMm, shape.heightMm);
+      return { ...shape, x: b.x, y: b.y, rotation: normalizeCardAngle(shape.rotation + add) };
+    }),
+    images: (template.images ?? []).map((image) => {
+      const b = rotateBox(image.x, image.y, image.widthMm, image.heightMm);
+      return { ...image, x: b.x, y: b.y, rotation: normalizeCardAngle(image.rotation + add) };
+    }),
+    strokes: (template.strokes ?? []).map((stroke) => ({
+      ...stroke,
+      points: stroke.points.map((pt) => {
+        const r = rotatePoint(pt.x, pt.y);
+        return { x: round2(r.x), y: round2(r.y) };
+      })
+    })),
+    photoOffsetXmm,
+    photoOffsetYmm,
+    photoRotation: normalizeCardAngle(template.photoRotation + add)
+  };
 }
 
 /** Ukuran kertas cetak dalam milimeter, setelah orientasi halaman diterapkan. */
