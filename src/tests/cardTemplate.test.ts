@@ -30,7 +30,11 @@ import {
   groupTemplateObjects,
   ungroupTemplateObjects,
   cardImageFilter,
-  CARD_IMAGE_FILTER_PRESETS
+  CARD_IMAGE_FILTER_PRESETS,
+  shapePoints,
+  HEART_PATH,
+  CALLOUT_PATH,
+  customTextEffectsStyle
 } from '../lib/cardTemplate';
 import type { Student } from '../lib/types';
 
@@ -551,5 +555,92 @@ describe('filter dan mask gambar', () => {
       expect(preset.patch.brightness).toBeDefined();
       expect(preset.patch.contrast).toBeDefined();
     }
+  });
+});
+
+describe('bentuk vektor dan efek teks', () => {
+  it('menghasilkan titik poligon/bintang dengan jumlah benar', () => {
+    expect(shapePoints('triangle')).toBe('50,3 97,97 3,97');
+    expect(shapePoints('diamond')).toBe('50,3 97,50 50,97 3,50');
+    expect(shapePoints('hexagon').split(' ')).toHaveLength(6);
+    expect(shapePoints('octagon').split(' ')).toHaveLength(8);
+    expect(shapePoints('polygon', 5).split(' ')).toHaveLength(5);
+    expect(shapePoints('polygon', 3).split(' ')).toHaveLength(3);
+    expect(shapePoints('star', 5).split(' ')).toHaveLength(10);
+    expect(shapePoints('star', 6).split(' ')).toHaveLength(12);
+    expect(HEART_PATH.startsWith('M50')).toBe(true);
+    expect(CALLOUT_PATH.startsWith('M14')).toBe(true);
+  });
+
+  it('menormalisasi tipe bentuk baru dan jumlah sisi', () => {
+    const shape = {
+      id: 'sh-1',
+      type: 'star' as const,
+      x: 10,
+      y: 5,
+      widthMm: 30,
+      heightMm: 20,
+      rotation: 0,
+      fill: '#1e4fd6',
+      stroke: '#101e46',
+      strokeWidth: 1,
+      opacity: 1,
+      visible: true,
+      sides: 99
+    };
+    const normalized = normalizeCardTemplate({ shapes: [shape] });
+    expect(normalized.shapes[0].type).toBe('star');
+    expect(normalized.shapes[0].sides).toBe(12);
+  });
+
+  it('efek teks bawaan kosong dan tersusun bila diatur', () => {
+    const item = {
+      id: 'ct-1',
+      text: 'Halo',
+      font: 'sans' as const,
+      customFont: '',
+      color: '#111111',
+      fontSize: 10,
+      rotation: 0,
+      align: 'left' as const,
+      x: 10,
+      y: 5,
+      bold: false,
+      italic: false,
+      visible: true
+    };
+    const base = normalizeCardTemplate({ customTexts: [item] });
+    expect(base.customTexts[0].strike).toBe(false);
+    expect(base.customTexts[0].vertical).toBe(false);
+    expect(base.customTexts[0].shadowBlur).toBe(0);
+    expect(base.customTexts[0].outlineWidth).toBe(0);
+    expect(base.customTexts[0].bgColor).toBeUndefined();
+    expect(customTextEffectsStyle(base.customTexts[0])).toEqual({});
+
+    const fx = normalizeCardTemplate({
+      customTexts: [
+        {
+          ...item,
+          strike: true,
+          vertical: true,
+          shadowColor: '#ff0000',
+          shadowBlur: 6,
+          shadowOffsetX: 3,
+          shadowOffsetY: 4,
+          outlineWidth: 2,
+          outlineColor: '#00ff00',
+          bgColor: '#AABBCC'
+        }
+      ]
+    });
+    expect(fx.customTexts[0].bgColor).toBe('#AABBCC');
+    const style = customTextEffectsStyle(fx.customTexts[0]);
+    expect(style.textShadow).toBe('3px 4px 6px #ff0000');
+    expect(style.WebkitTextStroke).toBe('2px #00ff00');
+    expect(style.textDecoration).toBe('line-through');
+    expect(style.writingMode).toBe('vertical-rl');
+
+    const badBg = normalizeCardTemplate({ customTexts: [{ ...item, bgColor: 'red' }] });
+    expect(badBg.customTexts[0].bgColor).toBeUndefined();
   });
 });

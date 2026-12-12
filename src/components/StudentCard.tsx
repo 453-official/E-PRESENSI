@@ -6,6 +6,10 @@ import {
   cardFontStack,
   cardPhotoFilter,
   cardImageFilter,
+  shapePoints,
+  HEART_PATH,
+  CALLOUT_PATH,
+  customTextEffectsStyle,
   cardTextColor,
   cardTextFontStack,
   cardTextStyle,
@@ -516,6 +520,31 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
                 />
                 {shape.type === 'arrow' && <polygon points="92,28 100,50 92,72" fill={shape.stroke} />}
               </svg>
+            ) : shape.type === 'triangle' ||
+              shape.type === 'diamond' ||
+              shape.type === 'hexagon' ||
+              shape.type === 'octagon' ||
+              shape.type === 'polygon' ||
+              shape.type === 'star' ? (
+              <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+                <polygon
+                  points={shapePoints(shape.type, shape.sides)}
+                  fill={shape.fill}
+                  stroke={shape.strokeWidth > 0 ? shape.stroke : 'none'}
+                  strokeWidth={Math.max(0.5, shape.strokeWidth)}
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            ) : shape.type === 'heart' || shape.type === 'callout' ? (
+              <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+                <path
+                  d={shape.type === 'heart' ? HEART_PATH : CALLOUT_PATH}
+                  fill={shape.fill}
+                  stroke={shape.strokeWidth > 0 ? shape.stroke : 'none'}
+                  strokeWidth={Math.max(0.5, shape.strokeWidth)}
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
             ) : (
               <div
                 style={{
@@ -623,10 +652,17 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             lineHeight: 1.2,
             maxWidth: `${widthMm - ct.x - 2}mm`,
             pointerEvents: 'none',
-            zIndex: freeObjectZ(ct.z, 50)
+            zIndex: freeObjectZ(ct.z, 50),
+            ...customTextEffectsStyle(ct)
           }}
         >
-          {renderCardText(ct.text, variables)}
+          {ct.bgColor ? (
+            <span style={{ backgroundColor: ct.bgColor, padding: '0.08em 0.18em', borderRadius: '0.15em' }}>
+              {renderCardText(ct.text, variables)}
+            </span>
+          ) : (
+            renderCardText(ct.text, variables)
+          )}
         </div>
       ))}
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">

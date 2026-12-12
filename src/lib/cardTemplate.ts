@@ -81,7 +81,7 @@ export type QrErrorCorrection = 'L' | 'M' | 'Q' | 'H';
 export type PhotoShape = 'rounded' | 'circle' | 'square';
 export type PrintMode = 'front' | 'front-back';
 
-export type CardShapeType = 'rect' | 'circle' | 'ellipse' | 'line' | 'arrow';
+export type CardShapeType = 'rect' | 'circle' | 'ellipse' | 'line' | 'arrow' | 'triangle' | 'diamond' | 'heart' | 'hexagon' | 'octagon' | 'polygon' | 'star' | 'callout';
 
 /** Objek bentuk bebas yang bisa digeser, diubah ukuran, dan diputar di editor visual. */
 export interface CardShapeItem {
@@ -101,6 +101,7 @@ export interface CardShapeItem {
   flipY?: boolean;
   z?: number;
   groupId?: string;
+  sides?: number;
 }
 
 /** Objek gambar yang bisa digeser, diubah ukuran, dan diputar di editor visual. */
@@ -382,6 +383,15 @@ export interface CustomTextItem {
   flipY?: boolean;
   z?: number;
   groupId?: string;
+  strike?: boolean;
+  vertical?: boolean;
+  shadowColor?: string;
+  shadowBlur?: number;
+  shadowOffsetX?: number;
+  shadowOffsetY?: number;
+  outlineWidth?: number;
+  outlineColor?: string;
+  bgColor?: string;
 }
 
 export const CARD_TEXT_ELEMENTS: { key: CardTextElement; label: string }[] = [
@@ -1139,6 +1149,15 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     visible: boolOr(c?.visible, true),
     flipX: boolOr(c?.flipX, false),
     flipY: boolOr(c?.flipY, false),
+    strike: boolOr(c?.strike, false),
+    vertical: boolOr(c?.vertical, false),
+    shadowColor: colorOr(c?.shadowColor, '#000000'),
+    shadowBlur: numberIn(c?.shadowBlur, 0, 30, 0),
+    shadowOffsetX: numberIn(c?.shadowOffsetX, -20, 20, 2),
+    shadowOffsetY: numberIn(c?.shadowOffsetY, -20, 20, 2),
+    outlineWidth: numberIn(c?.outlineWidth, 0, 6, 0),
+    outlineColor: colorOr(c?.outlineColor, '#000000'),
+    bgColor: typeof c?.bgColor === 'string' && /^#[0-9a-f]{6}$/i.test(c.bgColor) ? c.bgColor : undefined,
     z: numberIn(c?.z, -1000, 1000, 50),
     groupId: typeof c?.groupId === 'string' && c.groupId ? c.groupId.slice(0, 60) : undefined,
   }));
@@ -1263,7 +1282,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
       const rawShapes = Array.isArray((value as any).shapes) ? ((value as any).shapes as any[]) : [];
       return rawShapes.slice(0, 30).map((shape, i) => ({
         id: typeof shape?.id === 'string' && shape.id ? shape.id.slice(0, 60) : `shape-${i}`,
-        type: oneOf(shape?.type, ['rect', 'circle', 'ellipse', 'line', 'arrow'] as const, 'rect'),
+        type: oneOf(shape?.type, ['rect', 'circle', 'ellipse', 'line', 'arrow', 'triangle', 'diamond', 'heart', 'hexagon', 'octagon', 'polygon', 'star', 'callout'] as const, 'rect'),
+        sides: numberIn(shape?.sides, 3, 12, 5),
         x: numberIn(shape?.x, 0, 300, 10),
         y: numberIn(shape?.y, 0, 300, 10),
         widthMm: numberIn(shape?.widthMm, 2, 200, 30),
@@ -1476,6 +1496,57 @@ export function cardImageFilter(item: CardImageItem): string {
   if ((item.blur ?? 0) > 0) parts.push(`blur(${item.blur}px)`);
   if ((item.invert ?? 0) > 0) parts.push(`invert(${item.invert}%)`);
   return parts.length > 0 ? parts.join(' ') : 'none';
+}
+
+/** Titik-titik poligon untuk bentuk vektor pada kotak 100x100 (preserveAspectRatio none). */
+export function shapePoints(type: CardShapeType, sides?: number): string {
+  const regular = (count: number, rOuter: number, rInner?: number) => {
+    const total = rInner ? count * 2 : count;
+    const pts: string[] = [];
+    for (let i = 0; i < total; i += 1) {
+      const r = rInner && i % 2 === 1 ? rInner : rOuter;
+      const a = -Math.PI / 2 + (i * 2 * Math.PI) / total;
+      pts.push(`${(50 + r * Math.cos(a)).toFixed(1)},${(50 + r * Math.sin(a)).toFixed(1)}`);
+    }
+    return pts.join(' ');
+  };
+  switch (type) {
+    case 'triangle':
+      return '50,3 97,97 3,97';
+    case 'diamond':
+      return '50,3 97,50 50,97 3,50';
+    case 'hexagon':
+      return regular(6, 47);
+    case 'octagon':
+      return regular(8, 47);
+    case 'star':
+      return regular(Math.max(3, Math.min(12, Math.round(sides ?? 5))), 47, 19);
+    case 'polygon':
+    default:
+      return regular(Math.max(3, Math.min(12, Math.round(sides ?? 5))), 47);
+  }
+}
+
+export const HEART_PATH =
+  'M50 88 C22 64 4 46 4 29 C4 13 16 4 29 4 C41 4 48 12 50 21 C52 12 59 4 71 4 C84 4 96 13 96 29 C96 46 78 64 50 88 Z';
+
+export const CALLOUT_PATH =
+  'M14 6 H86 Q94 6 94 14 V62 Q94 70 86 70 H42 L24 90 L28 70 H14 Q6 70 6 62 V14 Q6 6 14 6 Z';
+
+/** Gaya efek teks bebas: bayangan, outline, coret, vertikal (latar diatur terpisah di elemen dalam). */
+export function customTextEffectsStyle(item: CustomTextItem): Record<string, string> {
+  const style: Record<string, string> = {};
+  const blur = item.shadowBlur ?? 0;
+  if (blur > 0) {
+    style.textShadow = `${item.shadowOffsetX ?? 2}px ${item.shadowOffsetY ?? 2}px ${blur}px ${item.shadowColor ?? '#000000'}`;
+  }
+  const outline = item.outlineWidth ?? 0;
+  if (outline > 0) {
+    style.WebkitTextStroke = `${outline}px ${item.outlineColor ?? '#000000'}`;
+  }
+  if (item.strike) style.textDecoration = 'line-through';
+  if (item.vertical) style.writingMode = 'vertical-rl';
+  return style;
 }
 
 /** Filter CSS pas foto dari pengaturan editor (brightness/contrast/dll). */

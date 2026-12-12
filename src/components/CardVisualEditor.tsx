@@ -10,6 +10,14 @@ import {
 } from 'react';
 import {
   ArrowLeft,
+  Diamond,
+  Heart,
+  Hexagon,
+  MessageSquare,
+  Octagon,
+  Pentagon,
+  Star,
+  Triangle,
   ArrowRight,
   Brush,
   Check,
@@ -87,7 +95,15 @@ const SHAPE_LABELS: Record<CardShapeType, string> = {
   circle: 'Lingkaran',
   ellipse: 'Elips',
   line: 'Garis',
-  arrow: 'Panah'
+  arrow: 'Panah',
+  triangle: 'Segitiga',
+  diamond: 'Berlian',
+  heart: 'Hati',
+  hexagon: 'Segi enam',
+  octagon: 'Segi delapan',
+  polygon: 'Poligon',
+  star: 'Bintang',
+  callout: 'Balon teks'
 };
 
 interface Mover {
@@ -1707,8 +1723,83 @@ export function CardVisualEditor({
           <input type="checkbox" checked={ct.italic} onChange={(e) => commitUpdate(patchCustom(ct.id, { italic: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Miring
         </label>
         <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={!!ct.strike} onChange={(e) => commitUpdate(patchCustom(ct.id, { strike: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Coret
+        </label>
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={!!ct.vertical} onChange={(e) => commitUpdate(patchCustom(ct.id, { vertical: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Vertikal
+        </label>
+        <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={ct.visible} onChange={(e) => commitUpdate(patchCustom(ct.id, { visible: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Tampil
         </label>
+      </div>
+      <div className="space-y-2 border-t border-slate-100 pt-3">
+        <p className="text-xs font-semibold text-slate-700">Efek teks</p>
+        {(
+          [
+            ['Blur bayangan', 'shadowBlur', 0, 30, 0, 'px', 0.5],
+            ['Geser bayangan X', 'shadowOffsetX', -20, 20, 2, 'px', 0.5],
+            ['Geser bayangan Y', 'shadowOffsetY', -20, 20, 2, 'px', 0.5],
+            ['Ketebalan outline', 'outlineWidth', 0, 6, 0, 'px', 0.5]
+          ] as const
+        ).map(([label, key, min, max, def, unit, step]) => (
+          <label key={key} className="block text-xs font-medium text-slate-600">
+            <span className="flex justify-between">
+              <span>{label}</span>
+              <span className="text-slate-400">
+                {ct[key] ?? def}
+                {unit}
+              </span>
+            </span>
+            <input
+              type="range"
+              min={min}
+              max={max}
+              step={step}
+              value={ct[key] ?? def}
+              aria-label={label}
+              onPointerDown={anchorHistory}
+              onPointerUp={commitAnchored}
+              onChange={(event) =>
+                update(patchCustom(ct.id, { [key]: Number(event.target.value) } as Partial<CustomTextItem>))
+              }
+              className="mt-1 w-full accent-brand-600"
+            />
+          </label>
+        ))}
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Warna bayangan">
+            <input
+              type="color"
+              aria-label="Warna bayangan teks"
+              value={ct.shadowColor ?? '#000000'}
+              onChange={(event) => commitUpdate(patchCustom(ct.id, { shadowColor: event.target.value }))}
+              className="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+            />
+          </Field>
+          <Field label="Warna outline">
+            <input
+              type="color"
+              aria-label="Warna outline teks"
+              value={ct.outlineColor ?? '#000000'}
+              onChange={(event) => commitUpdate(patchCustom(ct.id, { outlineColor: event.target.value }))}
+              className="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+            />
+          </Field>
+        </div>
+        <Field label="Latar teks">
+          <input
+            type="color"
+            aria-label="Warna latar teks"
+            value={ct.bgColor ?? '#fef3c7'}
+            onChange={(event) => commitUpdate(patchCustom(ct.id, { bgColor: event.target.value }))}
+            className="h-10 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+          />
+        </Field>
+        {ct.bgColor && (
+          <Button variant="secondary" onClick={() => commitUpdate(patchCustom(ct.id, { bgColor: undefined }))}>
+            Tanpa latar
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -2065,6 +2156,14 @@ export function CardVisualEditor({
           <option value="ellipse">Elips</option>
           <option value="line">Garis</option>
           <option value="arrow">Panah</option>
+          <option value="triangle">Segitiga</option>
+          <option value="diamond">Berlian</option>
+          <option value="heart">Hati</option>
+          <option value="hexagon">Segi enam</option>
+          <option value="octagon">Segi delapan</option>
+          <option value="polygon">Poligon</option>
+          <option value="star">Bintang</option>
+          <option value="callout">Balon teks</option>
         </SelectInput>
       </Field>
       <div className="grid grid-cols-2 gap-2">
@@ -2073,6 +2172,14 @@ export function CardVisualEditor({
         {numberRow('Lebar (mm)', shape.widthMm, (v) => commitUpdate(patchShape(shape.id, { widthMm: clamp(v, 2, 200) })), 2, 200, 0.5)}
         {numberRow('Tinggi (mm)', shape.heightMm, (v) => commitUpdate(patchShape(shape.id, { heightMm: clamp(v, 2, 200) })), 2, 200, 0.5)}
         {numberRow('Rotasi (°)', shape.rotation, (v) => commitUpdate(patchShape(shape.id, { rotation: normalizeAngle(v) })), -180, 180)}
+        {(shape.type === 'polygon' || shape.type === 'star') &&
+          numberRow(
+            shape.type === 'star' ? 'Jumlah sudut bintang' : 'Jumlah sisi',
+            shape.sides ?? 5,
+            (v) => commitUpdate(patchShape(shape.id, { sides: clamp(Math.round(v), 3, 12) })),
+            3,
+            12
+          )}
         {numberRow('Ketebalan garis (px)', shape.strokeWidth, (v) => commitUpdate(patchShape(shape.id, { strokeWidth: clamp(v, 0, 12) })), 0, 12, 0.5)}
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -3300,6 +3407,7 @@ export function CardVisualEditor({
       widthMm: 30,
       heightMm: type === 'line' || type === 'arrow' ? 4 : 20,
       rotation: 0,
+      sides: type === 'polygon' || type === 'star' ? 5 : undefined,
       fill: '#1e4fd6',
       stroke: '#101e46',
       strokeWidth: 1,
@@ -3705,6 +3813,30 @@ export function CardVisualEditor({
           </Button>
           <Button variant="secondary" onClick={() => addShape('arrow')}>
             <ArrowRight className="h-4 w-4" aria-hidden /> Panah
+          </Button>
+          <Button variant="secondary" onClick={() => addShape('triangle')}>
+            <Triangle className="h-4 w-4" aria-hidden /> Segitiga
+          </Button>
+          <Button variant="secondary" onClick={() => addShape('star')}>
+            <Star className="h-4 w-4" aria-hidden /> Bintang
+          </Button>
+          <Button variant="secondary" onClick={() => addShape('diamond')}>
+            <Diamond className="h-4 w-4" aria-hidden /> Berlian
+          </Button>
+          <Button variant="secondary" onClick={() => addShape('heart')}>
+            <Heart className="h-4 w-4" aria-hidden /> Hati
+          </Button>
+          <Button variant="secondary" onClick={() => addShape('hexagon')}>
+            <Hexagon className="h-4 w-4" aria-hidden /> Segi enam
+          </Button>
+          <Button variant="secondary" onClick={() => addShape('octagon')}>
+            <Octagon className="h-4 w-4" aria-hidden /> Segi delapan
+          </Button>
+          <Button variant="secondary" onClick={() => addShape('polygon')}>
+            <Pentagon className="h-4 w-4" aria-hidden /> Poligon
+          </Button>
+          <Button variant="secondary" onClick={() => addShape('callout')}>
+            <MessageSquare className="h-4 w-4" aria-hidden /> Balon teks
           </Button>
         </div>
       </div>

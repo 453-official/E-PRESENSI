@@ -51,11 +51,11 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'masking', phase: 2, title: 'Masking non-destruktif', status: 'tested', note: 'Mask grayscale per objek gambar; gambar asli utuh' },
 
   // Fase 3 — Vector & typography
-  { id: 'vector-shapes-basic', phase: 3, title: 'Bentuk dasar (persegi, lingkaran, elips, garis, panah)', status: 'implemented' },
+  { id: 'vector-shapes-basic', phase: 3, title: 'Bentuk vektor (persegi s/d balon teks)', status: 'tested', note: '13 jenis; poligon/bintang dengan jumlah sisi diatur' },
   { id: 'pen-bezier', phase: 3, title: 'Pen/Bezier & node editing', status: 'planned' },
   { id: 'path-operations', phase: 3, title: 'Operasi path (boolean, offset, simplify)', status: 'planned' },
   { id: 'typography-basic', phase: 3, title: 'Tipografi dasar (font, ukuran, warna, rotasi, offset)', status: 'passed' },
-  { id: 'text-effects', phase: 3, title: 'Efek teks (bayangan, outline, gradasi, warp)', status: 'planned' },
+  { id: 'text-effects', phase: 3, title: 'Efek teks (bayangan, outline, latar, coret, vertikal)', status: 'tested', note: 'Teks bebas; teks bawaan & gradasi/warp belum' },
   { id: 'font-import', phase: 3, title: 'Impor font khusus', status: 'implemented', note: 'WOFF/WOFF2/TTF/OTF maks 1,5 MB dari panel kartu' },
 
   // Fase 4 — Visual design system
