@@ -1,20 +1,11 @@
 import type { LucideIcon } from 'lucide-react';
-import {
-  Monitor,
-  MonitorSmartphone,
-  RectangleHorizontal,
-  RectangleVertical,
-  RotateCw,
-  Smartphone,
-  Tablet
-} from 'lucide-react';
+import { Monitor, MonitorSmartphone, RotateCw, Smartphone, Tablet } from 'lucide-react';
 import { Card } from './ui';
 import {
   useDisplaySettings,
   useEffectiveMode,
   useEffectiveOrientation,
-  type DeviceMode,
-  type OrientationMode
+  type DeviceMode
 } from '../lib/displayMode';
 
 const DEVICE_OPTIONS: Array<{ id: DeviceMode; label: string; hint: string; icon: LucideIcon }> = [
@@ -24,11 +15,6 @@ const DEVICE_OPTIONS: Array<{ id: DeviceMode; label: string; hint: string; icon:
   { id: 'desktop', label: 'Desktop', icon: Monitor, hint: 'Sidebar penuh + topbar' }
 ];
 
-const ORIENTATION_OPTIONS: Array<{ id: OrientationMode; label: string; hint: string; icon: LucideIcon }> = [
-  { id: 'auto', label: 'Otomatis', hint: 'Ikuti perangkat', icon: RotateCw },
-  { id: 'portrait', label: 'Vertikal', hint: 'Potret', icon: RectangleVertical },
-  { id: 'landscape', label: 'Horizontal', hint: 'Lanskap', icon: RectangleHorizontal }
-];
 
 function OptionTile({
   active,
@@ -77,8 +63,7 @@ export function DisplayModeSettings() {
       </p>
       <p className="mt-2 text-xs font-semibold text-brand-700">
         Saat ini: {effectiveMode === 'mobile' ? 'HP' : effectiveMode === 'tablet' ? 'Tablet' : 'Desktop'} ·{' '}
-        {effectiveOrientation === 'portrait' ? 'Vertikal' : 'Horizontal'}
-        {settings.device === 'auto' && settings.orientation === 'auto' ? ' (otomatis dari perangkat)' : ' (mode manual)'}
+        {effectiveOrientation === 'portrait' ? 'Vertikal' : 'Horizontal'} (mengikuti sensor perangkat)
       </p>
       {(settings.device !== 'auto' || settings.orientation !== 'auto') && (
         <button
@@ -105,18 +90,11 @@ export function DisplayModeSettings() {
       </div>
 
       <p className="mt-4 mb-1.5 text-xs font-semibold text-slate-700">Orientasi layar</p>
-      <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Orientasi layar">
-        {ORIENTATION_OPTIONS.map((option) => (
-          <OptionTile
-            key={option.id}
-            active={settings.orientation === option.id}
-            label={option.label}
-            hint={option.hint}
-            icon={option.icon}
-            onClick={() => update({ orientation: option.id })}
-          />
-        ))}
-      </div>
+      <p className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-xs leading-relaxed text-brand-800 ring-1 ring-brand-200">
+        <RotateCw className="h-4 w-4 shrink-0" aria-hidden />
+        Mengikuti sensor HP (rotasi otomatis). Pastikan 'Putar otomatis' aktif di panel kontrol HP agar aplikasi ikut
+        berputar.
+      </p>
     </Card>
   );
 }

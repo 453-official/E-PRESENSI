@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { useDisplaySettings, useEffectiveOrientation } from './lib/displayMode';
 import { AdminLayout } from './components/AdminLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { TeacherLayout } from './components/TeacherLayout';
@@ -47,49 +46,13 @@ const ProfilePage = lazyPage(() => import('./pages/teacher/ProfilePage'), 'Profi
 const ScannerPage = lazyPage(() => import('./pages/teacher/ScannerPage'), 'ScannerPage');
 const SyncPage = lazyPage(() => import('./pages/teacher/SyncPage'), 'SyncPage');
 
-/** Bingkai mode orientasi: vertikal dipusatkan seperti bingkai HP, horizontal diputar penuh di layar potret. */
+/**
+ * Aplikasi selalu mengikuti orientasi sensor perangkat (rotasi otomatis HP).
+ * Bingkai potret/lanskap manual lama dihapus agar seluruh halaman ikut berputar
+ * saat mode auto-rotate HP menyala.
+ */
 function OrientationFrame({ children }: { children: ReactNode }) {
-  const [settings] = useDisplaySettings();
-  const effective = useEffectiveOrientation();
-  const [naturalLandscape, setNaturalLandscape] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth >= window.innerHeight
-  );
-
-  useEffect(() => {
-    const onResize = () => setNaturalLandscape(window.innerWidth >= window.innerHeight);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
-  if (settings.orientation === 'auto' || effective === (naturalLandscape ? 'landscape' : 'portrait')) {
-    return <>{children}</>;
-  }
-  if (settings.orientation === 'portrait') {
-    return (
-      <div className="flex min-h-dvh justify-center bg-brand-950">
-        <div className="w-full shadow-2xl" style={{ maxWidth: 'calc(100dvh * 9 / 16)' }}>
-          {children}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="fixed inset-0 overflow-hidden bg-brand-950">
-      <div
-        className="overflow-y-auto"
-        style={{
-          position: 'absolute',
-          left: '50%',
-          top: '50%',
-          width: '100dvh',
-          height: '100dvw',
-          transform: 'translate(-50%, -50%) rotate(-90deg)'
-        }}
-      >
-        {children}
-      </div>
-    </div>
-  );
+  return <>{children}</>;
 }
 
 function RootRedirect() {
