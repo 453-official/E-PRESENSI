@@ -21,6 +21,9 @@ import {
   PAPER_TYPES,
   printMargins,
   printUsableSize,
+  gradientStopsOr,
+  linearGradientCss,
+  frontGradientStops,
   formatCardDate,
   isHorizontalCodePosition,
   resolveCodePosition,
@@ -1474,5 +1477,44 @@ describe('preset potret kartu ID 85,6 × 54 mm', () => {
     }
     const ids = CARD_TEMPLATE_PRESETS.map((preset) => preset.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+
+describe('gradasi multi-warna & pola latar', () => {
+  it('stops tidak valid disaring, kurang dari dua warna dibuang', () => {
+    expect(gradientStopsOr(['#111111', 'merah', '#222222'])).toEqual(['#111111', '#222222']);
+    expect(gradientStopsOr(['#111111'])).toBeUndefined();
+    expect(gradientStopsOr('bukan-array')).toBeUndefined();
+    expect(gradientStopsOr(['#111111', '#222222', '#333333', '#444444', '#555555', '#666666', '#777777'])?.length).toBe(6);
+  });
+
+  it('css gradasi 3+ warna memakai posisi merata', () => {
+    expect(linearGradientCss(90, ['#000000', '#808080', '#ffffff'])).toBe('linear-gradient(90deg, #000000 0%, #808080 50%, #ffffff 100%)');
+    expect(linearGradientCss(135, ['#111111', '#222222'])).toBe('linear-gradient(135deg, #111111 0%, #222222 100%)');
+  });
+
+  it('frontGradientStops memakai stops bila ada, selain itu pasangan lama', () => {
+    expect(frontGradientStops(normalizeCardTemplate({ backgroundGradientStops: ['#111111', '#222222', '#333333'] }))).toEqual(['#111111', '#222222', '#333333']);
+    expect(frontGradientStops(normalizeCardTemplate({ backgroundColor: '#101010', backgroundGradientTo: '#efefef' }))).toEqual(['#101010', '#efefef']);
+  });
+
+  it('pola latar dinormalisasi aman', () => {
+    expect(normalizeCardTemplate({ backgroundPattern: 'checker', backgroundPatternOpacity: 5 }).backgroundPattern).toBe('checker');
+    expect(normalizeCardTemplate({ backgroundPattern: 'checker', backgroundPatternOpacity: 5 }).backgroundPatternOpacity).toBe(1);
+    expect(normalizeCardTemplate({ backgroundPattern: 'pola-ajaib' as never }).backgroundPattern).toBe('none');
+  });
+
+  it('ada preset potret dengan gradasi 3+ warna dan berpola', () => {
+    const fancy = CARD_TEMPLATE_PRESETS.filter(
+      (preset) => (preset.patch.backgroundGradientStops?.length ?? 0) >= 3 && (preset.patch.backgroundPattern ?? 'none') !== 'none'
+    );
+    expect(fancy.length).toBeGreaterThanOrEqual(10);
+    for (const preset of fancy) {
+      const normalized = normalizeCardTemplate(preset.patch);
+      expect(normalized.backgroundGradientStops?.length).toBeGreaterThanOrEqual(3);
+      expect(normalized.backgroundPattern).not.toBe('none');
+      expect(cardDimensions(normalized)).toEqual({ widthMm: 54, heightMm: 85.6 });
+    }
   });
 });

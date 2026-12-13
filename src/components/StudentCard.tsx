@@ -19,6 +19,8 @@ import {
   customTextFontStack,
   effectiveCodeSize,
   freeObjectZ,
+  frontGradientStops,
+  linearGradientCss,
   isHorizontalCodePosition,
   renderCardText,
   resolveCodePosition,
@@ -39,6 +41,39 @@ interface StudentCardProps extends CardPrintItem {
   template: CardTemplate;
   schoolName: string;
   logoUrl: string | null;
+}
+
+/** Gaya pola latar kartu: ubin CSS/SVG yang diulang di seluruh kartu. */
+function cardPatternStyle(pattern: string, color: string): Record<string, string> {
+  switch (pattern) {
+    case 'dots':
+      return {
+        backgroundImage: `radial-gradient(circle, ${color} 1.4px, transparent 1.6px)`,
+        backgroundSize: '7mm 7mm'
+      };
+    case 'stripes':
+      return { backgroundImage: `repeating-linear-gradient(45deg, ${color} 0 1.8mm, transparent 1.8mm 5mm)` };
+    case 'checker':
+      return {
+        backgroundImage: `repeating-conic-gradient(${color} 0% 25%, transparent 0% 50%)`,
+        backgroundSize: '7mm 7mm'
+      };
+    case 'grid':
+      return {
+        backgroundImage: `linear-gradient(${color} 1px, transparent 1px), linear-gradient(90deg, ${color} 1px, transparent 1px)`,
+        backgroundSize: '8mm 8mm'
+      };
+    case 'waves': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='56' height='28' viewBox='0 0 56 28'><path d='M0 14 Q 14 2 28 14 T 56 14' fill='none' stroke='${color}' stroke-width='2'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '14mm 7mm' };
+    }
+    case 'diamonds': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><path d='M24 4 L44 24 L24 44 L4 24 Z' fill='none' stroke='${color}' stroke-width='2'/><circle cx='24' cy='24' r='3' fill='${color}'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '12mm 12mm' };
+    }
+    default:
+      return {};
+  }
 }
 
 /** Satu kartu siswa. Semua ukuran memakai mm agar hasil cetak sesuai pengaturan. */
@@ -63,7 +98,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
 
   const background =
     template.backgroundStyle === 'gradient'
-      ? `linear-gradient(${(template.backgroundGradientAngle ?? 135)}deg, ${template.backgroundColor}, ${template.backgroundGradientTo})`
+      ? linearGradientCss(template.backgroundGradientAngle ?? 135, frontGradientStops(template))
       : template.backgroundColor;
 
   const showCode = template.showCode;
@@ -236,6 +271,18 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             backgroundRepeat: 'no-repeat',
             opacity: template.backgroundImageOpacity,
             pointerEvents: 'none'
+          }}
+        />
+      )}
+      {template.backgroundPattern && template.backgroundPattern !== 'none' && (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            opacity: template.backgroundPatternOpacity ?? 0.16,
+            ...cardPatternStyle(template.backgroundPattern, template.backgroundPatternColor ?? '#ffffff')
           }}
         />
       )}

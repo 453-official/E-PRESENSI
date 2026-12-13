@@ -2,7 +2,9 @@ import { QRCodeSVG } from 'qrcode.react';
 import {
   cardDimensions,
   cardFontStack,
+  backGradientStops,
   cardTextVariables,
+  linearGradientCss,
   renderCardText,
   type CardTemplate
 } from '../lib/cardTemplate';
@@ -31,7 +33,7 @@ export function StudentCardBack({ student, qr, classNameLabel, template, schoolN
   });
   const background =
     template.backBackgroundStyle === 'gradient'
-      ? `linear-gradient(${(template.backBackgroundGradientAngle ?? 135)}deg, ${template.backBackgroundColor}, ${template.backBackgroundGradientTo})`
+      ? linearGradientCss(template.backBackgroundGradientAngle ?? 135, backGradientStops(template))
       : template.backBackgroundColor;
   const heightPx = heightMm * 3.7795;
 

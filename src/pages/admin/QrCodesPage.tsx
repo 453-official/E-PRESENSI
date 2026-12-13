@@ -2353,7 +2353,7 @@ export function QrCodesPage() {
                         update({ backgroundStyle: event.target.value as typeof template.backgroundStyle })
                       }
                     >
-                      <option value="gradient">Gradasi dua warna</option>
+                      <option value="gradient">Gradasi (2 warna atau lebih)</option>
                       <option value="solid">Warna polos</option>
                       <option value="image">Gambar dari perangkat</option>
                     </SelectInput>
@@ -2765,7 +2765,7 @@ export function QrCodesPage() {
                           update({ backBackgroundStyle: event.target.value as typeof template.backBackgroundStyle })
                         }
                       >
-                        <option value="gradient">Gradasi dua warna</option>
+                        <option value="gradient">Gradasi (2 warna atau lebih)</option>
                         <option value="solid">Warna polos</option>
                         <option value="image">Gambar dari perangkat</option>
                       </SelectInput>

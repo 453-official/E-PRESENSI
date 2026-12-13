@@ -68,7 +68,8 @@ export const STUDIO_FEATURES: StudioFeature[] = [
 
   // Fase 4 — Visual design system
   { id: 'effects-lab', phase: 4, title: 'Effects & Filters Lab', status: 'tested', note: 'Bayangan & pendaran + preset efek per objek; tumpukan efek belum' },
-  { id: 'color-gradient-studio', phase: 4, title: 'Color & Gradient Studio', status: 'tested', note: 'Preset gradasi, sudut, harmoni, palet, kontras + simulasi buta warna' },
+  { id: 'color-gradient-studio', phase: 4, title: 'Color & Gradient Studio', status: 'tested', note: 'Preset gradasi 2-6 warna, editor daftar warna, sudut, harmoni, palet, kontras + simulasi buta warna' },
+  { id: 'background-patterns', phase: 4, title: 'Pola latar kartu (titik, garis, kotak, kisi, gelombang, belah ketupat)', status: 'tested', note: 'Warna & ketebalan pola dapat diatur; 12 preset potret gradasi+pola' },
   { id: 'asset-library', phase: 4, title: 'Pustaka aset & template buatan pengguna', status: 'implemented', note: 'Tab Aset: template, model, siswa, kelompok' },
   { id: 'smart-objects', phase: 4, title: 'Smart object & komponen terhubung', status: 'tested', note: 'Aset gambar tertaut terbarui serentak; komponen teks/bentuk belum' },
   { id: 'multi-artboard', phase: 4, title: 'Multi-artboard', status: 'planned', note: 'Sistem model/preset host menjadi pengganti sementara' },

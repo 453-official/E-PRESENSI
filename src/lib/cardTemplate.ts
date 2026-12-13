@@ -14,6 +14,18 @@ export type CardSizePreset =
   | 'custom';
 export type CardOrientation = 'landscape' | 'portrait';
 export type CardBackgroundStyle = 'solid' | 'gradient' | 'image';
+
+/** Pola latar kartu (di atas warna/gradasi, di bawah konten). */
+export type CardBackgroundPattern = 'none' | 'dots' | 'stripes' | 'checker' | 'grid' | 'waves' | 'diamonds';
+
+export const CARD_BACKGROUND_PATTERNS: Record<Exclude<CardBackgroundPattern, 'none'>, string> = {
+  dots: 'Titik-titik',
+  stripes: 'Garis miring',
+  checker: 'Kotak-kotak',
+  grid: 'Kisi-kisi',
+  waves: 'Gelombang',
+  diamonds: 'Belah ketupat'
+};
 export type BackgroundImageFit = 'cover' | 'contain' | 'stretch';
 export type CardCodeType = 'qr' | 'barcode';
 export type CodeSizing = 'auto' | 'fixed';
@@ -219,6 +231,11 @@ export interface CardTemplate {
   backgroundColor: string;
   backgroundGradientTo: string;
   backgroundGradientAngle?: number;
+  /** Hentian gradasi multi-warna (3+ warna idealnya); kosong = gradasi dua warna lama. */
+  backgroundGradientStops?: string[];
+  backgroundPattern?: CardBackgroundPattern;
+  backgroundPatternColor?: string;
+  backgroundPatternOpacity?: number;
   backgroundImageDataUrl: string | null;
   backgroundImageOpacity: number;
   backgroundImageFit: BackgroundImageFit;
@@ -313,6 +330,7 @@ export interface CardTemplate {
   backBackgroundColor: string;
   backBackgroundGradientTo: string;
   backBackgroundGradientAngle?: number;
+  backBackgroundGradientStops?: string[];
   backBackgroundImageDataUrl: string | null;
   backBackgroundImageOpacity: number;
   backBackgroundImageFit: BackgroundImageFit;
@@ -534,6 +552,10 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   backgroundColor: '#f0fdfa',
   backgroundGradientTo: '#ccfbf1',
   backgroundGradientAngle: 135,
+  backgroundGradientStops: undefined,
+  backgroundPattern: 'none',
+  backgroundPatternColor: '#ffffff',
+  backgroundPatternOpacity: 0.16,
   backgroundImageDataUrl: null,
   backgroundImageOpacity: 0.35,
   backgroundImageFit: 'cover',
@@ -1859,6 +1881,366 @@ export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
       textColors: presetTextColors('#bfdbfe', '#ffffff', '#dbeafe')
     }
   },
+  {
+    id: 'potret-pelangi-gradasi',
+    label: 'Potret Pelangi Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 4 warna biru–toska–hijau–emas, pola titik.',
+    swatch: ['#1e4fd6', '#f59e0b'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#1e4fd6',
+      backgroundGradientTo: '#f59e0b',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#1e4fd6', '#0ea5b7', '#22c55e', '#f59e0b'],
+      backgroundPattern: 'dots',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.16,
+      accentColor: '#ffffff',
+      textColor: '#ffffff',
+      mutedTextColor: '#e0f2fe',
+      borderColor: '#ffffff',
+      qrColor: '#0a1533',
+      fontFamily: 'jakarta',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#ffffff', '#ffffff', '#e0f2fe')
+    }
+  },
+  {
+    id: 'potret-sunset-gradasi',
+    label: 'Potret Sunset Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 4 warna senja, pola gelombang.',
+    swatch: ['#500724', '#fbbf24'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#500724',
+      backgroundGradientTo: '#fbbf24',
+      backgroundGradientAngle: 180,
+      backgroundGradientStops: ['#500724', '#be185d', '#f97316', '#fbbf24'],
+      backgroundPattern: 'waves',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.16,
+      accentColor: '#ffe4e6',
+      textColor: '#ffffff',
+      mutedTextColor: '#fecdd3',
+      borderColor: '#ffffff',
+      qrColor: '#500724',
+      fontFamily: 'poppins',
+      showPhoto: true,
+      photoShape: 'arch',
+      photoBorder: true,
+      textColors: presetTextColors('#ffe4e6', '#ffffff', '#fecdd3')
+    }
+  },
+  {
+    id: 'potret-samudra-gradasi',
+    label: 'Potret Samudra Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 3 warna laut dalam, pola garis miring.',
+    swatch: ['#082f49', '#2dd4bf'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#082f49',
+      backgroundGradientTo: '#2dd4bf',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#082f49', '#0369a1', '#2dd4bf'],
+      backgroundPattern: 'stripes',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.14,
+      accentColor: '#7dd3fc',
+      textColor: '#f0f9ff',
+      mutedTextColor: '#bae6fd',
+      borderColor: '#38bdf8',
+      qrColor: '#082f49',
+      fontFamily: 'inter',
+      showPhoto: true,
+      photoShape: 'hexagon',
+      photoBorder: true,
+      textColors: presetTextColors('#7dd3fc', '#f0f9ff', '#bae6fd')
+    }
+  },
+  {
+    id: 'potret-hutan-gradasi',
+    label: 'Potret Hutan Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 3 warna hutan, pola belah ketupat.',
+    swatch: ['#052e16', '#84cc16'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#052e16',
+      backgroundGradientTo: '#84cc16',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#052e16', '#166534', '#84cc16'],
+      backgroundPattern: 'diamonds',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.15,
+      accentColor: '#bef264',
+      textColor: '#f0fdf4',
+      mutedTextColor: '#bbf7d0',
+      borderColor: '#4ade80',
+      qrColor: '#052e16',
+      fontFamily: 'lora',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#bef264', '#f0fdf4', '#bbf7d0')
+    }
+  },
+  {
+    id: 'potret-ungu-gradasi',
+    label: 'Potret Ungu Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 3 warna ungu ke pink, pola titik.',
+    swatch: ['#2e1065', '#db2777'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#2e1065',
+      backgroundGradientTo: '#db2777',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#2e1065', '#6d28d9', '#db2777'],
+      backgroundPattern: 'dots',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.18,
+      accentColor: '#fbcfe8',
+      textColor: '#ffffff',
+      mutedTextColor: '#f5d0fe',
+      borderColor: '#a78bfa',
+      qrColor: '#2e1065',
+      fontFamily: 'montserrat',
+      showPhoto: true,
+      photoShape: 'circle',
+      photoBorder: true,
+      textColors: presetTextColors('#fbcfe8', '#ffffff', '#f5d0fe')
+    }
+  },
+  {
+    id: 'potret-emas-gradasi',
+    label: 'Potret Emas Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 4 warna emas, pola kisi-kisi.',
+    swatch: ['#451a03', '#d97706'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#451a03',
+      backgroundGradientTo: '#f59e0b',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#451a03', '#92400e', '#d97706', '#f59e0b'],
+      backgroundPattern: 'grid',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.15,
+      accentColor: '#fde68a',
+      textColor: '#fff7ed',
+      mutedTextColor: '#fde68a',
+      borderColor: '#f59e0b',
+      qrColor: '#451a03',
+      fontFamily: 'playfair',
+      showPhoto: true,
+      photoShape: 'diamond',
+      photoBorder: true,
+      textColors: presetTextColors('#fde68a', '#fff7ed', '#fde68a')
+    }
+  },
+  {
+    id: 'potret-pastel-gradasi',
+    label: 'Potret Pastel Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 4 warna pastel terang, pola titik.',
+    swatch: ['#dbeafe', '#fef3c7'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#dbeafe',
+      backgroundGradientTo: '#fef3c7',
+      backgroundGradientAngle: 160,
+      backgroundGradientStops: ['#dbeafe', '#e9d5ff', '#fbcfe8', '#fef3c7'],
+      backgroundPattern: 'dots',
+      backgroundPatternColor: '#9333ea',
+      backgroundPatternOpacity: 0.16,
+      accentColor: '#9333ea',
+      textColor: '#312e81',
+      mutedTextColor: '#6b5b95',
+      borderColor: '#c4b5fd',
+      qrColor: '#312e81',
+      fontFamily: 'quicksand',
+      showPhoto: true,
+      photoShape: 'circle',
+      photoBorder: true,
+      textColors: presetTextColors('#9333ea', '#312e81', '#6b5b95')
+    }
+  },
+  {
+    id: 'potret-bumi-gradasi',
+    label: 'Potret Bumi Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 4 warna bumi, pola gelombang.',
+    swatch: ['#422006', '#b45309'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#422006',
+      backgroundGradientTo: '#d6a35c',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#422006', '#854d0e', '#b45309', '#d6a35c'],
+      backgroundPattern: 'waves',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.16,
+      accentColor: '#fde68a',
+      textColor: '#fff7ed',
+      mutedTextColor: '#f5e6c8',
+      borderColor: '#d6a35c',
+      qrColor: '#422006',
+      fontFamily: 'lora',
+      showPhoto: true,
+      photoShape: 'arch',
+      photoBorder: true,
+      textColors: presetTextColors('#fde68a', '#fff7ed', '#f5e6c8')
+    }
+  },
+  {
+    id: 'potret-malam-gradasi',
+    label: 'Potret Malam Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 4 warna malam berbintang, pola belah ketupat.',
+    swatch: ['#020617', '#94a3b8'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#020617',
+      backgroundGradientTo: '#64748b',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#020617', '#1e293b', '#475569', '#64748b'],
+      backgroundPattern: 'diamonds',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.18,
+      accentColor: '#e2e8f0',
+      textColor: '#f1f5f9',
+      mutedTextColor: '#cbd5e1',
+      borderColor: '#94a3b8',
+      qrColor: '#020617',
+      fontFamily: 'cinzel',
+      showPhoto: true,
+      photoShape: 'hexagon',
+      photoBorder: true,
+      textColors: presetTextColors('#e2e8f0', '#f1f5f9', '#cbd5e1')
+    }
+  },
+  {
+    id: 'potret-permen-gradasi',
+    label: 'Potret Permen Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 4 warna permen ceria, pola kotak-kotak.',
+    swatch: ['#06b6d4', '#f59e0b'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#06b6d4',
+      backgroundGradientTo: '#f59e0b',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#06b6d4', '#8b5cf6', '#ec4899', '#f59e0b'],
+      backgroundPattern: 'checker',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.12,
+      accentColor: '#ffffff',
+      textColor: '#ffffff',
+      mutedTextColor: '#fce7f3',
+      borderColor: '#ffffff',
+      qrColor: '#500724',
+      fontFamily: 'nunito',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#ffffff', '#ffffff', '#fce7f3')
+    }
+  },
+  {
+    id: 'potret-daun-gradasi',
+    label: 'Potret Daun Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 3 warna daun, pola gelombang.',
+    swatch: ['#064e3b', '#10b981'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#064e3b',
+      backgroundGradientTo: '#10b981',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#064e3b', '#059669', '#10b981'],
+      backgroundPattern: 'waves',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.16,
+      accentColor: '#a7f3d0',
+      textColor: '#ecfdf5',
+      mutedTextColor: '#bbf7d0',
+      borderColor: '#34d399',
+      qrColor: '#022c22',
+      fontFamily: 'dmSans',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#a7f3d0', '#ecfdf5', '#bbf7d0')
+    }
+  },
+  {
+    id: 'potret-api-gradasi',
+    label: 'Potret Api Gradasi',
+    description: 'Potret 54 × 85,6 mm gradasi 4 warna api, pola garis miring.',
+    swatch: ['#450a0a', '#fbbf24'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#450a0a',
+      backgroundGradientTo: '#fbbf24',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#450a0a', '#b91c1c', '#f97316', '#fbbf24'],
+      backgroundPattern: 'stripes',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.14,
+      accentColor: '#ffffff',
+      textColor: '#ffffff',
+      mutedTextColor: '#ffedd5',
+      borderColor: '#ffffff',
+      qrColor: '#450a0a',
+      fontFamily: 'bebas',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#ffffff', '#ffffff', '#ffedd5')
+    }
+  },
 ];
 
 /** Mencegah karakter yang bisa menyuntik CSS saat pengguna menulis font sendiri. */
@@ -1924,6 +2306,37 @@ export function resolveCodePosition(template: CardTemplate): ResolvedCodePositio
 
 export function isHorizontalCodePosition(position: ResolvedCodePosition): boolean {
   return position === 'left' || position === 'right';
+}
+
+/** Memvalidasi daftar warna hentian gradasi; hanya warna hex valid, maksimal 6. */
+export function gradientStopsOr(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const stops = value
+    .filter((item): item is string => typeof item === 'string' && /^#[0-9a-f]{6}$/i.test(item.trim()))
+    .map((item) => item.trim().toLowerCase())
+    .slice(0, 6);
+  return stops.length >= 2 ? stops : undefined;
+}
+
+/** CSS linear-gradient multi-warna dengan posisi hentian merata. */
+export function linearGradientCss(angle: number, stops: readonly string[]): string {
+  if (stops.length < 2) return stops[0] ?? 'transparent';
+  if (stops.length === 2) return `linear-gradient(${angle}deg, ${stops[0]} 0%, ${stops[1]} 100%)`;
+  const parts = stops.map((color, index) => `${color} ${Math.round((index / (stops.length - 1)) * 100)}%`);
+  return `linear-gradient(${angle}deg, ${parts.join(', ')})`;
+}
+
+/** Hentian gradasi efektif: multi-warna bila ada, selain itu pasangan lama. */
+export function frontGradientStops(template: CardTemplate): string[] {
+  return template.backgroundGradientStops && template.backgroundGradientStops.length >= 2
+    ? template.backgroundGradientStops
+    : [template.backgroundColor, template.backgroundGradientTo];
+}
+
+export function backGradientStops(template: CardTemplate): string[] {
+  return template.backBackgroundGradientStops && template.backBackgroundGradientStops.length >= 2
+    ? template.backBackgroundGradientStops
+    : [template.backBackgroundColor, template.backBackgroundGradientTo];
 }
 
 /** Menggabungkan pengaturan tersimpan dengan bawaan, sekaligus membatasi nilai berbahaya. */
@@ -2058,6 +2471,10 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     backgroundColor: colorOr(value.backgroundColor, DEFAULT_CARD_TEMPLATE.backgroundColor),
     backgroundGradientTo: colorOr(value.backgroundGradientTo, DEFAULT_CARD_TEMPLATE.backgroundGradientTo),
     backgroundGradientAngle: numberIn(value.backgroundGradientAngle, 0, 360, 135),
+    backgroundGradientStops: gradientStopsOr(value.backgroundGradientStops),
+    backgroundPattern: oneOf(value.backgroundPattern, ['none', 'dots', 'stripes', 'checker', 'grid', 'waves', 'diamonds'] as const, 'none'),
+    backgroundPatternColor: colorOr(value.backgroundPatternColor, '#ffffff'),
+    backgroundPatternOpacity: numberIn(value.backgroundPatternOpacity, 0.03, 1, 0.16),
     backgroundImageDataUrl:
       typeof value.backgroundImageDataUrl === 'string' &&
       value.backgroundImageDataUrl.startsWith('data:image/') &&
@@ -2167,6 +2584,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     backBackgroundColor: colorOr(value.backBackgroundColor, DEFAULT_CARD_TEMPLATE.backBackgroundColor),
     backBackgroundGradientTo: colorOr(value.backBackgroundGradientTo, DEFAULT_CARD_TEMPLATE.backBackgroundGradientTo),
     backBackgroundGradientAngle: numberIn(value.backBackgroundGradientAngle, 0, 360, 135),
+    backBackgroundGradientStops: gradientStopsOr(value.backBackgroundGradientStops),
     backBackgroundImageDataUrl:
       typeof value.backBackgroundImageDataUrl === 'string' &&
       value.backBackgroundImageDataUrl.startsWith('data:image/') &&
@@ -2560,6 +2978,8 @@ export interface CardGradientPreset {
   label: string;
   from: string;
   to: string;
+  /** Hentian multi-warna (3+); bila ada, dipakai menggantikan pasangan from/to. */
+  stops?: string[];
 }
 
 export const CARD_GRADIENT_PRESETS: CardGradientPreset[] = [
@@ -2570,7 +2990,13 @@ export const CARD_GRADIENT_PRESETS: CardGradientPreset[] = [
   { id: 'senja', label: 'Senja', from: '#7f1d1d', to: '#f97316' },
   { id: 'emas', label: 'Emas', from: '#7c4a12', to: '#f5c542' },
   { id: 'mono', label: 'Mono', from: '#111827', to: '#4b5563' },
-  { id: 'terang', label: 'Terang', from: '#f8fafc', to: '#dbeafe' }
+  { id: 'terang', label: 'Terang', from: '#f8fafc', to: '#dbeafe' },
+  { id: 'pelangi', label: 'Pelangi 4 warna', from: '#1e4fd6', to: '#f59e0b', stops: ['#1e4fd6', '#0ea5b7', '#22c55e', '#f59e0b'] },
+  { id: 'sunset', label: 'Sunset 4 warna', from: '#500724', to: '#fbbf24', stops: ['#500724', '#be185d', '#f97316', '#fbbf24'] },
+  { id: 'samudra3', label: 'Samudra 3 warna', from: '#082f49', to: '#2dd4bf', stops: ['#082f49', '#0369a1', '#2dd4bf'] },
+  { id: 'hutan3', label: 'Hutan 3 warna', from: '#052e16', to: '#84cc16', stops: ['#052e16', '#166534', '#84cc16'] },
+  { id: 'ungu3', label: 'Ungu 3 warna', from: '#2e1065', to: '#db2777', stops: ['#2e1065', '#6d28d9', '#db2777'] },
+  { id: 'permen', label: 'Permen 4 warna', from: '#06b6d4', to: '#f59e0b', stops: ['#06b6d4', '#8b5cf6', '#ec4899', '#f59e0b'] }
 ];
 
 /** Luminans relatif WCAG dari warna hex (#rgb/#rrggbb); warna tak valid dianggap 0. */

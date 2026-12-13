@@ -90,6 +90,12 @@ import {
   type TemplateObjectClipboard,
   CARD_IMAGE_FILTER_PRESETS,
   CARD_GRADIENT_PRESETS,
+  CARD_BACKGROUND_PATTERNS,
+  frontGradientStops,
+  backGradientStops,
+  linearGradientCss,
+  type CardBackgroundPattern,
+  type CardGradientPreset,
   type ObjectFxFields,
   normalizeCardTemplate,
   simplifyPathPoints,
@@ -3985,7 +3991,7 @@ export function CardVisualEditor({
   );
 
   /** Kontrol latar kartu: jenis, warna, tema gambar dari perangkat, cara mengisi, dan ketajaman. */
-  const renderGradientPresets = (onPick: (from: string, to: string) => void) => (
+  const renderGradientPresets = (onPick: (preset: CardGradientPreset) => void) => (
     <div>
       <p className="mb-1.5 text-xs font-semibold text-slate-700">Preset gradasi</p>
       <div className="flex flex-wrap gap-1.5">
@@ -3995,13 +4001,124 @@ export function CardVisualEditor({
             type="button"
             title={preset.label}
             aria-label={`Gradasi ${preset.label}`}
-            onClick={() => onPick(preset.from, preset.to)}
+            onClick={() => onPick(preset)}
             className="h-8 w-12 rounded-lg ring-1 ring-slate-300 transition hover:ring-brand-500"
-            style={{ background: `linear-gradient(135deg, ${preset.from}, ${preset.to})` }}
+            style={{ background: linearGradientCss(135, preset.stops ?? [preset.from, preset.to]) }}
           />
         ))}
       </div>
     </div>
+  );
+
+  /** Editor warna gradasi multi-warna (2-6 warna) untuk sisi depan/belakang. */
+  const renderGradientStopsControls = (side: 'front' | 'back') => {
+    const stops = side === 'front' ? frontGradientStops(template) : backGradientStops(template);
+    const applyStops = (next: string[]) => {
+      if (side === 'front') {
+        commitUpdate({
+          backgroundGradientStops: next.length >= 2 ? next : undefined,
+          backgroundColor: next[0] ?? template.backgroundColor,
+          backgroundGradientTo: next[next.length - 1] ?? template.backgroundGradientTo
+        });
+      } else {
+        commitUpdate({
+          backBackgroundGradientStops: next.length >= 2 ? next : undefined,
+          backBackgroundColor: next[0] ?? template.backBackgroundColor,
+          backBackgroundGradientTo: next[next.length - 1] ?? template.backBackgroundGradientTo
+        });
+      }
+    };
+    return (
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-slate-700">Warna gradasi ({stops.length} warna)</p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {stops.map((color, index) => (
+            <span key={`${color}-${index}`} className="inline-flex items-center gap-0.5">
+              <input
+                type="color"
+                value={color}
+                aria-label={`Warna gradasi ${index + 1}`}
+                onChange={(event) => {
+                  const next = [...stops];
+                  next[index] = event.target.value;
+                  applyStops(next);
+                }}
+                className="h-9 w-10 cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+              />
+              {stops.length > 2 && (
+                <button
+                  type="button"
+                  aria-label={`Hapus warna gradasi ${index + 1}`}
+                  onClick={() => applyStops(stops.filter((_, itemIndex) => itemIndex !== index))}
+                  className="rounded-md px-1 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                >
+                  ×
+                </button>
+              )}
+            </span>
+          ))}
+          {stops.length < 6 && (
+            <button
+              type="button"
+              onClick={() => applyStops([...stops, template.accentColor])}
+              className="rounded-lg border border-dashed border-slate-300 px-2 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-brand-400 hover:text-brand-700"
+            >
+              + Warna
+            </button>
+          )}
+        </div>
+        <p className="mt-1 text-[11px] text-slate-500">Gradasi mengalir mengikuti urutan warna ini. Silang untuk menghapus warna tengah.</p>
+      </div>
+    );
+  };
+
+  /** Kontrol pola latar kartu (titik, garis, kotak, grid, gelombang, belah ketupat). */
+  const renderPatternControls = () => (
+    <>
+      <Field label="Pola latar">
+        <SelectInput
+          value={template.backgroundPattern ?? 'none'}
+          onChange={(event) =>
+            commitUpdate({ backgroundPattern: event.target.value as CardBackgroundPattern })
+          }
+        >
+          <option value="none">Tanpa pola</option>
+          {Object.entries(CARD_BACKGROUND_PATTERNS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </SelectInput>
+      </Field>
+      {(template.backgroundPattern ?? 'none') !== 'none' && (
+        <>
+          <Field label="Warna pola">
+            <input
+              type="color"
+              value={template.backgroundPatternColor ?? '#ffffff'}
+              onChange={(event) => commitUpdate({ backgroundPatternColor: event.target.value })}
+              className="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+              aria-label="Warna pola latar"
+            />
+          </Field>
+          <label className="block text-xs font-medium text-slate-600">
+            <span className="flex justify-between">
+              <span>Ketebalan pola</span>
+              <span className="text-slate-400">{Math.round((template.backgroundPatternOpacity ?? 0.16) * 100)}%</span>
+            </span>
+            <input
+              type="range"
+              min={3}
+              max={100}
+              value={Math.round((template.backgroundPatternOpacity ?? 0.16) * 100)}
+              aria-label="Ketebalan pola latar"
+              onChange={(event) => commitUpdate({ backgroundPatternOpacity: Number(event.target.value) / 100 })}
+              className="mt-1 w-full accent-brand-600"
+            />
+          </label>
+        </>
+      )}
+    </>
   );
 
   useEffect(() => {
@@ -4021,7 +4138,7 @@ export function CardVisualEditor({
             commitUpdate({ backgroundStyle: event.target.value as CardTemplate['backgroundStyle'] })
           }
         >
-          <option value="gradient">Gradasi dua warna</option>
+          <option value="gradient">Gradasi (2 warna atau lebih)</option>
           <option value="solid">Warna polos</option>
           <option value="image">Gambar dari perangkat</option>
         </SelectInput>
@@ -4075,9 +4192,15 @@ export function CardVisualEditor({
               aria-label="Warna background akhir"
             />
           </Field>
-          {renderGradientPresets((from, to) =>
-            commitUpdate({ backgroundStyle: 'gradient', backgroundColor: from, backgroundGradientTo: to })
+          {renderGradientPresets((preset) =>
+            commitUpdate({
+              backgroundStyle: 'gradient',
+              backgroundColor: preset.from,
+              backgroundGradientTo: preset.to,
+              backgroundGradientStops: preset.stops
+            })
           )}
+          {renderGradientStopsControls('front')}
           <label className="block text-xs font-medium text-slate-600">
             <span className="flex justify-between">
               <span>Sudut gradasi</span>
@@ -4095,6 +4218,7 @@ export function CardVisualEditor({
           </label>
         </>
       )}
+      {renderPatternControls()}
       <input
         ref={bgInputRef}
         type="file"
@@ -4175,7 +4299,7 @@ export function CardVisualEditor({
             commitUpdate({ backBackgroundStyle: event.target.value as CardTemplate['backBackgroundStyle'] })
           }
         >
-          <option value="gradient">Gradasi dua warna</option>
+          <option value="gradient">Gradasi (2 warna atau lebih)</option>
           <option value="solid">Warna polos</option>
           <option value="image">Gambar dari perangkat</option>
         </SelectInput>
@@ -4200,9 +4324,15 @@ export function CardVisualEditor({
               aria-label="Warna akhir belakang"
             />
           </Field>
-          {renderGradientPresets((from, to) =>
-            commitUpdate({ backBackgroundStyle: 'gradient', backBackgroundColor: from, backBackgroundGradientTo: to })
+          {renderGradientPresets((preset) =>
+            commitUpdate({
+              backBackgroundStyle: 'gradient',
+              backBackgroundColor: preset.from,
+              backBackgroundGradientTo: preset.to,
+              backBackgroundGradientStops: preset.stops
+            })
           )}
+          {renderGradientStopsControls('back')}
           <label className="block text-xs font-medium text-slate-600">
             <span className="flex justify-between">
               <span>Sudut gradasi belakang</span>
