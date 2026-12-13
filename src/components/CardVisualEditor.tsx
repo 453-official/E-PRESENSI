@@ -180,7 +180,7 @@ interface Rect {
 interface DragState {
   id: string;
   kind: ObjKind;
-  mode: 'move' | 'resize' | 'rotate';
+  mode: 'move' | 'resize' | 'rotate' | 'edge-left' | 'edge-right' | 'edge-top' | 'edge-bottom';
   startX: number;
   startY: number;
   startSnapshot: string;
@@ -197,6 +197,8 @@ interface DragState {
   origPoints?: Array<{ x: number; y: number }>;
   origShapeW: number;
   origShapeH: number;
+  origAreaW: number;
+  origAreaH: number;
   origRect: Rect | undefined;
   movers: Mover[];
   origFontSize: number;
@@ -886,7 +888,11 @@ export function CardVisualEditor({
     };
   };
 
-  const startDrag = (event: ReactPointerEvent, id: string, mode: 'move' | 'resize' | 'rotate') => {
+  const startDrag = (
+    event: ReactPointerEvent,
+    id: string,
+    mode: 'move' | 'resize' | 'rotate' | 'edge-left' | 'edge-right' | 'edge-top' | 'edge-bottom'
+  ) => {
     if (locked.includes(id)) return;
     if (toolMode !== 'select') return;
     event.stopPropagation();
@@ -935,6 +941,38 @@ export function CardVisualEditor({
       origPoints: pathItem ? pathItem.points.map((pt) => ({ ...pt })) : undefined,
       origShapeW: shapeItem?.widthMm ?? imageItem?.widthMm ?? 30,
       origShapeH: shapeItem?.heightMm ?? imageItem?.heightMm ?? 20,
+      origAreaW:
+        kind === 'custom'
+          ? customItem?.widthMm && customItem.widthMm > 0
+            ? customItem.widthMm
+            : rect
+              ? rect.w / BASE
+              : 20
+          : kind === 'text'
+            ? style?.widthMm && style.widthMm > 0
+              ? style.widthMm
+              : rect
+                ? rect.w / BASE
+                : 20
+            : rect
+              ? rect.w / BASE
+              : 20,
+      origAreaH:
+        kind === 'custom'
+          ? customItem?.heightMm && customItem.heightMm > 0
+            ? customItem.heightMm
+            : rect
+              ? rect.h / BASE
+              : 10
+          : kind === 'text'
+            ? style?.heightMm && style.heightMm > 0
+              ? style.heightMm
+              : rect
+                ? rect.h / BASE
+                : 10
+            : rect
+              ? rect.h / BASE
+              : 10,
       origRect: rects[id],
       movers,
       origFontSize:
@@ -1077,6 +1115,47 @@ export function CardVisualEditor({
             })
           })
         );
+      }
+      return;
+    }
+
+    if (drag.mode.startsWith('edge-')) {
+      // Tarik tepi: ubah lebar/tinggi kotak teks saja (font tetap), seperti Canva.
+      if (drag.kind === 'custom') {
+        const cid = id.slice('custom:'.length);
+        let patch: Partial<CustomTextItem> = {};
+        if (drag.mode === 'edge-right') {
+          patch = { widthMm: clamp(snapMm(drag.origAreaW + dxMm), 2, 180) };
+        } else if (drag.mode === 'edge-left') {
+          const right = drag.origCustomX + drag.origAreaW;
+          const nx = clamp(snapMm(drag.origCustomX + dxMm), 0, Math.max(0, right - 2));
+          patch = { x: nx, widthMm: clamp(snapMm(right - nx), 2, 180) };
+        } else if (drag.mode === 'edge-bottom') {
+          patch = { heightMm: clamp(snapMm(drag.origAreaH + dyMm), 1, 180) };
+        } else {
+          const bottom = drag.origCustomY + drag.origAreaH;
+          const ny = clamp(snapMm(drag.origCustomY + dyMm), 0, Math.max(0, bottom - 1));
+          patch = { y: ny, heightMm: clamp(snapMm(bottom - ny), 1, 180) };
+        }
+        update(patchCustom(cid, patch));
+      } else if (drag.kind === 'text') {
+        let patch: Partial<CardTemplate['textStyles'][CardTextElement]> = {};
+        if (drag.mode === 'edge-right') {
+          patch = { widthMm: clamp(snapMm(drag.origAreaW + dxMm), 2, 180) };
+        } else if (drag.mode === 'edge-left') {
+          patch = {
+            widthMm: clamp(snapMm(drag.origAreaW - dxMm), 2, 180),
+            offsetX: clamp(snapMm(drag.origOffsetX + dxMm), -80, 80)
+          };
+        } else if (drag.mode === 'edge-bottom') {
+          patch = { heightMm: clamp(snapMm(drag.origAreaH + dyMm), 1, 180) };
+        } else {
+          patch = {
+            heightMm: clamp(snapMm(drag.origAreaH - dyMm), 1, 180),
+            offsetY: clamp(snapMm(drag.origOffsetY + dyMm), -80, 80)
+          };
+        }
+        update(patchTextStyle(id as CardTextElement, patch));
       }
       return;
     }
@@ -6892,6 +6971,46 @@ export function CardVisualEditor({
                           >
                             {Math.round((rect.w / BASE) * 10) / 10} × {Math.round((rect.h / BASE) * 10) / 10} mm
                           </span>
+                        )}
+                        {(def.kind === 'text' || def.kind === 'custom') && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label={`Tarik tepi kanan ${def.label}`}
+                              title="Tarik tepi kanan (seret)"
+                              onPointerDown={(event) => startDrag(event, def.id, 'edge-right')}
+                              className="absolute top-1/2 -right-3.5 flex h-7 w-7 -translate-y-1/2 touch-none cursor-ew-resize items-center justify-center"
+                            >
+                              <span className="block h-3.5 w-1.5 rounded-full bg-cyan-500 shadow" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Tarik tepi kiri ${def.label}`}
+                              title="Tarik tepi kiri (seret)"
+                              onPointerDown={(event) => startDrag(event, def.id, 'edge-left')}
+                              className="absolute top-1/2 -left-3.5 flex h-7 w-7 -translate-y-1/2 touch-none cursor-ew-resize items-center justify-center"
+                            >
+                              <span className="block h-3.5 w-1.5 rounded-full bg-cyan-500 shadow" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Tarik tepi atas ${def.label}`}
+                              title="Tarik tepi atas (seret)"
+                              onPointerDown={(event) => startDrag(event, def.id, 'edge-top')}
+                              className="absolute -top-3.5 left-1/2 flex h-7 w-7 -translate-x-1/2 touch-none cursor-ns-resize items-center justify-center"
+                            >
+                              <span className="block h-1.5 w-3.5 rounded-full bg-cyan-500 shadow" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Tarik tepi bawah ${def.label}`}
+                              title="Tarik tepi bawah (seret)"
+                              onPointerDown={(event) => startDrag(event, def.id, 'edge-bottom')}
+                              className="absolute -bottom-3.5 left-1/2 flex h-7 w-7 -translate-x-1/2 touch-none cursor-ns-resize items-center justify-center"
+                            >
+                              <span className="block h-1.5 w-3.5 rounded-full bg-cyan-500 shadow" />
+                            </button>
+                          </>
                         )}
                         <button
                           type="button"
