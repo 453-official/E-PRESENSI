@@ -298,6 +298,131 @@ function TemplateSection({
   return <div className="rounded-2xl border border-slate-200 bg-white/70 px-4 py-4">{children}</div>;
 }
 
+
+/** Pratinjau tile template: digambar hanya saat terlihat di layar agar tab Aset tidak membeku. */
+function PresetTilePreview({
+  merged,
+  sampleItem,
+  schoolName,
+  logoUrl,
+  scale,
+  swatch
+}: {
+  merged: CardTemplate;
+  sampleItem: CardPrintItem | null;
+  schoolName: string;
+  logoUrl: string | null;
+  scale: number;
+  swatch: [string, string];
+}) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '240px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <span ref={ref} className="relative block overflow-hidden rounded-lg bg-slate-100" style={{ height: 84 }}>
+      {visible && sampleItem ? (
+        <span className="absolute top-1/2 left-1/2 origin-center" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
+          <StudentCard {...sampleItem} template={merged} schoolName={schoolName} logoUrl={logoUrl} />
+        </span>
+      ) : (
+        <span aria-hidden className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${swatch[0]}, ${swatch[1]})` }} />
+      )}
+    </span>
+  );
+}
+
+/** Daftar tile model kartu — hanya dijalankan saat tab Aset benar-benar dibuka. */
+function ModelLibraryTiles({
+  template,
+  myPresets,
+  templateSearch,
+  sampleItem,
+  schoolName,
+  logoUrl,
+  presetPick,
+  onApply
+}: {
+  template: CardTemplate;
+  myPresets: MyPreset[];
+  templateSearch: string;
+  sampleItem: CardPrintItem | null;
+  schoolName: string;
+  logoUrl: string | null;
+  presetPick: string;
+  onApply: (value: string) => void;
+}) {
+  const tiles = useMemo(() => {
+    const term = templateSearch.trim().toLowerCase();
+    const builtins = CARD_TEMPLATE_PRESETS.filter(
+      (preset) => !term || `${preset.label} ${preset.description}`.toLowerCase().includes(term)
+    );
+    const mines = myPresets.filter((preset) => !term || preset.name.toLowerCase().includes(term));
+    return [
+      ...builtins.map((preset) => ({
+        id: `preset:${preset.id}`,
+        label: preset.label,
+        sub: presetSizeLabel(preset),
+        swatch: preset.swatch,
+        merged: { ...template, ...preset.patch }
+      })),
+      ...mines.map((preset) => ({
+        id: `mine:${preset.id}`,
+        label: preset.name,
+        sub: 'Model saya',
+        swatch: [preset.patch.backgroundColor ?? '#1e4fd6', preset.patch.backgroundGradientTo ?? '#5cc8f2'] as [string, string],
+        merged: { ...template, ...preset.patch }
+      }))
+    ];
+  }, [template, myPresets, templateSearch]);
+
+  if (tiles.length === 0) {
+    return <p className="col-span-full py-3 text-center text-xs text-slate-500">Tidak ada template yang cocok.</p>;
+  }
+  return (
+    <>
+      {tiles.map((tile) => {
+        const dims = cardDimensions(tile.merged);
+        const scale = Math.min(132 / (dims.widthMm * 3.7795), 80 / (dims.heightMm * 3.7795));
+        const active = presetPick === tile.id;
+        return (
+          <button
+            key={tile.id}
+            type="button"
+            onClick={() => onApply(tile.id)}
+            title={tile.label}
+            aria-pressed={active}
+            className={`rounded-2xl border p-1.5 text-left transition hover:shadow-card ${
+              active ? 'border-brand-500 bg-brand-50/60 ring-2 ring-brand-500/40' : 'border-slate-200 bg-white/80'
+            }`}
+          >
+            <PresetTilePreview merged={tile.merged} sampleItem={sampleItem} schoolName={schoolName} logoUrl={logoUrl} scale={scale} swatch={tile.swatch} />
+            <span className="mt-1 block truncate text-[11px] font-bold text-slate-800">{tile.label}</span>
+            <span className="block truncate text-[10px] text-slate-400">{tile.sub}</span>
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
 export function QrCodesPage() {
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [students, codes, classes, teachers] = await Promise.all([
@@ -1478,75 +1603,19 @@ export function QrCodesPage() {
               </div>
               {selectedPreset && <p className="mt-1.5 text-xs text-slate-500">{selectedPreset.description}</p>}
               {libraryTab === 'kartu' && (
-              <div className="mt-2 grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
-                {(() => {
-                  const term = templateSearch.trim().toLowerCase();
-                  const builtins = CARD_TEMPLATE_PRESETS.filter(
-                    (preset) => !term || `${preset.label} ${preset.description}`.toLowerCase().includes(term)
-                  );
-                  const mines = myPresets.filter((preset) => !term || preset.name.toLowerCase().includes(term));
-                  const tiles: Array<{ id: string; label: string; sub: string; merged: CardTemplate }> = [
-                    ...builtins.map((preset) => ({
-                      id: `preset:${preset.id}`,
-                      label: preset.label,
-                      sub: presetSizeLabel(preset),
-                      merged: { ...template, ...preset.patch }
-                    })),
-                    ...mines.map((preset) => ({
-                      id: `mine:${preset.id}`,
-                      label: preset.name,
-                      sub: 'Model saya',
-                      merged: { ...template, ...preset.patch }
-                    }))
-                  ];
-                  if (tiles.length === 0) {
-                    return <p className="col-span-full py-3 text-center text-xs text-slate-500">Tidak ada template yang cocok.</p>;
-                  }
-                  return tiles.map((tile) => {
-                    const dims = cardDimensions(tile.merged);
-                    const scale = Math.min(132 / (dims.widthMm * 3.7795), 80 / (dims.heightMm * 3.7795));
-                    const active = presetPick === tile.id;
-                    return (
-                      <button
-                        key={tile.id}
-                        type="button"
-                        onClick={() => applyPresetValue(tile.id)}
-                        title={tile.label}
-                        aria-pressed={active}
-                        className={`rounded-2xl border p-1.5 text-left transition hover:shadow-card ${
-                          active ? 'border-brand-500 bg-brand-50/60 ring-2 ring-brand-500/40' : 'border-slate-200 bg-white/80'
-                        }`}
-                      >
-                        <span className="relative block overflow-hidden rounded-lg bg-slate-100" style={{ height: 84 }}>
-                          {sampleItem ? (
-                            <span
-                              className="absolute top-1/2 left-1/2 origin-center"
-                              style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
-                            >
-                              <StudentCard
-                                {...sampleItem}
-                                template={tile.merged}
-                                schoolName={schoolName}
-                                logoUrl={logoUrl}
-                              />
-                            </span>
-                          ) : (
-                            <span className="flex h-full items-center justify-center text-[10px] text-slate-400">
-                              Belum ada siswa
-                            </span>
-                          )}
-                        </span>
-                        <span className="mt-1 block truncate text-[11px] font-bold text-slate-800">{tile.label}</span>
-                        <span className="block truncate text-[10px] text-slate-400">{tile.sub}</span>
-                      </button>
-                    );
-                  });
-                })()}
-              </div>
+                <div className="mt-2 grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
+                  <ModelLibraryTiles
+                    template={template}
+                    myPresets={myPresets}
+                    templateSearch={templateSearch}
+                    sampleItem={sampleItem}
+                    schoolName={schoolName}
+                    logoUrl={logoUrl}
+                    presetPick={presetPick}
+                    onApply={applyPresetValue}
+                  />
+                </div>
               )}
-
-
-
               {libraryTab === 'studio' && (
                 <div className="mt-2">
                   <div className="flex flex-wrap gap-1.5">
