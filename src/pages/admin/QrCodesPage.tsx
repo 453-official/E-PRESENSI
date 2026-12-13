@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Check,
   CheckCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -91,6 +92,7 @@ import {
   type CustomTextItem,
   type TextAlign
 } from '../../lib/cardTemplate';
+import { groupCodesByStudentGroup } from '../../lib/groups';
 import { recordActivity } from '../../lib/audit';
 import { decodeTemplateShare, encodeTemplateShare } from '../../lib/templateShare';
 import {
@@ -331,6 +333,8 @@ export function QrCodesPage() {
   const [groupBusy, setGroupBusy] = useState(false);
   const [groupError, setGroupError] = useState<string | null>(null);
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
+  const [pickerGroupView, setPickerGroupView] = useState(false);
+  const [collapsedPickerGroups, setCollapsedPickerGroups] = useState<string[]>([]);
   const [fontError, setFontError] = useState<string | null>(null);
   const navigate = useNavigate();
   const [pickedStudents, setPickedStudents] = useState<Set<string>>(new Set());
@@ -483,6 +487,32 @@ export function QrCodesPage() {
     activeCodeFor(studentId) ? 'aktif' : latestCode(studentId) ? 'nonaktif' : 'tanpa';
 
   const filteredCodes = activeCodes.filter((code) => studentMatches(code.student_id) && !removedIds.includes(code.student_id));
+  const pickerGroupSections = groupCodesByStudentGroup(filteredCodes, data?.groups ?? [], data?.members ?? []);
+  const togglePickerGroup = (key: string) =>
+    setCollapsedPickerGroups((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]));
+  const renderPickerCode = (code: QrCodeRow) => {
+    const student = data?.students.find((item) => item.id === code.student_id);
+    const checked = !excluded.includes(code.id);
+    return (
+      <label key={code.id} className="flex items-center gap-2.5 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={() => {
+            setActiveGroupId(null);
+            setExcluded((current) => (checked ? [...current, code.id] : current.filter((id) => id !== code.id)));
+          }}
+          className="h-4 w-4 shrink-0 accent-brand-700"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{student?.full_name ?? code.student_id}</span>
+          <span className="block text-[11px] text-slate-400">
+            NIS {student?.nis ?? '-'} · Terbit {formatDateTimeJakarta(code.issued_at)}
+          </span>
+        </span>
+      </label>
+    );
+  };
   const filteredStudents = (data?.students ?? [])
     .filter(
       (student) =>
@@ -1505,42 +1535,70 @@ export function QrCodesPage() {
                   >
                     Kosongkan
                   </Button>
+                  <SelectInput
+                    value={activeGroupId ?? ''}
+                    onChange={(event) => {
+                      if (event.target.value) applyGroup(event.target.value);
+                      else clearGroup();
+                    }}
+                    aria-label="Kelompok siswa"
+                    className="max-w-56"
+                  >
+                    <option value="">Semua kelompok siswa</option>
+                    {(data.groups ?? []).map((group) => (
+                      <option key={group.id} value={group.id}>
+                        {group.name} ({(data.members ?? []).filter((member) => member.group_id === group.id).length} anggota)
+                      </option>
+                    ))}
+                  </SelectInput>
+                  <Button
+                    variant="ghost"
+                    aria-pressed={pickerGroupView}
+                    onClick={() => setPickerGroupView((value) => !value)}
+                  >
+                    Tampilan kelompok: {pickerGroupView ? 'aktif' : 'mati'}
+                  </Button>
                   {search.trim() && (
                     <span className="text-xs text-slate-500">
                       {filteredCodes.length} hasil untuk “{search.trim()}”
                     </span>
                   )}
                 </div>
-                <div className="mt-3 max-h-52 overflow-y-auto rounded-xl border border-slate-200">
-                  <div className="grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {filteredCodes.map((code) => {
-                      const student = data.students.find((item) => item.id === code.student_id);
-                      const checked = !excluded.includes(code.id);
-                      return (
-                        <label key={code.id} className="flex items-center gap-2.5 text-sm text-slate-700">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => {
-                              setActiveGroupId(null);
-                              setExcluded((current) =>
-                                checked ? [...current, code.id] : current.filter((id) => id !== code.id)
-                              );
-                            }}
-                            className="h-4 w-4 shrink-0 accent-brand-700"
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium">
-                              {student?.full_name ?? code.student_id}
-                            </span>
-                            <span className="block text-[11px] text-slate-400">
-                              NIS {student?.nis ?? '-'} · Terbit {formatDateTimeJakarta(code.issued_at)}
-                            </span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
+                <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-slate-200">
+                  {pickerGroupView ? (
+                    <div className="divide-y divide-slate-100">
+                      {pickerGroupSections.map((section) => {
+                        const collapsed = collapsedPickerGroups.includes(section.key);
+                        return (
+                          <div key={section.key}>
+                            <button
+                              type="button"
+                              onClick={() => togglePickerGroup(section.key)}
+                              aria-expanded={!collapsed}
+                              className="flex w-full items-center gap-1.5 bg-brand-50 px-3 py-2 text-left text-sm font-bold text-slate-800"
+                            >
+                              <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
+                              {section.name ? `Kelompok ${section.name}` : 'Tanpa kelompok'} · {section.items.length} kartu
+                            </button>
+                            {!collapsed && (
+                              <div className="grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
+                                {section.items.map((code) => renderPickerCode(code))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {pickerGroupSections.length === 0 && (
+                        <p className="px-3 py-3 text-center text-sm text-slate-500">
+                          Tidak ada kartu pada kelompok mana pun. Buat kelompok di tab Kelompok.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {filteredCodes.map((code) => renderPickerCode(code))}
+                    </div>
+                  )}
                   {filteredCodes.length === 0 && (
                     <p className="border-t border-slate-200 px-3 py-3 text-center text-sm text-slate-500">
                       Tidak ada kartu yang cocok dengan pencarian.

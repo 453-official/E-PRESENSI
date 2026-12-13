@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Plus, QrCode, Save, Settings2, Trash2 } from 'lucide-react';
+import { ChevronDown, Plus, QrCode, Save, Settings2, Trash2 } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -33,6 +33,7 @@ import {
   statusLabel,
   statusValueFromLabel
 } from '../../lib/attendanceConfig';
+import { groupActivityParticipants } from '../../lib/groups';
 import { errorMessage } from '../../lib/supabase';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
 import type {
@@ -108,6 +109,21 @@ export function PresensiKegiatanPage() {
       cancelled = true;
     };
   }, [activity, date, tick]);
+
+  const [groupFilter, setGroupFilter] = useState('');
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const toggleGroupSection = (key: string) =>
+    setCollapsedGroups((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]));
+
+  useEffect(() => {
+    setGroupFilter('');
+    setCollapsedGroups([]);
+  }, [activity?.id]);
+
+  const groupedParticipants = useMemo(() => groupActivityParticipants(participants), [participants]);
+  const visibleGroupSections = groupFilter
+    ? groupedParticipants.filter((section) => section.key === groupFilter)
+    : groupedParticipants;
 
   const config = normalizeAttendanceConfig(activity?.attendance_config);
   const statuses = config.statuses ?? DEFAULT_ACTIVITY_STATUSES;
@@ -335,6 +351,21 @@ export function PresensiKegiatanPage() {
 
           {activity && (
             <Card>
+              {participants.length > 0 && (
+                <div className="mb-3 max-w-xs">
+                  <Field label="Kelompok kegiatan">
+                    <SelectInput value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
+                      <option value="">Semua kelompok</option>
+                      {groupedParticipants.map((section) => (
+                        <option key={section.key} value={section.key}>
+                          {section.name ? `Kelompok ${section.name}` : 'Tanpa kelompok'} ({section.items.length})
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                  <p className="mt-1 text-[11px] text-slate-500">Filter hanya menampilkan kelompok ini; tombol Simpan tetap menyimpan semua perubahan.</p>
+                </div>
+              )}
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
                   Peserta · {date}
@@ -348,29 +379,49 @@ export function PresensiKegiatanPage() {
               ) : participants.length === 0 ? (
                 <EmptyState title="Belum ada peserta" description="Tambahkan peserta di halaman Kegiatan." />
               ) : layout === 'detail' ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {participants.map((item) => (
-                    <div key={item.id} className="rounded-2xl border border-slate-200 bg-white/80 p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-slate-800">{participantName(item)}</p>
-                          <p className="text-xs text-slate-500">
-                            {item.participant_number} · {participantOrigin(item) || '–'}
-                          </p>
-                        </div>
-                        <StatusSelect
-                          value={(draft[item.id] ?? emptyRow).status}
-                          options={statuses}
-                          onChange={(status) => setRow(item.id, { status })}
-                        />
+                <div className="space-y-3">
+                  {visibleGroupSections.map((section) => {
+                    const collapsed = collapsedGroups.includes(section.key);
+                    return (
+                      <div key={section.key} className="rounded-xl border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => toggleGroupSection(section.key)}
+                          aria-expanded={!collapsed}
+                          className="flex w-full items-center gap-1.5 rounded-t-xl bg-brand-50 px-3 py-2 text-left text-sm font-bold text-slate-800"
+                        >
+                          <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
+                          {section.name ? `Kelompok ${section.name}` : 'Tanpa kelompok'} · {section.items.length} peserta
+                        </button>
+                        {!collapsed && (
+                          <div className="grid gap-3 p-3 sm:grid-cols-2">
+                            {section.items.map((item) => (
+                              <div key={item.id} className="rounded-2xl border border-slate-200 bg-white/80 p-3">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="truncate text-sm font-bold text-slate-800">{participantName(item)}</p>
+                                    <p className="text-xs text-slate-500">
+                                      {item.participant_number} · {participantOrigin(item) || '–'}
+                                    </p>
+                                  </div>
+                                  <StatusSelect
+                                    value={(draft[item.id] ?? emptyRow).status}
+                                    options={statuses}
+                                    onChange={(status) => setRow(item.id, { status })}
+                                  />
+                                </div>
+                                <FieldsInputs
+                                  fields={fields}
+                                  values={(draft[item.id] ?? emptyRow).meta}
+                                  onChange={(meta) => setRow(item.id, { meta })}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <FieldsInputs
-                        fields={fields}
-                        values={(draft[item.id] ?? emptyRow).meta}
-                        onChange={(meta) => setRow(item.id, { meta })}
-                      />
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -387,7 +438,25 @@ export function PresensiKegiatanPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {participants.map((item) => (
+                      {visibleGroupSections.flatMap((section) => {
+                        const collapsed = collapsedGroups.includes(section.key);
+                        const headerRow = (
+                          <tr key={`head-${section.key}`} className="bg-brand-50">
+                            <td colSpan={4 + fields.length} className="py-2">
+                              <button
+                                type="button"
+                                onClick={() => toggleGroupSection(section.key)}
+                                aria-expanded={!collapsed}
+                                className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-800"
+                              >
+                                <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
+                                {section.name ? `Kelompok ${section.name}` : 'Tanpa kelompok'} · {section.items.length} peserta
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                        if (collapsed) return [headerRow];
+                        return [headerRow, ...section.items.map((item) => (
                         <tr key={item.id}>
                           <td className="py-2 font-mono text-xs font-semibold">{item.participant_number}</td>
                           <td className="py-2 font-medium">{participantName(item)}</td>
@@ -413,7 +482,8 @@ export function PresensiKegiatanPage() {
                             </td>
                           ))}
                         </tr>
-                      ))}
+                        ))];
+                      })}
                     </tbody>
                   </table>
                 </div>

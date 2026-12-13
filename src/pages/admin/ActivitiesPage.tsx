@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CalendarDays, IdCard, ListChecks, Plus, Printer, Trash2, Users } from 'lucide-react';
+import { CalendarDays, ChevronDown, IdCard, ListChecks, Plus, Printer, Trash2, Users } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -31,6 +31,7 @@ import {
   updateActivity,
   updateActivityParticipant
 } from '../../lib/api';
+import { groupActivityParticipants } from '../../lib/groups';
 import { schoolLogoUrl, studentPhotoUrl } from '../../lib/school';
 import { errorMessage } from '../../lib/supabase';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
@@ -289,6 +290,27 @@ export function ActivitiesPage() {
     }
   };
 
+  const [collapsedActivityGroups, setCollapsedActivityGroups] = useState<string[]>([]);
+  const toggleActivityGroup = (key: string) =>
+    setCollapsedActivityGroups((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]));
+
+  /** Mengganti nama satu kelompok kegiatan sekaligus untuk semua anggotanya. */
+  const renameActivityGroup = async (items: ActivityParticipant[], rawName: string) => {
+    const name = rawName.trim();
+    if (items.length === 0) return;
+    setParticipantBusy(true);
+    try {
+      await Promise.all(
+        items.filter((item) => item.group_name !== name).map((item) => updateActivityParticipant(item.id, { group_name: name }))
+      );
+      setTick((value) => value + 1);
+    } catch (caught) {
+      window.alert(errorMessage(caught));
+    } finally {
+      setParticipantBusy(false);
+    }
+  };
+
   const removeParticipant = async (item: ActivityParticipant) => {
     if (!window.confirm('Hapus peserta ini dari kegiatan?')) return;
     try {
@@ -470,40 +492,84 @@ export function ActivitiesPage() {
               {participants.length === 0 ? (
                 <EmptyState title="Belum ada peserta" description="Tambahkan siswa aktif atau peserta eksternal." />
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[640px] text-left text-sm">
-                    <thead className="text-xs uppercase text-slate-500">
-                      <tr>
-                        <th className="py-2">No. peserta</th>
-                        <th className="py-2">Nama</th>
-                        <th className="py-2">Asal</th>
-                        <th className="py-2">Kelompok</th>
-                        <th className="py-2 text-right">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {participants.map((item) => (
-                        <tr key={item.id}>
-                          <td className="py-2 font-mono text-xs font-semibold">{item.participant_number}</td>
-                          <td className="py-2 font-medium">{participantName(item)}</td>
-                          <td className="py-2">{participantOrigin(item) || '–'}</td>
-                          <td className="py-2">
+                <div className="space-y-3">
+                  {groupActivityParticipants(participants).map((section) => {
+                    const collapsed = collapsedActivityGroups.includes(section.key);
+                    return (
+                      <div key={section.key} className="overflow-hidden rounded-xl border border-slate-200">
+                        <div className="flex flex-wrap items-center gap-2 bg-brand-50 px-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleActivityGroup(section.key)}
+                            aria-expanded={!collapsed}
+                            className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm font-bold text-slate-800"
+                          >
+                            <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
+                            <span className="truncate">
+                              {section.name ? `Kelompok ${section.name}` : 'Tanpa kelompok'} · {section.items.length} peserta
+                            </span>
+                          </button>
+                          <form
+                            className="flex gap-1"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              const value = new FormData(event.currentTarget).get('activity-group-name');
+                              void renameActivityGroup(section.items, typeof value === 'string' ? value : '');
+                            }}
+                          >
                             <TextInput
-                              defaultValue={item.group_name}
-                              placeholder="Kelompok"
-                              className="max-w-32"
-                              onBlur={(event) => saveGroup(item, event.target.value.trim())}
+                              key={`${section.key}:${section.name}`}
+                              name="activity-group-name"
+                              defaultValue={section.name}
+                              placeholder="Nama kelompok"
+                              aria-label={`Ganti nama ${section.name ? `kelompok ${section.name}` : 'tanpa kelompok'}`}
+                              className="max-w-36"
                             />
-                          </td>
-                          <td className="py-2 text-right">
-                            <button type="button" aria-label="Hapus peserta" className="rounded-lg p-2 text-rose-500 hover:bg-rose-50" onClick={() => removeParticipant(item)}>
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                            <Button type="submit" variant="secondary" disabled={participantBusy}>
+                              Ganti nama
+                            </Button>
+                          </form>
+                        </div>
+                        {!collapsed && (
+                          <div className="overflow-x-auto">
+                            <table className="w-full min-w-[640px] text-left text-sm">
+                              <thead className="text-xs uppercase text-slate-500">
+                                <tr>
+                                  <th className="px-3 py-2">No. peserta</th>
+                                  <th className="py-2">Nama</th>
+                                  <th className="py-2">Asal</th>
+                                  <th className="py-2">Kelompok</th>
+                                  <th className="px-3 py-2 text-right">Aksi</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {section.items.map((item) => (
+                                  <tr key={item.id}>
+                                    <td className="px-3 py-2 font-mono text-xs font-semibold">{item.participant_number}</td>
+                                    <td className="py-2 font-medium">{participantName(item)}</td>
+                                    <td className="py-2">{participantOrigin(item) || '–'}</td>
+                                    <td className="py-2">
+                                      <TextInput
+                                        defaultValue={item.group_name}
+                                        placeholder="Kelompok"
+                                        className="max-w-32"
+                                        onBlur={(event) => saveGroup(item, event.target.value.trim())}
+                                      />
+                                    </td>
+                                    <td className="px-3 py-2 text-right">
+                                      <button type="button" aria-label="Hapus peserta" className="rounded-lg p-2 text-rose-500 hover:bg-rose-50" onClick={() => removeParticipant(item)}>
+                                        <Trash2 className="h-4 w-4" />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </Card>
