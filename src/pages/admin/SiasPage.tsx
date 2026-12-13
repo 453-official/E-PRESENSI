@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Building2, CalendarDays, FileText, History, LibraryBig, Megaphone, Package, Users } from 'lucide-react';
 import {
   Badge,
@@ -116,6 +117,7 @@ interface LetterForm {
 
 export function SiasPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('ringkasan');
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -466,6 +468,11 @@ export function SiasPage() {
         title="SIAS"
         subtitle="Sistem Informasi Administrasi Sekolah: buku induk, kepegawaian, dan surat-menyurat."
       />
+      <div className="mb-4">
+        <Button onClick={() => navigate('/admin/sias/dokumen')}>
+          <FileText className="h-4 w-4" aria-hidden /> Dokumen &amp; Template Administrasi
+        </Button>
+      </div>
       <ErrorBanner message={error ?? actionError} />
       {!loading && !data && error && (
         <Card className="mb-4">

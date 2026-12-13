@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildDocumentSnapshot,
+  buildDocxBlob,
+  docxBytesContain,
+  formatLetterNumber,
+  formatTanggalPanjang,
+  normalizeFieldsSchema,
+  renderBodyLines,
+  slugifyFieldKey,
+  type DocTemplate
+} from '../lib/siasDocuments';
+
+const template: DocTemplate = {
+  id: 'tpl-1',
+  category_id: 'cat-1',
+  name: 'Surat Tugas Guru',
+  code: 'ST',
+  description: '',
+  paper_format: 'A4',
+  paper_width_mm: 210,
+  paper_height_mm: 297,
+  margin_top_mm: 20,
+  margin_right_mm: 20,
+  margin_bottom_mm: 20,
+  margin_left_mm: 20,
+  font_family: "'Times New Roman', Times, serif",
+  font_size: 12,
+  line_spacing: 1.5,
+  alignment: 'justify',
+  header_enabled: true,
+  header_line: true,
+  header_line_width: 2,
+  footer_text: '',
+  show_page_numbers: true,
+  show_stamp_area: false,
+  signatory_position: 'right',
+  date_format: 'long',
+  body_template: 'Menugaskan {{nama_penerima}} untuk {{maksud}}.\n- Pertama\n- Kedua',
+  fields_schema: [],
+  is_system: true,
+  is_active: true,
+  current_version: 3,
+  created_by: null,
+  created_at: '',
+  updated_at: ''
+};
+
+describe('penomoran surat', () => {
+  it('format 001/SMP.45.3/XII/2026 dan varian kode kategori', () => {
+    expect(
+      formatLetterNumber('{seq:03}/{inst}/{roman}/{year}', { seq: 1, code: '', institution: 'SMP.45.3', year: 2026, month: 12 })
+    ).toBe('001/SMP.45.3/XII/2026');
+    expect(
+      formatLetterNumber('{seq:03}/{code}/{inst}/{roman}/{year}', { seq: 12, code: 'SK', institution: 'SMP.45.3', year: 2026, month: 3 })
+    ).toBe('012/SK/SMP.45.3/III/2026');
+    expect(
+      formatLetterNumber('{seq:03}/{code}/{inst}/{roman}/{year}', { seq: 5, code: '', institution: 'SMP.45.3', year: 2026, month: 1 })
+    ).toBe('005/SMP.45.3/I/2026');
+  });
+
+  it('bulan Romawi dan lebar urutan mengikuti pola', () => {
+    expect(formatLetterNumber('{seq}/{roman}/{year}', { seq: 7, code: '', institution: '', year: 2027, month: 9 })).toBe('7/IX/2027');
+    expect(formatLetterNumber('{seq:02}', { seq: 123, code: '', institution: '', year: 2026, month: 2 })).toBe('123');
+  });
+});
+
+describe('tanggal surat', () => {
+  it('format panjang, dmy, dan iso', () => {
+    expect(formatTanggalPanjang('2026-12-17', 'long')).toBe('17 Desember 2026');
+    expect(formatTanggalPanjang('2026-01-05', 'dmy')).toBe('05/01/2026');
+    expect(formatTanggalPanjang('2026-01-05', 'iso')).toBe('2026-01-05');
+    expect(formatTanggalPanjang('', 'long')).toBe('-');
+  });
+});
+
+describe('skema formulir template', () => {
+  it('membersihkan kunci, tipe, dan opsi', () => {
+    const fields = normalizeFieldsSchema([
+      { label: 'Nama Penerima', type: 'text', required: true },
+      { label: 'Nama Penerima', type: 'tidak-valid' },
+      { key: 'jenis-cuti!', label: 'Jenis Cuti', type: 'select', options: ['Tahunan', '', 'Sakit'] },
+      { label: '', type: 'text' }
+    ]);
+    expect(fields).toHaveLength(3);
+    expect(fields[0]).toMatchObject({ key: 'nama_penerima', required: true });
+    expect(fields[1].key).toBe('nama_penerima_2');
+    expect(fields[1].type).toBe('text');
+    expect(fields[2].options).toEqual(['Tahunan', 'Sakit']);
+    expect(slugifyFieldKey('Tanggal Kegiatan!', ['tanggal_kegiatan'])).toBe('tanggal_kegiatan_2');
+  });
+});
+
+describe('render badan dan snapshot', () => {
+  it('variabel diganti dan baris - menjadi bullet', () => {
+    const lines = renderBodyLines(template.body_template, { nama_penerima: 'Budi', maksud: 'mengawas' });
+    expect(lines[0]).toEqual({ kind: 'p', text: 'Menugaskan Budi untuk mengawas.' });
+    expect(lines[1]).toEqual({ kind: 'bullet', text: 'Pertama' });
+    expect(lines[2]).toEqual({ kind: 'bullet', text: 'Kedua' });
+  });
+
+  it('snapshot membekukan nomor, kop, dan variabel sistem', () => {
+    const snap = buildDocumentSnapshot({
+      template,
+      categoryName: 'Surat Tugas',
+      data: { nama_penerima: 'Budi', maksud: 'mengawas' },
+      settings: { schoolName: 'SMP X', foundationName: 'Yayasan Y', address: 'Lamongan', principalName: 'Kepala Z', logoUrl: null },
+      letterNumber: '001/ST/SMP.45.3/XII/2026',
+      docDate: '2026-12-17',
+      place: 'Lamongan',
+      title: 'Tugas mengawas',
+      attachment: '',
+      recipient: 'Budi',
+      signatory: { name: 'Kepala Z', role: 'Kepala Sekolah', nip: '123' }
+    });
+    expect(snap.letterNumber).toBe('001/ST/SMP.45.3/XII/2026');
+    expect(snap.data.nomor_surat).toBe('001/ST/SMP.45.3/XII/2026');
+    expect(snap.data.tanggal_surat).toBe('17 Desember 2026');
+    expect(snap.data.nama_kepala_sekolah).toBe('Kepala Z');
+    expect(snap.bodyLines[0].text).toContain('Budi');
+    expect(snap.templateVersion).toBe(3);
+  });
+});
+
+describe('ekspor DOCX', () => {
+  it('menghasilkan ZIP dengan document.xml yang berisi teks', async () => {
+    const blob = buildDocxBlob([
+      { text: 'SMP X', bold: true, align: 'center' },
+      { text: 'Isi surat & <uji>', align: 'justify' }
+    ]);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    expect(bytes[0]).toBe(0x50); // P
+    expect(bytes[1]).toBe(0x4b); // K
+    expect(docxBytesContain(bytes, 'word/document.xml')).toBe(true);
+    expect(docxBytesContain(bytes, '[Content_Types].xml')).toBe(true);
+    expect(docxBytesContain(bytes, 'Isi surat &amp; &lt;uji&gt;')).toBe(true);
+  });
+});

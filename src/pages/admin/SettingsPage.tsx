@@ -250,6 +250,10 @@ export function SettingsPage() {
       }
 
       await saveSchoolSettings({
+        foundation_name: settings?.foundation_name ?? '',
+        principal_name: settings?.principal_name ?? '',
+        doc_institution_code: settings?.doc_institution_code ?? 'SMP.45.3',
+        doc_default_paper: settings?.doc_default_paper ?? 'A4',
         school_name: schoolName.trim(),
         npsn: npsn.trim() || null,
         address: address.trim() || null,
@@ -282,6 +286,10 @@ export function SettingsPage() {
     setMessage(null);
     try {
       await saveSchoolSettings({
+        foundation_name: settings?.foundation_name ?? '',
+        principal_name: settings?.principal_name ?? '',
+        doc_institution_code: settings?.doc_institution_code ?? 'SMP.45.3',
+        doc_default_paper: settings?.doc_default_paper ?? 'A4',
         school_name: schoolName.trim(),
         npsn: npsn.trim() || null,
         address: address.trim() || null,

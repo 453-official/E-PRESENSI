@@ -279,6 +279,10 @@ export interface AttendanceAuditLog {
 export interface SchoolSettings {
   id: 'main';
   school_name: string;
+  foundation_name: string;
+  principal_name: string;
+  doc_institution_code: string;
+  doc_default_paper: string;
   npsn: string | null;
   address: string | null;
   phone: string | null;
@@ -295,6 +299,10 @@ export interface SchoolSettings {
 
 export type SchoolSettingsInput = Pick<
   SchoolSettings,
+  | 'foundation_name'
+  | 'principal_name'
+  | 'doc_institution_code'
+  | 'doc_default_paper'
   | 'school_name'
   | 'npsn'
   | 'address'

@@ -768,3 +768,306 @@ export async function saveActivityAttendance(input: {
     );
   if (error) throw new Error(errorMessage(error));
 }
+
+// ================= SIAS Dokumen: template, penomoran, arsip =================
+
+export async function getDocCategories(): Promise<import('./siasDocuments').DocCategory[]> {
+  return unwrap<import('./siasDocuments').DocCategory[]>(
+    requireSupabase().from('sias_doc_categories').select('*').order('sort_order').order('name')
+  );
+}
+
+export async function createDocCategory(input: {
+  name: string;
+  code: string;
+  institution_code: string;
+  number_format: string;
+  description: string;
+  sort_order: number;
+}): Promise<import('./siasDocuments').DocCategory> {
+  return unwrap<import('./siasDocuments').DocCategory>(
+    requireSupabase().from('sias_doc_categories').insert(input).select('*').single()
+  );
+}
+
+export async function updateDocCategory(
+  id: string,
+  input: Partial<import('./siasDocuments').DocCategory>
+): Promise<import('./siasDocuments').DocCategory> {
+  return unwrap<import('./siasDocuments').DocCategory>(
+    requireSupabase()
+      .from('sias_doc_categories')
+      .update({ ...input, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('*')
+      .single()
+  );
+}
+
+export async function deleteDocCategory(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('sias_doc_categories').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getDocTemplates(): Promise<import('./siasDocuments').DocTemplate[]> {
+  return unwrap<import('./siasDocuments').DocTemplate[]>(
+    requireSupabase().from('sias_doc_templates').select('*').order('name')
+  );
+}
+
+export type DocTemplateInput = Omit<
+  import('./siasDocuments').DocTemplate,
+  'id' | 'created_at' | 'updated_at' | 'created_by' | 'current_version'
+>;
+
+export async function createDocTemplate(
+  input: DocTemplateInput,
+  createdBy: string | null
+): Promise<import('./siasDocuments').DocTemplate> {
+  return unwrap<import('./siasDocuments').DocTemplate>(
+    requireSupabase()
+      .from('sias_doc_templates')
+      .insert({ ...input, current_version: 1, created_by: createdBy })
+      .select('*')
+      .single()
+  );
+}
+
+/** Simpan perubahan template sebagai versi baru (versi lama disimpan sebagai snapshot). */
+export async function updateDocTemplateWithVersion(
+  id: string,
+  input: DocTemplateInput,
+  actorId: string | null
+): Promise<import('./siasDocuments').DocTemplate> {
+  const client = requireSupabase();
+  const current = await unwrap<import('./siasDocuments').DocTemplate>(
+    client.from('sias_doc_templates').select('*').eq('id', id).single()
+  );
+  const { error: versionError } = await client.from('sias_doc_template_versions').insert({
+    template_id: id,
+    version: current.current_version,
+    snapshot: current,
+    created_by: actorId
+  });
+  if (versionError) throw new Error(errorMessage(versionError));
+  return unwrap<import('./siasDocuments').DocTemplate>(
+    client
+      .from('sias_doc_templates')
+      .update({ ...input, current_version: current.current_version + 1, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('*')
+      .single()
+  );
+}
+
+export async function deleteDocTemplate(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('sias_doc_templates').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function duplicateDocTemplate(
+  id: string,
+  createdBy: string | null
+): Promise<import('./siasDocuments').DocTemplate> {
+  const source = await unwrap<import('./siasDocuments').DocTemplate>(
+    requireSupabase().from('sias_doc_templates').select('*').eq('id', id).single()
+  );
+  const { id: _ignored, created_at: _c, updated_at: _u, created_by: _b, current_version: _v, ...rest } = source;
+  return unwrap<import('./siasDocuments').DocTemplate>(
+    requireSupabase()
+      .from('sias_doc_templates')
+      .insert({
+        ...rest,
+        name: `${source.name} (Salinan)`,
+        is_system: false,
+        is_active: true,
+        current_version: 1,
+        created_by: createdBy
+      })
+      .select('*')
+      .single()
+  );
+}
+
+export async function getDocTemplateVersions(
+  templateId: string
+): Promise<import('./siasDocuments').DocTemplateVersion[]> {
+  return unwrap<import('./siasDocuments').DocTemplateVersion[]>(
+    requireSupabase()
+      .from('sias_doc_template_versions')
+      .select('*')
+      .eq('template_id', templateId)
+      .order('version', { ascending: false })
+  );
+}
+
+/** Pulihkan versi lama sebagai versi baru (versi aktif saat ini tetap tersimpan di riwayat). */
+export async function restoreDocTemplateVersion(
+  versionId: string,
+  actorId: string | null
+): Promise<import('./siasDocuments').DocTemplate> {
+  const client = requireSupabase();
+  const version = await unwrap<import('./siasDocuments').DocTemplateVersion>(
+    client.from('sias_doc_template_versions').select('*').eq('id', versionId).single()
+  );
+  const snapshot = version.snapshot as DocTemplateInput;
+  return updateDocTemplateWithVersion(version.template_id, snapshot, actorId);
+}
+
+export async function getDocSequences(): Promise<import('./siasDocuments').DocSequence[]> {
+  return unwrap<import('./siasDocuments').DocSequence[]>(
+    requireSupabase().from('sias_doc_sequences').select('*').order('year', { ascending: false })
+  );
+}
+
+/** Ambil nomor urut berikutnya secara atomik (tanpa duplikasi) lewat RPC. */
+export async function nextLetterNumberSeq(categoryId: string, year: number): Promise<number> {
+  const { data, error } = await requireSupabase().rpc('sias_next_letter_number', {
+    p_category_id: categoryId,
+    p_year: year
+  });
+  if (error) throw new Error(errorMessage(error));
+  return Number(data);
+}
+
+/** Reset urutan tahunan sebuah kategori (nomor terbit lain tidak berubah). */
+export async function resetDocSequence(categoryId: string, year: number): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('sias_doc_sequences')
+    .delete()
+    .eq('category_id', categoryId)
+    .eq('year', year);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getSiasDocuments(): Promise<import('./siasDocuments').SiasDocument[]> {
+  return unwrap<import('./siasDocuments').SiasDocument[]>(
+    requireSupabase().from('sias_documents').select('*').order('doc_date', { ascending: false }).limit(500)
+  );
+}
+
+export async function createSiasDocument(
+  input: Record<string, unknown>,
+  createdBy: string | null
+): Promise<import('./siasDocuments').SiasDocument> {
+  return unwrap<import('./siasDocuments').SiasDocument>(
+    requireSupabase()
+      .from('sias_documents')
+      .insert({ ...input, created_by: createdBy })
+      .select('*')
+      .single()
+  );
+}
+
+export async function updateSiasDocument(
+  id: string,
+  input: Record<string, unknown>
+): Promise<import('./siasDocuments').SiasDocument> {
+  return unwrap<import('./siasDocuments').SiasDocument>(
+    requireSupabase()
+      .from('sias_documents')
+      .update({ ...input, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('*')
+      .single()
+  );
+}
+
+export async function deleteSiasDocument(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('sias_documents').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getDocAttachments(
+  documentId: string
+): Promise<import('./siasDocuments').DocAttachment[]> {
+  return unwrap<import('./siasDocuments').DocAttachment[]>(
+    requireSupabase()
+      .from('sias_doc_attachments')
+      .select('*')
+      .eq('document_id', documentId)
+      .order('created_at')
+  );
+}
+
+export async function uploadDocAttachment(
+  documentId: string,
+  file: File,
+  uploadedBy: string | null
+): Promise<import('./siasDocuments').DocAttachment> {
+  const client = requireSupabase();
+  const safeName = file.name.replace(/[^\w.\-]+/g, '_');
+  const path = `${documentId}/${Date.now()}-${safeName}`;
+  const { error: uploadError } = await client.storage
+    .from('sias-documents')
+    .upload(path, file, { contentType: file.type || undefined });
+  if (uploadError) throw new Error(errorMessage(uploadError));
+  return unwrap<import('./siasDocuments').DocAttachment>(
+    client
+      .from('sias_doc_attachments')
+      .insert({
+        document_id: documentId,
+        file_name: file.name,
+        file_path: path,
+        file_size: file.size,
+        mime_type: file.type,
+        uploaded_by: uploadedBy
+      })
+      .select('*')
+      .single()
+  );
+}
+
+export async function deleteDocAttachment(attachment: import('./siasDocuments').DocAttachment): Promise<void> {
+  const client = requireSupabase();
+  await client.storage.from('sias-documents').remove([attachment.file_path]);
+  const { error } = await client.from('sias_doc_attachments').delete().eq('id', attachment.id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getDocAttachmentUrl(filePath: string): Promise<string> {
+  const { data, error } = await requireSupabase()
+    .storage.from('sias-documents')
+    .createSignedUrl(filePath, 3600);
+  if (error) throw new Error(errorMessage(error));
+  return data.signedUrl;
+}
+
+export async function getDocAuditLogs(
+  documentId?: string
+): Promise<import('./siasDocuments').DocAuditLog[]> {
+  let query = requireSupabase()
+    .from('sias_doc_audit_logs')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (documentId) query = query.eq('document_id', documentId);
+  return unwrap<import('./siasDocuments').DocAuditLog[]>(query);
+}
+
+export async function insertDocAudit(entry: {
+  document_id?: string | null;
+  template_id?: string | null;
+  letter_number?: string;
+  action: string;
+  actor_id: string | null;
+  actor_name: string;
+  details?: Record<string, unknown>;
+}): Promise<void> {
+  const { error } = await requireSupabase().from('sias_doc_audit_logs').insert({
+    document_id: entry.document_id ?? null,
+    template_id: entry.template_id ?? null,
+    letter_number: entry.letter_number ?? '',
+    action: entry.action,
+    actor_id: entry.actor_id,
+    actor_name: entry.actor_name,
+    details: entry.details ?? {}
+  });
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getSiasStaffForDocs(): Promise<import('./sias').SiasStaff[]> {
+  return unwrap<import('./sias').SiasStaff[]>(
+    requireSupabase().from('sias_staff').select('*').order('full_name')
+  );
+}

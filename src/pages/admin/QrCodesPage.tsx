@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -64,6 +64,7 @@ import { readText } from '../../lib/storage';
 import { loadCardModels, saveCardModels, type CardModelPreset } from '../../lib/templateCollections';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useCardTemplate } from '../../hooks/useCardTemplate';
+import { useMeasuredWidth } from '../../lib/useMeasuredWidth';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
 import {
   CARD_DATE_FORMATS,
@@ -295,24 +296,6 @@ function TemplateSection({
 }) {
   if (!open) return null;
   return <div className="rounded-2xl border border-slate-200 bg-white/70 px-4 py-4">{children}</div>;
-}
-
-/** Mengukur lebar elemen (px) secara reaktif untuk menyamakan skala pratinjau berbasis mm. */
-export function useMeasuredWidth() {
-  const [width, setWidth] = useState(0);
-  const observerRef = useRef<ResizeObserver | null>(null);
-  const ref = useCallback((el: HTMLElement | null) => {
-    observerRef.current?.disconnect();
-    observerRef.current = null;
-    if (el) {
-      observerRef.current = new ResizeObserver(() => setWidth(el.clientWidth));
-      observerRef.current.observe(el);
-      setWidth(el.clientWidth);
-    } else {
-      setWidth(0);
-    }
-  }, []);
-  return [ref, width] as const;
 }
 
 export function QrCodesPage() {
