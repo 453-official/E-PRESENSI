@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -36,14 +36,10 @@ import {
   Upload,
   Users
 } from 'lucide-react';
-import { toJpeg, toPng } from 'html-to-image';
 import { QRCodeCanvas } from 'qrcode.react';
-import QRCode from 'qrcode';
-import JSZip from 'jszip';
 import { CardPrintSheet } from '../../components/CardPrintSheet';
 import { StudentCard, type CardPrintItem } from '../../components/StudentCard';
 import { StudentCardBack } from '../../components/StudentCardBack';
-import { CardVisualEditor } from '../../components/CardVisualEditor';
 import {
   Badge,
   Button,
@@ -121,6 +117,7 @@ import {
   updateStudentGroup
 } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
+import { cardTemplateFonts, ensureGoogleFonts } from '../../lib/fontLoader';
 import { formatDateTimeJakarta } from '../../lib/time';
 
 import { studentPhotoUrl } from '../../lib/school';
@@ -422,6 +419,11 @@ function ModelLibraryTiles({
     </>
   );
 }
+
+/** Editor visual besar (7 ribu baris) dimuat hanya saat tombol edit ditekan. */
+const CardVisualEditor = lazy(() =>
+  import('../../components/CardVisualEditor').then((module) => ({ default: module.CardVisualEditor }))
+);
 
 export function QrCodesPage() {
   const { data, loading, error, reload } = useAsyncData(async () => {
@@ -812,6 +814,20 @@ export function QrCodesPage() {
   // Kanvas hanya menggambar SATU kartu agar ringan; kartu lain digenerate saat cetak.
   const activePreviewIndex = printItems.length > 0 ? Math.min(previewIndex, printItems.length - 1) : 0;
   const previewItem = printItems[activePreviewIndex] ?? null;
+  const templateFontsKey = cardTemplateFonts(template).sort().join('|');
+  const [fontTick, setFontTick] = useState(0);
+  useEffect(() => {
+    ensureGoogleFonts(cardTemplateFonts(template));
+    let alive = true;
+    void document.fonts?.ready.then(() => {
+      if (alive) setFontTick((tick) => tick + 1);
+    });
+    return () => {
+      alive = false;
+    };
+    // Cukup saat daftar font yang dipakai berubah, bukan tiap gerakan kanvas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templateFontsKey]);
   const previewNaturalWidth = previewCardWidth;
   const fitZoom =
     previewWidth > 0 && previewNaturalWidth > 0
@@ -1129,11 +1145,12 @@ export function QrCodesPage() {
     const node = cardExportRef.current;
     if (!node) return;
     try {
+      const { toPng, toJpeg } = await import('html-to-image');
       const options = { pixelRatio: 3, cacheBust: true, quality: 0.92 };
       const url = kind === 'png' ? await toPng(node, options) : await toJpeg(node, options);
       const anchor = document.createElement('a');
       anchor.href = url;
-      const name = printItems[0]?.student.full_name ?? 'kartu';
+      const name = previewItem?.student.full_name ?? printItems[0]?.student.full_name ?? 'kartu';
       anchor.download = `kartu-${name.replace(/[^\w.-]+/g, '_')}.${kind === 'jpeg' ? 'jpg' : 'png'}`;
       anchor.click();
       pushToast(`Kartu diekspor sebagai ${kind === 'jpeg' ? 'JPG' : 'PNG'}.`);
@@ -1300,7 +1317,7 @@ export function QrCodesPage() {
       await new Promise<void>((resolve) =>
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => setTimeout(resolve, 40)))
       );
-      const { jsPDF } = await import('jspdf');
+      const [{ jsPDF }, { toJpeg }] = await Promise.all([import('jspdf'), import('html-to-image')]);
       const pageSize = pageDimensions(templateRef.current);
       document.body.classList.add('pdf-exporting');
       addedClass = true;
@@ -1379,6 +1396,7 @@ export function QrCodesPage() {
 
   const downloadQrPng = async (payload: string, fileName: string) => {
     try {
+      const { default: QRCode } = await import('qrcode');
       const dataUrl = await QRCode.toDataURL(payload, {
         width: 720,
         margin: 2,
@@ -1398,6 +1416,7 @@ export function QrCodesPage() {
     if (ids.length === 0 || zipBusy) return;
     setZipBusy(true);
     try {
+      const [{ default: QRCode }, { default: JSZip }] = await Promise.all([import('qrcode'), import('jszip')]);
       const zip = new JSZip();
       const skipped: string[] = [];
       let ok = 0;
@@ -3670,7 +3689,7 @@ export function QrCodesPage() {
                   >
                     {previewItem && (
                       <div
-                        key={`${previewItem.qr.id}-${previewSide}`}
+                        key={`${previewItem.qr.id}-${previewSide}-${fontTick}`}
                         ref={cardExportRef}
                         className="shrink-0 shadow-md"
                       >
@@ -4646,6 +4665,13 @@ export function QrCodesPage() {
         </div>
       )}
       {editorOpen && sampleItem && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 grid place-items-center bg-brand-950 px-6 text-center text-sm font-semibold text-white">
+              Memuat editor visual…
+            </div>
+          }
+        >
         <CardVisualEditor
           template={template}
           update={update}
@@ -4688,6 +4714,7 @@ export function QrCodesPage() {
             print: printSettingsSlot
           }}
         />
+        </Suspense>
       )}
       {template.customFontFace && (
         <style>{`@font-face{font-family:'KartuCustom';src:url("${template.customFontFace.dataUrl}") format("${template.customFontFace.format}");font-weight:400;font-style:normal;}`}</style>

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { FolderOpen, Minus, Palette, PenTool, Plus, Printer, RotateCcw, Save, Type, UserRound } from 'lucide-react';
 import { CertificateVisualEditor } from '../../components/CertificateVisualEditor';
 import { CertificateSheet, type CertificateSheetProps } from '../../components/CertificateSheet';
+import { ensureGoogleFonts } from '../../lib/fontLoader';
 import {
   Button,
   Card,
@@ -134,12 +135,27 @@ export function CertificatesPage() {
   const [template, setTemplate] = useState<CertificateTemplate>(loadCertificateTemplate);
   const templateRef = useRef(template);
   templateRef.current = template;
+  const [fontTick, setFontTick] = useState(0);
   const update = useCallback((patch: Partial<CertificateTemplate>) => {
     setTemplate((current) => saveCertificateTemplate({ ...current, ...patch }));
   }, []);
   const reset = useCallback(() => {
     setTemplate(saveCertificateTemplate(undefined));
   }, []);
+
+  // Font piagam dimuat sesuai pilihan (Playfair/Caveat), bukan sejak awal.
+  useEffect(() => {
+    const font =
+      template.fontKey === 'serifElegan'
+        ? 'playfair'
+        : template.fontKey === 'tulisTangan'
+          ? 'caveat'
+          : template.fontKey === 'sansModern'
+            ? 'jakarta'
+            : 'georgia';
+    ensureGoogleFonts([font]);
+    void document.fonts?.ready.then(() => setFontTick((tick) => tick + 1));
+  }, [template.fontKey]);
 
   // Pembersihan sekali jalan: gambar tanda tangan/logo lama yang besar dikompresi.
   useEffect(() => {
@@ -1096,7 +1112,7 @@ export function CertificatesPage() {
                   className="absolute left-0 top-0 w-max shadow-lg"
                   style={{ transform: `scale(${certZoom})`, transformOrigin: 'top left' }}
                 >
-                  <CertificateSheet {...sheetProps} />
+                  <CertificateSheet key={fontTick} {...sheetProps} />
                 </div>
               </div>
             </div>
