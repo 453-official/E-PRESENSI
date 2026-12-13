@@ -342,6 +342,7 @@ export function QrCodesPage() {
   const [groupBusy, setGroupBusy] = useState(false);
   const [groupError, setGroupError] = useState<string | null>(null);
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
+  const [previewGroupId, setPreviewGroupId] = useState<string | null>(null);
   const [pickerGroupView, setPickerGroupView] = useState(false);
   const [collapsedPickerGroups, setCollapsedPickerGroups] = useState<string[]>([]);
   const [fontError, setFontError] = useState<string | null>(null);
@@ -526,6 +527,7 @@ export function QrCodesPage() {
           checked={checked}
           onChange={() => {
             setActiveGroupId(null);
+            setPreviewGroupId(null);
             setExcluded((current) => (checked ? [...current, code.id] : current.filter((id) => id !== code.id)));
           }}
           className="h-4 w-4 shrink-0 accent-brand-700"
@@ -810,6 +812,7 @@ export function QrCodesPage() {
     try {
       await deleteStudentGroup(groupId);
       if (activeGroupId === groupId) setActiveGroupId(null);
+      if (previewGroupId === groupId) setPreviewGroupId(null);
       reload();
     } catch (caught) {
       setGroupError(errorMessage(caught));
@@ -822,10 +825,12 @@ export function QrCodesPage() {
     );
     setExcluded(activeCodes.filter((code) => !memberIds.has(code.student_id)).map((code) => code.id));
     setActiveGroupId(groupId);
+    setPreviewGroupId(groupId);
   };
 
   const clearGroup = () => {
     setActiveGroupId(null);
+    setPreviewGroupId(null);
     setExcluded([]);
   };
 
@@ -1249,6 +1254,7 @@ export function QrCodesPage() {
     const ids = new Set(pickedStudents);
     setExcluded(activeCodes.filter((code) => !ids.has(code.student_id)).map((code) => code.id));
     setActiveGroupId(null);
+    setPreviewGroupId(null);
     requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   };
 
@@ -1618,6 +1624,7 @@ export function QrCodesPage() {
                     variant="secondary"
                     onClick={() => {
                       setActiveGroupId(null);
+                      setPreviewGroupId(null);
                       setExcluded([]);
                     }}
                   >
@@ -1627,6 +1634,7 @@ export function QrCodesPage() {
                     variant="ghost"
                     onClick={() => {
                       setActiveGroupId(null);
+                      setPreviewGroupId(null);
                       setExcluded(activeCodes.map((code) => code.id));
                     }}
                   >
@@ -4363,6 +4371,17 @@ export function QrCodesPage() {
             if (groupId) applyGroup(groupId);
             else clearGroup();
           }}
+          previewGroup={
+            previewGroupId
+              ? (() => {
+                  const g = (data?.groups ?? []).find((item) => item.id === previewGroupId);
+                  return g
+                    ? { id: g.id, name: g.name, description: g.description, memberCount: (data?.members ?? []).filter((m) => m.group_id === g.id).length }
+                    : null;
+                })()
+              : null
+          }
+          onPreviewStudentGroup={(groupId) => setPreviewGroupId(groupId)}
           workspace={{
             template: templatePanelSlot,
             models: modelLibrarySlot,

@@ -219,6 +219,9 @@ interface CardVisualEditorProps {
   studentGroups?: Array<{ id: string; name: string; description?: string; members: string[] }>;
   activeStudentGroupId?: string | null;
   onApplyStudentGroup?: (groupId: string | null) => void;
+  /** Kelompok yang sedang di-view pada kanvas (bisa berbeda dari kelompok cetak, mis. kelompok kosong). */
+  previewGroup?: { id: string; name: string; description?: string; memberCount: number } | null;
+  onPreviewStudentGroup?: (groupId: string | null) => void;
   /** Panel aset desain yang dipindahkan dari halaman ke dalam editor. */
   workspace?: {
     template?: ReactNode;
@@ -319,9 +322,14 @@ export function CardVisualEditor({
   studentGroups,
   activeStudentGroupId,
   onApplyStudentGroup,
+  previewGroup,
+  onPreviewStudentGroup,
   workspace
 }: CardVisualEditorProps) {
   const dims = cardDimensions(template);
+  const effectiveGroupName = previewGroup?.name ?? sample.groupName;
+  const effectiveGroupDescription = previewGroup?.description ?? sample.groupDescription;
+  const effectiveGroupCount = previewGroup?.memberCount ?? sample.groupMemberCount;
   const cardW = dims.widthMm * BASE;
   const cardH = dims.heightMm * BASE;
 
@@ -5176,8 +5184,20 @@ export function CardVisualEditor({
               {studentGroups.map((group) => {
                 const expanded = expandedStudentGroups.includes(group.id);
                 const active = activeStudentGroupId === group.id;
+                const viewed = previewGroup?.id === group.id || active;
+                const viewGroup = () => {
+                  onPreviewStudentGroup?.(group.id);
+                  if (group.members.length > 0) onApplyStudentGroup?.(group.id);
+                };
                 return (
-                  <div key={group.id} className={`rounded-lg px-2 py-1 ${active ? 'bg-brand-50 ring-1 ring-brand-200' : 'bg-slate-50'}`}>
+                  <div
+                    key={group.id}
+                    className={`rounded-lg px-2 py-1 ${
+                      viewed
+                        ? 'bg-gradient-to-r from-brand-600 to-brand-500 shadow-md shadow-brand-600/30'
+                        : 'bg-slate-50'
+                    }`}
+                  >
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -5187,21 +5207,44 @@ export function CardVisualEditor({
                           )
                         }
                         aria-expanded={expanded}
-                        className="flex min-w-0 flex-1 items-center gap-1 text-left"
+                        aria-label={expanded ? `Tutup anggota ${group.name}` : `Buka anggota ${group.name}`}
+                        className="shrink-0 rounded p-0.5"
                       >
-                        <ChevronDown className={`h-3 w-3 shrink-0 text-slate-500 transition ${expanded ? '' : '-rotate-90'}`} aria-hidden />
-                        <span className="text-[11px] font-semibold leading-snug text-slate-700">
+                        <ChevronDown className={`h-3 w-3 shrink-0 transition ${viewed ? 'text-white' : 'text-slate-500'} ${expanded ? '' : '-rotate-90'}`} aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={viewGroup}
+                        aria-pressed={viewed}
+                        title={`Lihat kelompok ${group.name} di kanvas`}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <span className={`text-[11px] font-semibold leading-snug ${viewed ? 'text-white' : 'text-slate-700'}`}>
                           {group.name} · {group.members.length} siswa
                         </span>
                       </button>
+                      <button
+                        type="button"
+                        onClick={viewGroup}
+                        aria-label={`Lihat kelompok ${group.name}`}
+                        title={`Lihat kelompok ${group.name} di kanvas`}
+                        aria-pressed={viewed}
+                        className={`shrink-0 rounded p-1 transition ${viewed ? 'text-white hover:bg-white/15' : 'text-slate-500 hover:bg-brand-50 hover:text-brand-700'}`}
+                      >
+                        <Eye className="h-3.5 w-3.5" aria-hidden />
+                      </button>
                       {active ? (
-                        <span className="shrink-0 rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Dipakai</span>
+                        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${viewed ? 'bg-white text-brand-700' : 'bg-brand-600 text-white'}`}>Dipakai</span>
                       ) : (
                         <button
                           type="button"
                           disabled={!onApplyStudentGroup || group.members.length === 0}
                           onClick={() => onApplyStudentGroup?.(group.id)}
-                          className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-slate-200 transition hover:bg-brand-50 disabled:opacity-40"
+                          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 transition disabled:opacity-40 ${
+                            viewed
+                              ? 'bg-white/15 text-white ring-white/40 hover:bg-white/25'
+                              : 'bg-white text-brand-700 ring-slate-200 hover:bg-brand-50'
+                          }`}
                         >
                           Pakai
                         </button>
@@ -5209,7 +5252,7 @@ export function CardVisualEditor({
                     </div>
                     {expanded &&
                       (group.members.length > 0 ? (
-                        <ul className="mt-1 max-h-36 space-y-0.5 overflow-y-auto pl-4 text-[11px] text-slate-600">
+                        <ul className={`mt-1 max-h-36 space-y-0.5 overflow-y-auto pl-4 text-[11px] ${viewed ? 'text-white/90' : 'text-slate-600'}`}>
                           {group.members.map((name, index) => (
                             <li key={`${name}-${index}`} className="truncate">
                               {name}
@@ -5217,7 +5260,7 @@ export function CardVisualEditor({
                           ))}
                         </ul>
                       ) : (
-                        <p className="mt-1 pl-4 text-[11px] text-slate-400">Belum ada anggota.</p>
+                        <p className={`mt-1 pl-4 text-[11px] ${viewed ? 'text-white/70' : 'text-slate-400'}`}>Belum ada anggota.</p>
                       ))}
                   </div>
                 );
@@ -6206,9 +6249,9 @@ export function CardVisualEditor({
                     style={{ width: cardW, height: cardH, transform: `scale(${thumbScale})`, pointerEvents: 'none' }}
                   >
                     {page === 'back' ? (
-                      <StudentCardBack {...sample} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                      <StudentCardBack {...sample} groupName={effectiveGroupName} groupDescription={effectiveGroupDescription} groupMemberCount={effectiveGroupCount} template={template} schoolName={schoolName} logoUrl={logoUrl} />
                     ) : (
-                      <StudentCard {...sample} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                      <StudentCard {...sample} groupName={effectiveGroupName} groupDescription={effectiveGroupDescription} groupMemberCount={effectiveGroupCount} template={template} schoolName={schoolName} logoUrl={logoUrl} />
                     )}
                   </span>
                 </span>
@@ -6647,12 +6690,15 @@ export function CardVisualEditor({
                   student={sample.student}
                   qr={sample.qr}
                   classNameLabel={sample.classNameLabel}
+                  groupName={effectiveGroupName}
+                  groupDescription={effectiveGroupDescription}
+                  groupMemberCount={effectiveGroupCount}
                   template={template}
                   schoolName={schoolName}
                   logoUrl={logoUrl}
                 />
               ) : (
-                <StudentCard {...sample} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                <StudentCard {...sample} groupName={effectiveGroupName} groupDescription={effectiveGroupDescription} groupMemberCount={effectiveGroupCount} template={template} schoolName={schoolName} logoUrl={logoUrl} />
               )}
               {showSafeArea && (template.safeAreaMm ?? 0) > 0 && (
                 <div
