@@ -362,6 +362,8 @@ export function SiasDocumentsPage() {
   const [arcYear, setArcYear] = useState('');
   const [arcStatus, setArcStatus] = useState('');
   const [detailDoc, setDetailDoc] = useState<SiasDocument | null>(null);
+  const [previewModal, setPreviewModal] = useState<{ title: string; snapshot: DocSnapshot; doc: SiasDocument | null } | null>(null);
+  const [previewModalZoom, setPreviewModalZoom] = useState(100);
   const [detailAttachments, setDetailAttachments] = useState<import('../../lib/siasDocuments').DocAttachment[]>([]);
   const [versionsFor, setVersionsFor] = useState<DocTemplate | null>(null);
   const [versions, setVersions] = useState<import('../../lib/siasDocuments').DocTemplateVersion[]>([]);
@@ -940,6 +942,39 @@ export function SiasDocumentsPage() {
     );
   };
 
+  /** Snapshot contoh untuk pratinjau template: data contoh yang wajar per jenis kolom. */
+  const sampleSnapshotForTemplate = (tpl: DocTemplate): DocSnapshot => {
+    const sample: Record<string, string> = {};
+    for (const field of tpl.fields_schema ?? []) {
+      if (field.type === 'date') sample[field.key] = todayInJakarta();
+      else if (field.type === 'student') sample[field.key] = studentOptions[0] ?? 'Nama Siswa Contoh';
+      else if (field.type === 'teacher') sample[field.key] = teacherOptions[0] ?? settingsLite.principalName ?? 'Nama Guru Contoh';
+      else if (field.type === 'select') sample[field.key] = field.options?.[0] ?? '';
+      else if (field.type === 'number') sample[field.key] = '1';
+      else if (field.type === 'textarea') sample[field.key] = '- Contoh isi untuk kolom ' + field.label;
+      else sample[field.key] = field.label + ' contoh';
+    }
+    const recipient =
+      sample['nama_penerima'] || sample['nama_instansi'] || sample['pihak_menerima'] || sample['nama_orang_tua'] || '';
+    return buildDocumentSnapshot({
+      template: tpl,
+      categoryName: categoryById.get(tpl.category_id)?.name ?? '',
+      data: sample,
+      settings: settingsLite,
+      letterNumber: null,
+      docDate: todayInJakarta(),
+      place: (settingsLite.address.split('-')[0] ?? '').trim(),
+      title: sample['perihal'] || tpl.name,
+      attachment: '',
+      recipient,
+      signatory: {
+        name: settingsLite.principalName || 'Nama Kepala Sekolah',
+        role: 'Kepala Sekolah',
+        nip: ''
+      }
+    });
+  };
+
   const liveSnapshot = selectedTemplate ? currentSnapshot(editingDocId ? (documents.find((d) => d.id === editingDocId)?.letter_number ?? null) : null) : null;
   const issuedCount = documents.filter((d) => d.status === 'issued').length;
   const draftCount = documents.filter((d) => d.status === 'draft').length;
@@ -1251,6 +1286,15 @@ export function SiasDocumentsPage() {
                         </p>
                         <p className="mt-1 line-clamp-2 min-h-8 text-xs text-slate-600">{tpl.description || '—'}</p>
                         <div className="mt-3 flex flex-wrap gap-1.5">
+                          <Button
+                            variant="secondary"
+                            onClick={() => {
+                              setPreviewModal({ title: tpl.name, snapshot: sampleSnapshotForTemplate(tpl), doc: null });
+                              setPreviewModalZoom(100);
+                            }}
+                          >
+                            <Eye className="h-3.5 w-3.5" aria-hidden /> Pratinjau
+                          </Button>
                           <Button onClick={() => openCreateForTemplate(tpl)} disabled={!tpl.is_active}>
                             <FileText className="h-3.5 w-3.5" aria-hidden /> Gunakan
                           </Button>
@@ -1355,8 +1399,20 @@ export function SiasDocumentsPage() {
                         </p>
                       </div>
                       <Badge tone={statusTone(doc.status)}>{STATUS_LABELS[doc.status]}</Badge>
+                      <Button
+                        variant="secondary"
+                        disabled={!doc.snapshot}
+                        title={doc.snapshot ? 'Pratinjau surat' : 'Pratinjau belum tersedia untuk dokumen ini'}
+                        onClick={() => {
+                          if (!doc.snapshot) return;
+                          setPreviewModal({ title: doc.letter_number || doc.title || doc.template_name, snapshot: doc.snapshot, doc });
+                          setPreviewModalZoom(100);
+                        }}
+                      >
+                        <Eye className="h-3.5 w-3.5" aria-hidden /> Pratinjau
+                      </Button>
                       <Button variant="secondary" onClick={() => setDetailDoc(doc)}>
-                        <Eye className="h-3.5 w-3.5" aria-hidden /> Detail
+                        Detail
                       </Button>
                       {doc.status === 'draft' && (
                         <Button variant="secondary" onClick={() => loadDocForEdit(doc)} disabled={!canWrite}>
@@ -1829,6 +1885,37 @@ export function SiasDocumentsPage() {
           )}
         </>
       )}
+
+      <Modal title={previewModal ? `Pratinjau — ${previewModal.title}` : 'Pratinjau'} open={previewModal !== null} onClose={() => setPreviewModal(null)}>
+        {previewModal && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">
+                {previewModal.doc
+                  ? 'Tampilan persis seperti hasil cetak dokumen ini.'
+                  : 'Pratinjau contoh dari template — isinya data contoh, bukan data asli.'}
+              </p>
+              <div className="flex items-center gap-1" aria-label="Perbesaran pratinjau">
+                <Button variant="secondary" onClick={() => setPreviewModalZoom((z) => Math.max(50, z - 10))}>−</Button>
+                <span className="w-12 text-center text-xs font-semibold text-slate-600">{previewModalZoom}%</span>
+                <Button variant="secondary" onClick={() => setPreviewModalZoom((z) => Math.min(200, z + 10))}>+</Button>
+              </div>
+            </div>
+            <DocPreviewFrame snapshot={previewModal.snapshot} zoomPct={previewModalZoom} />
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => printSnapshotNow(previewModal.snapshot, previewModal.doc)}>
+                <Printer className="h-3.5 w-3.5" aria-hidden /> Cetak
+              </Button>
+              <Button variant="secondary" onClick={() => void runDocAction(() => downloadPdf(previewModal.snapshot, previewModal.doc))}>
+                <Download className="h-3.5 w-3.5" aria-hidden /> Unduh PDF
+              </Button>
+              <Button variant="secondary" onClick={() => void runDocAction(() => downloadDocx(previewModal.snapshot, previewModal.doc))}>
+                Unduh DOCX
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal title="Detail dokumen" open={detailDoc !== null} onClose={() => setDetailDoc(null)}>
         {detailDoc && (
