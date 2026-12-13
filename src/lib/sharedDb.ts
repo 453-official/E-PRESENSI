@@ -143,6 +143,7 @@ export function mapProfileRow(row: Row): Profile {
     phone: (row.phone as string | null) ?? (row.whatsapp as string | null) ?? null,
     staff_category: typeof row.staff_category === 'string' ? row.staff_category : null,
     extra_duties: Array.isArray(row.extra_duties) ? (row.extra_duties as string[]) : [],
+    is_super_admin: row.is_super_admin === true,
     created_at: s(row.created_at),
     updated_at: s(row.updated_at),
   };

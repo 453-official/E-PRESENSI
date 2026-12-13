@@ -49,6 +49,7 @@ export interface AccessSubject {
   role?: string | null;
   staff_category?: string | null;
   extra_duties?: string[] | null;
+  is_super_admin?: boolean | null;
 }
 
 export const ADMIN_PATHS = {
@@ -71,13 +72,13 @@ const ADMIN_PATHS_BY_CATEGORY: Record<StaffCategory, string[]> = {
   waka_kurikulum: [dashboard, data, academic, presensi, kegiatan, recap, studio],
   waka_kesiswaan: [dashboard, data, presensi, kegiatan, recap, sias, studio],
   wakil_kepala: [dashboard, data, sias, academic, presensi, kegiatan, recap, studio],
-  kepala_sekolah: [dashboard, data, sias, academic, presensi, kegiatan, recap, ADMIN_PATHS.settings, studio],
+  kepala_sekolah: [dashboard, data, sias, academic, presensi, kegiatan, recap, studio],
   kepala_tu: [dashboard, data, sias, studio],
   kepala_lab: [dashboard, data, sias, studio],
   kepala_perpus: [dashboard, data, sias, studio],
-  operator: [dashboard, data, ADMIN_PATHS.settings, studio],
+  operator: [dashboard, data, studio],
   tendik: [dashboard, sias, studio],
-  admin: [dashboard, data, sias, academic, presensi, kegiatan, recap, ADMIN_PATHS.settings, studio]
+  admin: [dashboard, data, sias, academic, presensi, kegiatan, recap, studio]
 };
 
 /** Normalisasi nilai kategori dari database/input menjadi kategori yang dikenal. */
@@ -85,9 +86,20 @@ export function toStaffCategory(value: unknown): StaffCategory {
   return STAFF_CATEGORIES.some((item) => item.id === value) ? (value as StaffCategory) : 'guru';
 }
 
-/** Semua path admin yang boleh dibuka subjek (kategori utama + tugas tambahan, atau semua untuk administrator). */
+/**
+ * Super Administrator = pemilik sistem: seluruh modul termasuk Pengaturan.
+ * Administrator biasa: seluruh modul operasional TANPA Pengaturan.
+ */
+export function isSuperAdmin(subject: AccessSubject): boolean {
+  return subject.role === 'administrator' && subject.is_super_admin === true;
+}
+
+const REGULAR_ADMIN_PATHS = [dashboard, data, sias, academic, presensi, kegiatan, recap, studio];
+
+/** Semua path admin yang boleh dibuka subjek (kategori utama + tugas tambahan). */
 export function adminPathsFor(subject: AccessSubject): string[] {
-  if (subject.role === 'administrator') return Object.values(ADMIN_PATHS);
+  if (isSuperAdmin(subject)) return Object.values(ADMIN_PATHS);
+  if (subject.role === 'administrator') return REGULAR_ADMIN_PATHS;
   const paths = new Set<string>();
   for (const category of [subject.staff_category, ...(subject.extra_duties ?? [])]) {
     for (const path of ADMIN_PATHS_BY_CATEGORY[toStaffCategory(category)]) paths.add(path);
@@ -104,7 +116,6 @@ export function hasAdminAccess(subject: AccessSubject): boolean {
  * di bawahnya. Dasar '/admin' hanya cocok persis (dashboard), bukan seluruh area.
  */
 export function canAccessAdminPath(subject: AccessSubject, pathname: string): boolean {
-  if (subject.role === 'administrator') return true;
   return adminPathsFor(subject).some(
     (base) => pathname === base || (base !== ADMIN_PATHS.dashboard && pathname.startsWith(`${base}/`))
   );

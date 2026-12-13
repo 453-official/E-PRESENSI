@@ -12,6 +12,7 @@ export interface Profile {
   phone: string | null;
   staff_category: string | null;
   extra_duties: string[];
+  is_super_admin: boolean;
   created_at: string;
   updated_at: string;
 }

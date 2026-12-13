@@ -23,11 +23,14 @@ import {
   toStaffCategory,
   type StaffCategory
 } from '../../lib/access';
+import { useAuth } from '../../hooks/useAuth';
 import type { Profile } from '../../lib/types';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { emailError, nameError, passwordError } from '../../lib/validation';
 
 export function TeachersPage() {
+  const { profile } = useAuth();
+  const canManageAccess = profile?.is_super_admin === true;
   const { data, loading, error, reload } = useAsyncData(() => getTeachers(), []);
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
@@ -248,9 +251,11 @@ export function TeachersPage() {
                       </td>
                       <td className="py-2 text-right">
                         <div className="flex justify-end gap-1.5">
-                          <Button variant="secondary" onClick={() => openAccess(teacher)} aria-label={`Atur akses ${teacher.full_name}`} title="Atur kategori & tugas tambahan">
-                            <ShieldCheck className="h-4 w-4" />
-                          </Button>
+                          {canManageAccess && (
+                            <Button variant="secondary" onClick={() => openAccess(teacher)} aria-label={`Atur akses ${teacher.full_name}`} title="Atur kategori & tugas tambahan (Super Administrator)">
+                              <ShieldCheck className="h-4 w-4" />
+                            </Button>
+                          )}
                           <Button
                             variant={teacher.is_active ? 'secondary' : 'primary'}
                           onClick={() => toggleActive(teacher.id, teacher.is_active)}

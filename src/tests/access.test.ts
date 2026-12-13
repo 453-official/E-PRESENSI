@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adminPathsFor, canAccessAdminPath, hasAdminAccess, homeFor, toStaffCategory } from '../lib/access';
+import { adminPathsFor, canAccessAdminPath, hasAdminAccess, homeFor, isSuperAdmin, toStaffCategory } from '../lib/access';
 
 describe('akses berdasarkan kategori akun', () => {
   it('guru biasa hanya mendapat area guru (tanpa halaman admin)', () => {
@@ -9,11 +9,27 @@ describe('akses berdasarkan kategori akun', () => {
     expect(canAccessAdminPath(guru, '/admin')).toBe(false);
   });
 
-  it('administrator selalu mendapat semua halaman', () => {
-    const admin = { role: 'administrator', staff_category: null };
-    expect(canAccessAdminPath(admin, '/admin/settings')).toBe(true);
+  it('Super Administrator mendapat semua halaman termasuk Pengaturan', () => {
+    const superAdmin = { role: 'administrator', staff_category: null, is_super_admin: true };
+    expect(isSuperAdmin(superAdmin)).toBe(true);
+    expect(canAccessAdminPath(superAdmin, '/admin/settings')).toBe(true);
+    expect(canAccessAdminPath(superAdmin, '/admin/sias')).toBe(true);
+    expect(canAccessAdminPath(superAdmin, '/admin/presensi/kelas')).toBe(true);
+  });
+
+  it('Administrator biasa tidak membuka Pengaturan tetapi tetap modul operasional', () => {
+    const admin = { role: 'administrator', staff_category: null, is_super_admin: false };
+    expect(isSuperAdmin(admin)).toBe(false);
+    expect(canAccessAdminPath(admin, '/admin/settings')).toBe(false);
+    expect(canAccessAdminPath(admin, '/admin/data')).toBe(true);
     expect(canAccessAdminPath(admin, '/admin/sias')).toBe(true);
-    expect(canAccessAdminPath(admin, '/admin/presensi/kelas')).toBe(true);
+    expect(canAccessAdminPath(admin, '/admin/studio')).toBe(true);
+  });
+
+  it('kategori akun Admin (guru) juga tidak mendapat Pengaturan', () => {
+    const adminCategory = { role: 'teacher', staff_category: 'admin', extra_duties: [] };
+    expect(canAccessAdminPath(adminCategory, '/admin/settings')).toBe(false);
+    expect(canAccessAdminPath(adminCategory, '/admin/academic')).toBe(true);
   });
 
   it('waka kurikulum membuka akademik & ujian, bukan SIAS/pengaturan', () => {

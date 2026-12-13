@@ -142,7 +142,9 @@ export function AdminProfilePage({ embedded = false }: { embedded?: boolean } = 
           <dl className="mt-3 space-y-2 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <dt className="text-slate-500">Peran</dt>
-              <dd><Badge tone="info">Administrator</Badge></dd>
+              <dd>
+                <Badge tone="info">{profile?.is_super_admin ? 'Super Administrator' : 'Administrator'}</Badge>
+              </dd>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <dt className="text-slate-500">Status akun</dt>
