@@ -1467,7 +1467,7 @@ describe('preset potret kartu ID 85,6 × 54 mm', () => {
     const portraitId = CARD_TEMPLATE_PRESETS.filter(
       (preset) => preset.patch.sizePreset === 'id-card' && preset.patch.orientation === 'portrait'
     );
-    expect(portraitId.length).toBeGreaterThanOrEqual(10);
+    expect(portraitId.length).toBeGreaterThanOrEqual(25);
     for (const preset of portraitId) {
       const normalized = normalizeCardTemplate(preset.patch);
       expect(cardDimensions(normalized)).toEqual({ widthMm: 54, heightMm: 85.6 });
