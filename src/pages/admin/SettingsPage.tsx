@@ -18,6 +18,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useOnline } from '../../hooks/useOnline';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
 import { saveSchoolSettings } from '../../lib/api';
+import { imageFileToDataUrl } from '../../lib/cardImage';
 import { buildBackup, isBackupData, restoreBackup, type BackupData } from '../../lib/backup';
 import { getRecentActivity, recordActivity, type AdminActivityEntry } from '../../lib/audit';
 import { getDeviceIdentifier } from '../../lib/device';
@@ -242,9 +243,11 @@ export function SettingsPage() {
     try {
       let logoPath = settings?.logo_path ?? null;
       if (logoFile) {
+        const compressed = await imageFileToDataUrl(logoFile, { maxEdge: 512 });
+        const logoBlob = await (await fetch(compressed)).blob();
         const { error: uploadError } = await requireSupabase()
           .storage.from(SCHOOL_ASSETS_BUCKET)
-          .upload(SCHOOL_LOGO_PATH, logoFile, { upsert: true, contentType: logoFile.type });
+          .upload(SCHOOL_LOGO_PATH, logoBlob, { upsert: true, contentType: logoBlob.type || 'image/png' });
         if (uploadError) throw new Error(errorMessage(uploadError));
         logoPath = SCHOOL_LOGO_PATH;
       }

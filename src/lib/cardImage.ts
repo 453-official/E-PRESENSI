@@ -15,11 +15,64 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+export interface CompressImageOptions {
+  maxEdge?: number;
+  quality?: number;
+  /** Batas panjang string data URL hasil; PNG transparan lebih ketat agar muat ringan di penyimpanan. */
+  targetChars?: number;
+}
+
+/** Inti kompresi: perkecil dimensi dan kompres sampai muat batas ukuran hasil. */
+async function compressLoadedImage(image: HTMLImageElement, opts: CompressImageOptions = {}): Promise<string> {
+  let maxEdge = opts.maxEdge ?? 1000;
+  let quality = opts.quality ?? 0.8;
+  // Gambar dengan transparansi (mis. PNG tanpa latar) disimpan sebagai PNG tanpa latar putih;
+  // hanya gambar opak yang dicat putih lalu dikompresi JPEG.
+  let mode: 'jpeg' | 'png' | null = null;
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Browser tidak mendukung pengolahan gambar.');
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    if (!mode) {
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let hasAlpha = false;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] < 250) {
+          hasAlpha = true;
+          break;
+        }
+      }
+      mode = hasAlpha ? 'png' : 'jpeg';
+      if (mode === 'jpeg') {
+        context.globalCompositeOperation = 'destination-over';
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.globalCompositeOperation = 'source-over';
+      }
+    }
+
+    const dataUrl = mode === 'png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality);
+    const target = mode === 'png' ? (opts.targetChars ?? 900_000) : MAX_BACKGROUND_DATA_URL;
+    if (dataUrl.length <= target) return dataUrl;
+
+    maxEdge = Math.round(maxEdge * 0.7);
+    quality = Math.max(0.5, quality - 0.12);
+  }
+
+  throw new Error('Gambar terlalu besar untuk disimpan. Pilih gambar yang lebih kecil.');
+}
+
 /**
- * Mengubah gambar dari perangkat menjadi data URL JPEG yang sudah dikompresi.
- * Tujuannya agar muat di localStorage dan tetap tajam saat dicetak.
+ * Mengubah gambar dari perangkat menjadi data URL terkompresi (JPEG untuk yang opak,
+ * PNG untuk yang transparan) agar muat ringan di localStorage dan tetap tajam saat dicetak.
  */
-export async function imageFileToDataUrl(file: File): Promise<string> {
+export async function imageFileToDataUrl(file: File, opts: CompressImageOptions = {}): Promise<string> {
   if (!isProbablyImage(file)) {
     throw new Error('Berkas harus berupa gambar (JPG, PNG, WebP, GIF, …).');
   }
@@ -34,49 +87,21 @@ export async function imageFileToDataUrl(file: File): Promise<string> {
         'Gambar tidak dapat dibaca. Format mungkin tidak didukung browser ini (mis. HEIC) — coba JPG/PNG/WebP.'
       );
     });
-    let maxEdge = 1000;
-    let quality = 0.8;
-    // Gambar dengan transparansi (mis. PNG tanpa latar) disimpan sebagai PNG tanpa latar putih;
-    // hanya gambar opak yang dicat putih lalu dikompresi JPEG.
-    let mode: 'jpeg' | 'png' | null = null;
-
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('Browser tidak mendukung pengolahan gambar.');
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-      if (!mode) {
-        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-        let hasAlpha = false;
-        for (let i = 3; i < pixels.length; i += 4) {
-          if (pixels[i] < 250) {
-            hasAlpha = true;
-            break;
-          }
-        }
-        mode = hasAlpha ? 'png' : 'jpeg';
-        if (mode === 'jpeg') {
-          context.globalCompositeOperation = 'destination-over';
-          context.fillStyle = '#ffffff';
-          context.fillRect(0, 0, canvas.width, canvas.height);
-          context.globalCompositeOperation = 'source-over';
-        }
-      }
-
-      const dataUrl = mode === 'png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality);
-      if (dataUrl.length <= MAX_BACKGROUND_DATA_URL) return dataUrl;
-
-      maxEdge = Math.round(maxEdge * 0.7);
-      quality = Math.max(0.5, quality - 0.12);
-    }
-
-    throw new Error('Gambar terlalu besar untuk disimpan. Pilih gambar yang lebih kecil.');
+    return compressLoadedImage(image, opts);
   } finally {
     URL.revokeObjectURL(url);
+  }
+}
+
+/** Mengompresi data URL gambar yang sudah tersimpan besar (pembersihan sekali jalan). */
+export async function compressDataUrl(dataUrl: string, opts: CompressImageOptions = {}): Promise<string> {
+  if (!dataUrl.startsWith('data:image/')) return dataUrl;
+  const image = await loadImage(dataUrl).catch(() => null);
+  if (!image) return dataUrl;
+  try {
+    return await compressLoadedImage(image, { maxEdge: 800, targetChars: 900_000, ...opts });
+  } catch {
+    return dataUrl;
   }
 }
 

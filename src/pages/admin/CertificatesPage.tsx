@@ -52,6 +52,7 @@ import {
   normalizeCertificateTemplate
 } from '../../lib/certificateTemplate';
 import { errorMessage } from '../../lib/supabase';
+import { compressDataUrl, imageFileToDataUrl } from '../../lib/cardImage';
 import { todayInJakarta } from '../../lib/time';
 
 const CERT_PANELS = [
@@ -136,6 +137,54 @@ export function CertificatesPage() {
   }, []);
   const reset = useCallback(() => {
     setTemplate(saveCertificateTemplate(undefined));
+  }, []);
+
+  // Pembersihan sekali jalan: gambar tanda tangan/logo lama yang besar dikompresi.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const base = template;
+      const patch: Partial<CertificateTemplate> = {};
+      const THRESHOLD = 900_000;
+      if (base.signatureImageDataUrl && base.signatureImageDataUrl.length > THRESHOLD) {
+        const compressed = await compressDataUrl(base.signatureImageDataUrl, { maxEdge: 800 });
+        if (compressed !== base.signatureImageDataUrl) patch.signatureImageDataUrl = compressed;
+      }
+      let signersChanged = false;
+      const nextSigners = await Promise.all(
+        (base.signers ?? []).map(async (signer) => {
+          if (signer.imageDataUrl && signer.imageDataUrl.length > THRESHOLD) {
+            const compressed = await compressDataUrl(signer.imageDataUrl, { maxEdge: 800 });
+            if (compressed !== signer.imageDataUrl) {
+              signersChanged = true;
+              return { ...signer, imageDataUrl: compressed };
+            }
+          }
+          return signer;
+        })
+      );
+      if (signersChanged) patch.signers = nextSigners;
+      let logosChanged = false;
+      const nextLogos = await Promise.all(
+        (base.extraLogos ?? []).map(async (logo) => {
+          if (logo.dataUrl.length > THRESHOLD) {
+            const compressed = await compressDataUrl(logo.dataUrl, { maxEdge: 512 });
+            if (compressed !== logo.dataUrl) {
+              logosChanged = true;
+              return { ...logo, dataUrl: compressed };
+            }
+          }
+          return logo;
+        })
+      );
+      if (logosChanged) patch.extraLogos = nextLogos;
+      if (alive && Object.keys(patch).length > 0) update(patch);
+    })();
+    return () => {
+      alive = false;
+    };
+    // Hanya sekali saat template pertama dimuat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const [studentId, setStudentId] = useState('');
@@ -330,17 +379,9 @@ export function CertificatesPage() {
       setSigError('Berkas tanda tangan terlalu besar (maksimal 1,5 MB).');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result ?? '');
-      if (!dataUrl.startsWith('data:image/')) {
-        setSigError('Tanda tangan tidak dapat dibaca.');
-        return;
-      }
-      updateSigner(signerId, { imageDataUrl: dataUrl });
-    };
-    reader.onerror = () => setSigError('Tanda tangan tidak dapat dibaca.');
-    reader.readAsDataURL(file);
+    void imageFileToDataUrl(file, { maxEdge: 800 })
+      .then((dataUrl) => updateSigner(signerId, { imageDataUrl: dataUrl }))
+      .catch((caught) => setSigError(errorMessage(caught)));
   };
 
   const handleExtraLogo = (event: ChangeEvent<HTMLInputElement>) => {
@@ -356,17 +397,11 @@ export function CertificatesPage() {
       setSigError('Berkas logo terlalu besar (maksimal 1,5 MB).');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result ?? '');
-      if (!dataUrl.startsWith('data:image/')) {
-        setSigError('Logo tidak dapat dibaca.');
-        return;
-      }
-      update({ extraLogos: [...template.extraLogos, { id: `logo-${Date.now()}`, dataUrl, sizeMm: 14 }] });
-    };
-    reader.onerror = () => setSigError('Logo tidak dapat dibaca.');
-    reader.readAsDataURL(file);
+    void imageFileToDataUrl(file, { maxEdge: 512 })
+      .then((dataUrl) =>
+        update({ extraLogos: [...template.extraLogos, { id: `logo-${Date.now()}`, dataUrl, sizeMm: 14 }] })
+      )
+      .catch((caught) => setSigError(errorMessage(caught)));
   };
 
   const generateCertNumber = () => formatCertificateNumber(template, (data?.certificates.length ?? 0) + 1, certDate);

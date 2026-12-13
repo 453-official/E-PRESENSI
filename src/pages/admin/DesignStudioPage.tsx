@@ -17,6 +17,7 @@ import {
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { readJson as loadJson, writeJson as saveJson, writeJson, STORAGE_KEYS } from '../../lib/storage';
+import { compressDataUrl, imageFileToDataUrl } from '../../lib/cardImage';
 import { deleteCardModel, loadCardModels, saveStudioTemplates, type CardModelPreset } from '../../lib/templateCollections';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
 import { getClasses, getQrCodes, getStudents, getTeachers } from '../../lib/api';
@@ -330,6 +331,21 @@ export function DesignStudioPage() {
 
   const patchData = (patch: Partial<StudioData>) => setStudioData((prev) => ({ ...prev, ...patch }));
 
+  // Pembersihan sekali jalan: foto studio lama yang besar dikompresi.
+  const studioCleanupDoneRef = useRef(false);
+  useEffect(() => {
+    const url = studioData.photoUrl;
+    if (studioCleanupDoneRef.current || !url || url.length <= 1_200_000) return;
+    studioCleanupDoneRef.current = true;
+    let alive = true;
+    void compressDataUrl(url).then((compressed) => {
+      if (alive && compressed !== url) patchData({ photoUrl: compressed });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [studioData.photoUrl]);
+
   const handlePhoto = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -342,9 +358,9 @@ export function DesignStudioPage() {
       setMsg('Berkas foto terlalu besar (maksimal 2 MB).');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => patchData({ photoUrl: String(reader.result ?? '') || null });
-    reader.readAsDataURL(file);
+    void imageFileToDataUrl(file)
+      .then((dataUrl) => patchData({ photoUrl: dataUrl }))
+      .catch(() => setMsg('Foto tidak dapat dibaca. Coba gambar lain.'));
   };
 
   const logHistory = (action: string, detail: string) => {

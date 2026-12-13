@@ -6,6 +6,7 @@ import {
   type CardTemplate
 } from '../lib/cardTemplate';
 import { writeText } from '../lib/storage';
+import { compressDataUrl } from '../lib/cardImage';
 
 const SAVE_DEBOUNCE_MS = 300;
 
@@ -67,6 +68,62 @@ export function useCardTemplate() {
     },
     [scheduleSave]
   );
+
+  // Pembersihan sekali jalan: gambar lama yang tersimpan besar dikompresi
+  // agar pemuatan berikutnya ringan (tanpa menunggu diimpor ulang).
+  const cleanupDoneRef = useRef(false);
+  useEffect(() => {
+    if (cleanupDoneRef.current) return;
+    cleanupDoneRef.current = true;
+    let alive = true;
+    void (async () => {
+      const base = template;
+      const patch: Partial<CardTemplate> = {};
+      const THRESHOLD = 900_000;
+      if (base.backgroundImageDataUrl && base.backgroundImageDataUrl.length > THRESHOLD) {
+        const compressed = await compressDataUrl(base.backgroundImageDataUrl);
+        if (compressed !== base.backgroundImageDataUrl) patch.backgroundImageDataUrl = compressed;
+      }
+      if (base.backBackgroundImageDataUrl && base.backBackgroundImageDataUrl.length > THRESHOLD) {
+        const compressed = await compressDataUrl(base.backBackgroundImageDataUrl);
+        if (compressed !== base.backBackgroundImageDataUrl) patch.backBackgroundImageDataUrl = compressed;
+      }
+      let imagesChanged = false;
+      const nextImages = await Promise.all(
+        (base.images ?? []).map(async (im) => {
+          if (im.dataUrl && im.dataUrl.length > THRESHOLD) {
+            const compressed = await compressDataUrl(im.dataUrl);
+            if (compressed !== im.dataUrl) {
+              imagesChanged = true;
+              return { ...im, dataUrl: compressed };
+            }
+          }
+          return im;
+        })
+      );
+      if (imagesChanged) patch.images = nextImages;
+      let assetsChanged = false;
+      const nextAssets = await Promise.all(
+        (base.linkedAssets ?? []).map(async (asset) => {
+          if (asset.dataUrl && asset.dataUrl.length > THRESHOLD) {
+            const compressed = await compressDataUrl(asset.dataUrl);
+            if (compressed !== asset.dataUrl) {
+              assetsChanged = true;
+              return { ...asset, dataUrl: compressed };
+            }
+          }
+          return asset;
+        })
+      );
+      if (assetsChanged) patch.linkedAssets = nextAssets;
+      if (alive && Object.keys(patch).length > 0) update(patch);
+    })();
+    return () => {
+      alive = false;
+    };
+    // Hanya sekali saat template pertama dimuat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const reset = useCallback(() => {
     if (timerRef.current !== null) {
