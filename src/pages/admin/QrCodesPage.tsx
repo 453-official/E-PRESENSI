@@ -874,6 +874,16 @@ export function QrCodesPage() {
     setExcluded([]);
   };
 
+  /** Tutup editor lalu gulir ke bagian pengaturan siswa/kelompok di halaman utama. */
+  const goToMainSettings = (id: string) => {
+    setEditorOpen(false);
+    window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      })
+    );
+  };
+
   const issue = async (studentId: string) => {
     setBusyId(studentId);
     setActionError(null);
@@ -1893,6 +1903,66 @@ export function QrCodesPage() {
           </Card>
     </>
   ) : null;
+  const studentViewSlot = data ? (
+    <Card>
+      <h3 className="mb-1 font-heading text-sm font-bold text-slate-900">Siswa terpilih untuk dicetak</h3>
+      <p className="mb-2 text-xs text-slate-500">
+        {printItems.length} dari {activeCodes.length} kartu. Pengaturan lengkap (terbitkan QR, impor, riwayat)
+        ada di halaman utama bersama pengaturan absensi.
+      </p>
+      <ul className="max-h-48 space-y-1 overflow-y-auto rounded-xl bg-slate-50 p-2 text-sm text-slate-700">
+        {printItems.slice(0, 30).map((item) => (
+          <li key={item.qr.id} className="flex items-center justify-between gap-2">
+            <span className="min-w-0 truncate font-medium">{item.student.full_name}</span>
+            <span className="shrink-0 text-[11px] text-slate-400">{item.classNameLabel}</span>
+          </li>
+        ))}
+        {printItems.length === 0 && <li className="text-slate-400">Belum ada kartu terpilih.</li>}
+      </ul>
+      {printItems.length > 30 && <p className="mt-1 text-[11px] text-slate-400">+{printItems.length - 30} kartu lainnya ikut dicetak.</p>}
+      <Button variant="secondary" className="mt-3 w-full" onClick={() => goToMainSettings('pengaturan-siswa')}>
+        Kelola siswa di halaman utama
+      </Button>
+    </Card>
+  ) : null;
+
+  const groupViewSlot = data ? (
+    <Card>
+      <h3 className="mb-1 font-heading text-sm font-bold text-slate-900">Kelompok siswa</h3>
+      <p className="mb-2 text-xs text-slate-500">Ketuk kelompok untuk melihat teksnya di kanvas. Pengelolaan anggota ada di halaman utama.</p>
+      <div className="space-y-1">
+        {(data.groups ?? []).map((group) => {
+          const memberCount = (data.members ?? []).filter((m) => m.group_id === group.id).length;
+          const viewed = previewGroupId === group.id || activeGroupId === group.id;
+          return (
+            <div
+              key={group.id}
+              className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${viewed ? 'bg-brand-50 ring-1 ring-brand-200' : 'bg-slate-50'}`}
+            >
+              <button
+                type="button"
+                aria-pressed={viewed}
+                onClick={() => {
+                  setPreviewGroupId(group.id);
+                  if (memberCount > 0) applyGroup(group.id);
+                }}
+                className="min-w-0 flex-1 text-left"
+              >
+                <span className="block truncate text-xs font-semibold text-slate-800">{group.name}</span>
+                <span className="block text-[11px] text-slate-400">{memberCount} siswa</span>
+              </button>
+              {activeGroupId === group.id && <Badge tone="success">Dipakai</Badge>}
+            </div>
+          );
+        })}
+        {(data.groups ?? []).length === 0 && <p className="text-xs text-slate-500">Belum ada kelompok siswa.</p>}
+      </div>
+      <Button variant="secondary" className="mt-3 w-full" onClick={() => goToMainSettings('pengaturan-kelompok')}>
+        Kelola kelompok di halaman utama
+      </Button>
+    </Card>
+  ) : null;
+
   const printPreview = (() => {
     const pageDims = pageDimensions(template);
     const gridDims = effectiveGrid(template);
@@ -3557,6 +3627,26 @@ export function QrCodesPage() {
           </Card>
       )}
 
+      {!editorOpen && data && (
+        <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <div id="pengaturan-siswa" className="min-w-0 space-y-4 scroll-mt-6">
+            <div className="flex items-center gap-2 px-1">
+              <Users className="h-4 w-4 text-brand-700" aria-hidden />
+              <h2 className="font-heading text-base font-bold text-slate-900">Pengaturan siswa &amp; kartu</h2>
+            </div>
+            {studentPickerSlot}
+            {studentListSlot}
+          </div>
+          <div id="pengaturan-kelompok" className="min-w-0 scroll-mt-6">
+            <div className="mb-2 flex items-center gap-2 px-1">
+              <Users className="h-4 w-4 text-brand-700" aria-hidden />
+              <h2 className="font-heading text-base font-bold text-slate-900">Pengaturan kelompok siswa</h2>
+            </div>
+            {groupSlot}
+          </div>
+        </div>
+      )}
+
       <Modal open={importOpen} title="Impor data siswa" onClose={() => setImportOpen(false)}>
         <div className="space-y-3">
           <ErrorBanner message={importError ?? importMemo.error} />
@@ -4427,12 +4517,12 @@ export function QrCodesPage() {
               : null
           }
           onPreviewStudentGroup={(groupId) => setPreviewGroupId(groupId)}
+          onViewStudents={() => goToMainSettings('pengaturan-siswa')}
           workspace={{
             template: templatePanelSlot,
             models: modelLibrarySlot,
-            students: studentPickerSlot,
-            studentList: studentListSlot,
-            groups: groupSlot,
+            students: studentViewSlot,
+            groups: groupViewSlot,
             print: printSettingsSlot
           }}
         />

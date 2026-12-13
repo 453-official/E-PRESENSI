@@ -216,6 +216,8 @@ interface CardVisualEditorProps {
   logoUrl: string | null;
   /** Dipanggil setelah pas foto siswa diunggah/diganti di editor. */
   onPhotoUploaded?: () => void;
+  /** Tampilkan pengaturan siswa di halaman utama (editor hanya memanggil View). */
+  onViewStudents?: () => void;
   /** Buka dialog pratinjau & tata letak cetak di halaman (bila tidak diisi, cetak langsung). */
   onPrintRequest?: (side: 'front' | 'back') => void;
   /** Kelompok siswa (dunia nyata) yang ditampilkan di dalam panel Layer. */
@@ -325,6 +327,7 @@ export function CardVisualEditor({
   schoolName,
   logoUrl,
   onPhotoUploaded,
+  onViewStudents,
   onPrintRequest,
   studentGroups,
   activeStudentGroupId,
@@ -6446,6 +6449,11 @@ export function CardVisualEditor({
         >
           <MenuIcon className="h-5 w-5" />
         </button>
+        {onViewStudents && (
+          <Button variant="secondary" onClick={onViewStudents} className="ml-1 inline-flex" title="Lihat pengaturan siswa & kelompok di halaman utama">
+            <Eye className="h-4 w-4" aria-hidden /> View
+          </Button>
+        )}
         <Button onClick={() => (onPrintRequest ? onPrintRequest(side) : window.print())} className="ml-1 inline-flex">
           <Printer className="h-4 w-4" aria-hidden /> Cetak
         </Button>
