@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   cardDimensions,
@@ -25,7 +26,7 @@ interface StudentCardBackProps {
 }
 
 /** Sisi belakang kartu: identitas sekolah, teks penjelasan, dan identitas siswa. */
-export function StudentCardBack({ student, qr, classNameLabel, groupName, groupDescription, groupMemberCount, template, schoolName, logoUrl }: StudentCardBackProps) {
+function StudentCardBackInner({ student, qr, classNameLabel, groupName, groupDescription, groupMemberCount, template, schoolName, logoUrl }: StudentCardBackProps) {
   const { widthMm, heightMm } = cardDimensions(template);
   const variables = cardTextVariables({
     schoolName,
@@ -227,3 +228,5 @@ export function StudentCardBack({ student, qr, classNameLabel, groupName, groupD
     </div>
   );
 }
+
+export const StudentCardBack = memo(StudentCardBackInner);

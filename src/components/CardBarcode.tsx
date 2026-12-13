@@ -1,5 +1,5 @@
 import JsBarcode from 'jsbarcode';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 interface CardBarcodeProps {
   value: string;
@@ -11,7 +11,7 @@ interface CardBarcodeProps {
 }
 
 /** Barcode Code 128 yang otomatis menyusut mengikuti ruang kartu. */
-export function CardBarcode({ value, maxWidth, maxHeight, color, background, format = 'CODE128' }: CardBarcodeProps) {
+function CardBarcodeInner({ value, maxWidth, maxHeight, color, background, format = 'CODE128' }: CardBarcodeProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -57,3 +57,5 @@ export function CardBarcode({ value, maxWidth, maxHeight, color, background, for
     />
   );
 }
+
+export const CardBarcode = memo(CardBarcodeInner);

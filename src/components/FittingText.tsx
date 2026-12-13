@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 
 interface FittingTextProps {
   text: string;
@@ -39,7 +39,7 @@ const MM_TO_PX = 3.779527559;
  * dalam areanya (dan di batas kartu oleh overflow induk) tanpa pernah
  * menggeser tata letak kartu.
  */
-export function FittingText({
+function FittingTextInner({
   text,
   baseSize,
   fontFamily,
@@ -161,3 +161,5 @@ export function FittingText({
     </div>
   );
 }
+
+export const FittingText = memo(FittingTextInner);

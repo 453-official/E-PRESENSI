@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   calculateCodeLayout,
@@ -82,7 +83,7 @@ function cardPatternStyle(pattern: string, color: string): Record<string, string
 }
 
 /** Satu kartu siswa. Semua ukuran memakai mm agar hasil cetak sesuai pengaturan. */
-export function StudentCard({ student, qr, classNameLabel, groupName, groupDescription, groupMemberCount, template, schoolName, logoUrl }: StudentCardProps) {
+function StudentCardInner({ student, qr, classNameLabel, groupName, groupDescription, groupMemberCount, template, schoolName, logoUrl }: StudentCardProps) {
   const { widthMm, heightMm } = cardDimensions(template);
   const variables = cardTextVariables({
     schoolName,
@@ -852,3 +853,5 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
     </div>
   );
 }
+
+export const StudentCard = memo(StudentCardInner);

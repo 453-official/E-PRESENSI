@@ -435,30 +435,51 @@ export function QrCodesPage() {
   const [myPresets, setMyPresets] = useState<MyPreset[]>(loadCardModels);
   const previewRef = useRef<HTMLDivElement>(null);
 
-  const activeCodes = data?.codes.filter((code) => code.is_active) ?? [];
-  const printItems: CardPrintItem[] = activeCodes.flatMap((code) => {
-    if (excluded.includes(code.id)) return [];
-    const student = data?.students.find((item) => item.id === code.student_id);
-    if (!student) return [];
-    const classNameLabel = data?.classes.find((item) => item.id === student.class_id)?.name ?? '';
-    const grp = resolveStudentGroup(student.id, data?.groups ?? [], data?.members ?? [], activeGroupId);
-    return [
-      {
-        student,
-        qr: code,
-        classNameLabel,
-        groupName: grp?.name,
-        groupDescription: grp?.description,
-        groupMemberCount: grp?.memberCount
+  const studentsById = useMemo(
+    () => new Map((data?.students ?? []).map((s) => [s.id, s])),
+    [data?.students]
+  );
+  const classesById = useMemo(
+    () => new Map((data?.classes ?? []).map((c) => [c.id, c])),
+    [data?.classes]
+  );
+  const activeCodes = useMemo(() => data?.codes.filter((code) => code.is_active) ?? [], [data?.codes]);
+  const resolvedGroupByStudent = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof resolveStudentGroup>>();
+    for (const code of activeCodes) {
+      if (!map.has(code.student_id)) {
+        map.set(code.student_id, resolveStudentGroup(code.student_id, data?.groups ?? [], data?.members ?? [], activeGroupId));
       }
-    ];
-  });
+    }
+    return map;
+  }, [activeCodes, data?.groups, data?.members, activeGroupId]);
+  const printItems: CardPrintItem[] = useMemo(
+    () =>
+      activeCodes.flatMap((code) => {
+        if (excluded.includes(code.id)) return [];
+        const student = studentsById.get(code.student_id);
+        if (!student) return [];
+        const grp = resolvedGroupByStudent.get(student.id) ?? undefined;
+        return [
+          {
+            student,
+            qr: code,
+            classNameLabel: classesById.get(student.class_id ?? '')?.name ?? '',
+            groupName: grp?.name,
+            groupDescription: grp?.description,
+            groupMemberCount: grp?.memberCount
+          }
+        ];
+      }),
+    [activeCodes, excluded, studentsById, classesById, resolvedGroupByStudent]
+  );
 
   const sampleItem: CardPrintItem | null =
     printItems[0] ??
     (() => {
       const student = data?.students.find((item) => item.is_active) ?? data?.students[0];
       if (!student) return null;
+      const grp = resolveStudentGroup(student.id, data?.groups ?? [], data?.members ?? [], activeGroupId);
       return {
         student,
         qr: {
@@ -469,28 +490,30 @@ export function QrCodesPage() {
           issued_at: new Date().toISOString()
         } as unknown as QrCodeRow,
         classNameLabel: data?.classes.find((item) => item.id === student.class_id)?.name ?? '',
-        groupName: resolveStudentGroup(student.id, data?.groups ?? [], data?.members ?? [], activeGroupId)?.name,
-        groupDescription: resolveStudentGroup(student.id, data?.groups ?? [], data?.members ?? [], activeGroupId)?.description,
-        groupMemberCount: resolveStudentGroup(student.id, data?.groups ?? [], data?.members ?? [], activeGroupId)?.memberCount
+        groupName: grp?.name,
+        groupDescription: grp?.description,
+        groupMemberCount: grp?.memberCount
       } satisfies CardPrintItem;
     })();
 
   const activeGroup = (data?.groups ?? []).find((group) => group.id === activeGroupId) ?? null;
-  const activeStudentsForGroup = (data?.students ?? []).filter((student) => {
-    if (!student.is_active) return false;
+  const activeStudentsForGroup = useMemo(() => {
     const term = memberSearch.trim().toLowerCase();
-    if (!term) return true;
-    return (
-      student.full_name.toLowerCase().includes(term) ||
-      (student.nis ?? '').toLowerCase().includes(term) ||
-      (student.nisn ?? '').toLowerCase().includes(term)
-    );
-  });
+    return (data?.students ?? []).filter((student) => {
+      if (!student.is_active) return false;
+      if (!term) return true;
+      return (
+        student.full_name.toLowerCase().includes(term) ||
+        (student.nis ?? '').toLowerCase().includes(term) ||
+        (student.nisn ?? '').toLowerCase().includes(term)
+      );
+    });
+  }, [data?.students, memberSearch]);
 
   const keyword = search.trim().toLowerCase();
   const studentMatches = (studentId: string) => {
     if (!keyword) return true;
-    const student = data?.students.find((item) => item.id === studentId);
+    const student = studentsById.get(studentId);
     if (!student) return false;
     return (
       student.full_name.toLowerCase().includes(keyword) ||
@@ -513,12 +536,29 @@ export function QrCodesPage() {
   const qrStatusOf = (studentId: string): 'aktif' | 'nonaktif' | 'tanpa' =>
     activeCodeFor(studentId) ? 'aktif' : latestCode(studentId) ? 'nonaktif' : 'tanpa';
 
-  const filteredCodes = activeCodes.filter((code) => studentMatches(code.student_id) && !removedIds.includes(code.student_id));
-  const pickerGroupSections = groupCodesByStudentGroup(filteredCodes, data?.groups ?? [], data?.members ?? []);
+  const filteredCodes = useMemo(
+    () =>
+      activeCodes.filter((code) => {
+        if (removedIds.includes(code.student_id)) return false;
+        if (!keyword) return true;
+        const student = studentsById.get(code.student_id);
+        if (!student) return false;
+        return (
+          student.full_name.toLowerCase().includes(keyword) ||
+          (student.nis ?? '').toLowerCase().includes(keyword) ||
+          (student.nisn ?? '').toLowerCase().includes(keyword)
+        );
+      }),
+    [activeCodes, studentsById, keyword, removedIds]
+  );
+  const pickerGroupSections = useMemo(
+    () => groupCodesByStudentGroup(filteredCodes, data?.groups ?? [], data?.members ?? []),
+    [filteredCodes, data?.groups, data?.members]
+  );
   const togglePickerGroup = (key: string) =>
     setCollapsedPickerGroups((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]));
   const renderPickerCode = (code: QrCodeRow) => {
-    const student = data?.students.find((item) => item.id === code.student_id);
+    const student = studentsById.get(code.student_id);
     const checked = !excluded.includes(code.id);
     return (
       <label key={code.id} className="flex items-center gap-2.5 text-sm text-slate-700">
