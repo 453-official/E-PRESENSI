@@ -22,10 +22,67 @@ export const PROGRAM_STATUS_LABELS: Record<ProgramStatus, string> = {
   batal: 'Batal'
 };
 
+export type ActivityType =
+  | 'akademik'
+  | 'non_akademik'
+  | 'ekstrakurikuler'
+  | 'intrakurikuler'
+  | 'kokurikuler'
+  | 'kepanitiaan'
+  | 'lainnya';
+
+export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
+  akademik: 'Akademik',
+  non_akademik: 'Non-akademik',
+  ekstrakurikuler: 'Ekstrakurikuler',
+  intrakurikuler: 'Intrakurikuler',
+  kokurikuler: 'Kokurikuler',
+  kepanitiaan: 'Kepanitiaan',
+  lainnya: 'Lainnya'
+};
+
+export type DocumentKind =
+  | 'sk'
+  | 'berita_acara'
+  | 'surat_izin'
+  | 'surat_rekomendasi'
+  | 'proposal'
+  | 'laporan'
+  | 'daftar_hadir'
+  | 'notulen'
+  | 'lainnya';
+
+export const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
+  sk: 'SK (Surat Keputusan)',
+  berita_acara: 'Berita Acara',
+  surat_izin: 'Surat Izin',
+  surat_rekomendasi: 'Surat Rekomendasi',
+  proposal: 'Proposal',
+  laporan: 'Laporan',
+  daftar_hadir: 'Daftar Hadir',
+  notulen: 'Notulen',
+  lainnya: 'Dokumen Lainnya'
+};
+
+export interface SiproksDocument {
+  id: string;
+  program_id: string;
+  kind: DocumentKind;
+  title: string;
+  number: string;
+  issued_on: string | null;
+  file_path: string;
+  file_name: string;
+  note: string;
+  created_at: string;
+}
+
 export interface SiproksProgram {
   id: string;
   name: string;
   bidang: ProgramBidang;
+  activity_type: ActivityType;
+  committee_name: string;
   description: string;
   pic: string;
   starts_on: string | null;
@@ -78,9 +135,24 @@ export function formatRupiah(value: number): string {
 export function filterPrograms(
   programs: SiproksProgram[],
   bidang: string,
-  status: string
+  status: string,
+  activityType: string = 'all'
 ): SiproksProgram[] {
   return programs.filter(
-    (item) => (bidang === 'all' || item.bidang === bidang) && (status === 'all' || item.status === status)
+    (item) =>
+      (bidang === 'all' || item.bidang === bidang) &&
+      (status === 'all' || item.status === status) &&
+      (activityType === 'all' || item.activity_type === activityType)
   );
+}
+
+/** Jumlah dokumen per jenis, urut terbanyak (untuk ringkasan arsip). */
+export function countDocumentsByKind(
+  documents: Array<Pick<SiproksDocument, 'kind'>>
+): Array<{ kind: DocumentKind; count: number }> {
+  const counts = new Map<DocumentKind, number>();
+  for (const doc of documents) counts.set(doc.kind, (counts.get(doc.kind) ?? 0) + 1);
+  return [...counts.entries()]
+    .map(([kind, count]) => ({ kind, count }))
+    .sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind));
 }

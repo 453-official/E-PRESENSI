@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { averageProgress, budgetSummary, filterPrograms, formatRupiah, type SiproksProgram } from '../lib/siproks';
+import {
+  ACTIVITY_TYPE_LABELS,
+  DOCUMENT_KIND_LABELS,
+  averageProgress,
+  budgetSummary,
+  countDocumentsByKind,
+  filterPrograms,
+  formatRupiah,
+  type SiproksProgram
+} from '../lib/siproks';
 
 const program = (over: Partial<SiproksProgram>): SiproksProgram =>
   ({
     id: 'p1',
     name: 'Program',
     bidang: 'kurikulum',
+    activity_type: 'akademik',
+    committee_name: '',
     description: '',
     pic: '',
     starts_on: null,
@@ -57,5 +68,34 @@ describe('SIPROKS helper', () => {
   it('memformat rupiah Indonesia', () => {
     expect(formatRupiah(1500000)).toMatch(/Rp\s?1\.500\.000/);
     expect(formatRupiah(Number.NaN)).toMatch(/Rp\s?0/);
+  });
+});
+
+describe('SIPROKS dokumen & jenis kegiatan', () => {
+  it('label jenis kegiatan dan dokumen lengkap', () => {
+    expect(Object.keys(ACTIVITY_TYPE_LABELS)).toContain('ekstrakurikuler');
+    expect(Object.keys(ACTIVITY_TYPE_LABELS)).toContain('kepanitiaan');
+    expect(DOCUMENT_KIND_LABELS.sk).toContain('SK');
+    expect(DOCUMENT_KIND_LABELS.berita_acara).toContain('Berita Acara');
+  });
+
+  it('menyaring berdasarkan jenis kegiatan', () => {
+    const items = [
+      program({ id: 'a', activity_type: 'akademik' }),
+      program({ id: 'b', activity_type: 'ekstrakurikuler' }),
+      program({ id: 'c', activity_type: 'kepanitiaan' })
+    ];
+    expect(filterPrograms(items, 'all', 'all', 'ekstrakurikuler').map((i) => i.id)).toEqual(['b']);
+    expect(filterPrograms(items, 'all', 'all').map((i) => i.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('menghitung dokumen per jenis urut terbanyak', () => {
+    expect(countDocumentsByKind([])).toEqual([]);
+    expect(
+      countDocumentsByKind([{ kind: 'sk' }, { kind: 'sk' }, { kind: 'berita_acara' } as never])
+    ).toEqual([
+      { kind: 'sk', count: 2 },
+      { kind: 'berita_acara', count: 1 }
+    ]);
   });
 });

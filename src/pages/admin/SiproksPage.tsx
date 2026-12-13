@@ -18,14 +18,20 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
 import {
+  ACTIVITY_TYPE_LABELS,
+  DOCUMENT_KIND_LABELS,
   PROGRAM_BIDANG_LABELS,
   PROGRAM_STATUS_LABELS,
   averageProgress,
+  countDocumentsByKind,
   budgetSummary,
   filterPrograms,
   formatRupiah,
+  type ActivityType,
+  type DocumentKind,
   type ProgramBidang,
   type ProgramStatus,
+  type SiproksDocument,
   type SiproksProgram,
   type SiproksReport
 } from '../../lib/siproks';
@@ -34,6 +40,8 @@ interface ProgramForm {
   id: string | null;
   name: string;
   bidang: ProgramBidang;
+  activity_type: ActivityType;
+  committee_name: string;
   description: string;
   pic: string;
   starts_on: string;
@@ -57,27 +65,42 @@ interface ReportForm {
 export function SiproksPage() {
   const [filterBidang, setFilterBidang] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [filterActivity, setFilterActivity] = useState('all');
   const [programForm, setProgramForm] = useState<ProgramForm | null>(null);
   const [reportForm, setReportForm] = useState<ReportForm | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [docsProgram, setDocsProgram] = useState<SiproksProgram | null>(null);
+  const [docKind, setDocKind] = useState<DocumentKind>('sk');
+  const [docTitle, setDocTitle] = useState('');
+  const [docNumber, setDocNumber] = useState('');
+  const [docIssued, setDocIssued] = useState('');
+  const [docNote, setDocNote] = useState('');
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [docBusy, setDocBusy] = useState(false);
 
   const { data, loading, error, reload } = useAsyncData(async () => {
     const client = requireSupabase();
-    const [programs, reports] = await Promise.all([
+    const [programs, reports, documents] = await Promise.all([
       client.from('siproks_programs').select('*').order('created_at', { ascending: false }),
-      client.from('siproks_reports').select('*').order('report_date', { ascending: false })
+      client.from('siproks_reports').select('*').order('report_date', { ascending: false }),
+      client.from('siproks_documents').select('*').order('created_at', { ascending: false })
     ]);
     if (programs.error) throw new Error(programs.error.message);
     if (reports.error) throw new Error(reports.error.message);
+    if (documents.error) throw new Error(documents.error.message);
     return {
       programs: (programs.data ?? []) as SiproksProgram[],
-      reports: (reports.data ?? []) as SiproksReport[]
+      reports: (reports.data ?? []) as SiproksReport[],
+      documents: (documents.data ?? []) as SiproksDocument[]
     };
   }, []);
 
   const programs = data?.programs ?? [];
-  const visible = useMemo(() => filterPrograms(programs, filterBidang, filterStatus), [programs, filterBidang, filterStatus]);
+  const visible = useMemo(
+    () => filterPrograms(programs, filterBidang, filterStatus, filterActivity),
+    [programs, filterBidang, filterStatus, filterActivity]
+  );
   const summary = budgetSummary(programs);
   const running = programs.filter((item) => item.status === 'berjalan' || item.status === 'tertunda');
 
@@ -85,6 +108,8 @@ export function SiproksPage() {
     id: null,
     name: '',
     bidang: 'kurikulum',
+    activity_type: 'akademik',
+    committee_name: '',
     description: '',
     pic: '',
     starts_on: todayInJakarta(),
@@ -102,6 +127,8 @@ export function SiproksPage() {
       id: item.id,
       name: item.name,
       bidang: item.bidang,
+      activity_type: item.activity_type,
+      committee_name: item.committee_name,
       description: item.description,
       pic: item.pic,
       starts_on: item.starts_on ?? '',
@@ -127,6 +154,8 @@ export function SiproksPage() {
       const payload = {
         name: programForm.name.trim(),
         bidang: programForm.bidang,
+        activity_type: programForm.activity_type,
+        committee_name: programForm.committee_name.trim(),
         description: programForm.description.trim(),
         pic: programForm.pic.trim(),
         starts_on: programForm.starts_on || null,
@@ -189,6 +218,87 @@ export function SiproksPage() {
     else reload();
   };
 
+  const documentsOf = (programId: string) =>
+    (data?.documents ?? []).filter((item) => item.program_id === programId);
+
+  const openDocs = (item: SiproksProgram) => {
+    setDocsProgram(item);
+    setDocKind('sk');
+    setDocTitle('');
+    setDocNumber('');
+    setDocIssued(todayInJakarta());
+    setDocNote('');
+    setDocFile(null);
+  };
+
+  const fileSafeName = (name: string) => name.replace(/[^\w.-]+/g, '_').slice(-80);
+
+  const saveDocument = async () => {
+    if (!docsProgram || docBusy) return;
+    if (!docTitle.trim()) {
+      setActionError('Judul dokumen wajib diisi.');
+      return;
+    }
+    setDocBusy(true);
+    setActionError(null);
+    try {
+      const client = requireSupabase();
+      let filePath = '';
+      let fileName = '';
+      if (docFile) {
+        fileName = docFile.name;
+        filePath = `${docsProgram.id}/${Date.now()}-${fileSafeName(docFile.name)}`;
+        const { error: uploadError } = await client.storage
+          .from('siproks-documents')
+          .upload(filePath, docFile, { upsert: false, contentType: docFile.type || undefined });
+        if (uploadError) throw new Error(uploadError.message);
+      }
+      const { error: insertError } = await client.from('siproks_documents').insert({
+        program_id: docsProgram.id,
+        kind: docKind,
+        title: docTitle.trim(),
+        number: docNumber.trim(),
+        issued_on: docIssued || null,
+        file_path: filePath,
+        file_name: fileName,
+        note: docNote.trim()
+      });
+      if (insertError) throw new Error(insertError.message);
+      setDocTitle('');
+      setDocNumber('');
+      setDocNote('');
+      setDocFile(null);
+      reload();
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setDocBusy(false);
+    }
+  };
+
+  const openDocument = async (doc: SiproksDocument) => {
+    if (!doc.file_path) return;
+    setActionError(null);
+    const { data: signed, error: signError } = await requireSupabase()
+      .storage.from('siproks-documents')
+      .createSignedUrl(doc.file_path, 3600);
+    if (signError) {
+      setActionError(signError.message);
+      return;
+    }
+    window.open(signed.signedUrl, '_blank', 'noopener');
+  };
+
+  const deleteDocument = async (doc: SiproksDocument) => {
+    if (!window.confirm('Hapus dokumen ini?')) return;
+    setActionError(null);
+    const client = requireSupabase();
+    if (doc.file_path) await client.storage.from('siproks-documents').remove([doc.file_path]);
+    const { error: deleteError } = await client.from('siproks_documents').delete().eq('id', doc.id);
+    if (deleteError) setActionError(deleteError.message);
+    else reload();
+  };
+
   const programOfReport = programs.find((item) => item.id === reportForm?.programId) ?? null;
   const reportsOf = (programId: string) =>
     (data?.reports ?? []).filter((item) => item.program_id === programId);
@@ -241,7 +351,7 @@ export function SiproksPage() {
                 </p>
               </div>
             </div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:max-w-md">
+            <div className="mt-3 grid gap-2 sm:grid-cols-3 lg:max-w-2xl">
               <SelectInput value={filterBidang} onChange={(event) => setFilterBidang(event.target.value)} aria-label="Filter bidang">
                 <option value="all">Semua bidang</option>
                 {(Object.keys(PROGRAM_BIDANG_LABELS) as ProgramBidang[]).map((bidang) => (
@@ -255,6 +365,14 @@ export function SiproksPage() {
                 {(Object.keys(PROGRAM_STATUS_LABELS) as ProgramStatus[]).map((status) => (
                   <option key={status} value={status}>
                     {PROGRAM_STATUS_LABELS[status]}
+                  </option>
+                ))}
+              </SelectInput>
+              <SelectInput value={filterActivity} onChange={(event) => setFilterActivity(event.target.value)} aria-label="Filter jenis kegiatan">
+                <option value="all">Semua jenis kegiatan</option>
+                {(Object.keys(ACTIVITY_TYPE_LABELS) as ActivityType[]).map((jenis) => (
+                  <option key={jenis} value={jenis}>
+                    {ACTIVITY_TYPE_LABELS[jenis]}
                   </option>
                 ))}
               </SelectInput>
@@ -280,6 +398,10 @@ export function SiproksPage() {
                         <td className="py-2">
                           <span className="block font-medium">{item.name}</span>
                           <span className="block text-xs text-slate-500">
+                            {ACTIVITY_TYPE_LABELS[item.activity_type] ?? 'Akademik'}
+                            {item.committee_name ? ` · ${item.committee_name}` : ''}
+                          </span>
+                          <span className="block text-xs text-slate-500">
                             {item.pic || '-'}
                             {item.ends_on ? ` · s.d. ${formatDisplayDate(item.ends_on)}` : ''}
                           </span>
@@ -300,6 +422,9 @@ export function SiproksPage() {
                         </td>
                         <td className="py-2 text-right">
                           <div className="flex justify-end gap-1.5">
+                            <Button variant="secondary" onClick={() => openDocs(item)}>
+                              Dokumen ({documentsOf(item.id).length})
+                            </Button>
                             <Button
                               variant="secondary"
                               onClick={() =>
@@ -377,6 +502,25 @@ export function SiproksPage() {
                     </option>
                   ))}
                 </SelectInput>
+              </Field>
+              <Field label="Jenis kegiatan">
+                <SelectInput
+                  value={programForm.activity_type}
+                  onChange={(event) => setProgramForm({ ...programForm, activity_type: event.target.value as ActivityType })}
+                >
+                  {(Object.keys(ACTIVITY_TYPE_LABELS) as ActivityType[]).map((jenis) => (
+                    <option key={jenis} value={jenis}>
+                      {ACTIVITY_TYPE_LABELS[jenis]}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Kepanitiaan (opsional)">
+                <TextInput
+                  value={programForm.committee_name}
+                  onChange={(event) => setProgramForm({ ...programForm, committee_name: event.target.value })}
+                  placeholder="Panitia / tim pelaksana"
+                />
               </Field>
               <Field label="Penanggung jawab">
                 <TextInput value={programForm.pic} onChange={(event) => setProgramForm({ ...programForm, pic: event.target.value })} />
@@ -537,6 +681,105 @@ export function SiproksPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ---------- Arsip dokumen program ---------- */}
+      <Modal
+        open={docsProgram !== null}
+        title={`Dokumen · ${docsProgram?.name ?? ''}`.trim()}
+        onClose={() => setDocsProgram(null)}
+      >
+        {docsProgram && (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">
+              SK, berita acara, surat izin/rekomendasi, proposal, laporan, dan dokumen pendukung lainnya. Berkas
+              disimpan privat dan hanya bisa dibuka pengelola yang berhak.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Jenis dokumen">
+                <SelectInput value={docKind} onChange={(event) => setDocKind(event.target.value as DocumentKind)}>
+                  {(Object.keys(DOCUMENT_KIND_LABELS) as DocumentKind[]).map((kind) => (
+                    <option key={kind} value={kind}>
+                      {DOCUMENT_KIND_LABELS[kind]}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Nomor dokumen">
+                <TextInput value={docNumber} onChange={(event) => setDocNumber(event.target.value)} placeholder="421.3/…" />
+              </Field>
+              <Field label="Judul dokumen">
+                <TextInput value={docTitle} onChange={(event) => setDocTitle(event.target.value)} />
+              </Field>
+              <Field label="Tanggal dokumen">
+                <TextInput type="date" value={docIssued} onChange={(event) => setDocIssued(event.target.value)} />
+              </Field>
+            </div>
+            <Field label="Keterangan">
+              <TextInput value={docNote} onChange={(event) => setDocNote(event.target.value)} />
+            </Field>
+            <Field label="Berkas (PDF/gambar/dokumen, opsional)" hint="Maksimal 10 MB. Berkas privat; dibuka lewat tautan sementara.">
+              <input
+                type="file"
+                accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx"
+                onChange={(event) => setDocFile(event.target.files?.[0] ?? null)}
+                className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
+              />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setDocsProgram(null)}>
+                Tutup
+              </Button>
+              <Button loading={docBusy} onClick={() => void saveDocument()}>
+                Simpan dokumen
+              </Button>
+            </div>
+            <div className="border-t border-slate-100 pt-3">
+              <p className="mb-1.5 text-xs font-semibold text-slate-700">
+                Arsip tersimpan ({documentsOf(docsProgram.id).length})
+              </p>
+              {documentsOf(docsProgram.id).length === 0 ? (
+                <p className="text-xs text-slate-500">Belum ada dokumen untuk program ini.</p>
+              ) : (
+                <>
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {countDocumentsByKind(documentsOf(docsProgram.id)).map((item) => (
+                      <Badge key={item.kind} tone="neutral">
+                        {DOCUMENT_KIND_LABELS[item.kind]}: {item.count}
+                      </Badge>
+                    ))}
+                  </div>
+                  <ul className="space-y-1.5 text-xs">
+                    {documentsOf(docsProgram.id).map((doc) => (
+                      <li key={doc.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5">
+                        <span className="min-w-0">
+                          <span className="font-semibold text-slate-700">{doc.title}</span>
+                          <span className="block text-slate-500">
+                            {DOCUMENT_KIND_LABELS[doc.kind]}
+                            {doc.number ? ` · ${doc.number}` : ''}
+                            {doc.issued_on ? ` · ${formatDisplayDate(doc.issued_on)}` : ''}
+                          </span>
+                          {doc.file_name && <span className="block truncate text-slate-400">{doc.file_name}</span>}
+                          {doc.note && <span className="block text-slate-500">{doc.note}</span>}
+                        </span>
+                        <span className="flex shrink-0 gap-2">
+                          {doc.file_path && (
+                            <button type="button" onClick={() => void openDocument(doc)} className="font-semibold text-brand-700 hover:underline">
+                              Buka
+                            </button>
+                          )}
+                          <button type="button" onClick={() => void deleteDocument(doc)} className="font-semibold text-rose-700 hover:underline">
+                            Hapus
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
             </div>
           </div>
