@@ -21,6 +21,8 @@ import {
   PAPER_TYPES,
   printMargins,
   printUsableSize,
+  printScaleOf,
+  scaledCardDimensions,
   gradientStopsOr,
   linearGradientCss,
   frontGradientStops,
@@ -1516,5 +1518,27 @@ describe('gradasi multi-warna & pola latar', () => {
       expect(normalized.backgroundPattern).not.toBe('none');
       expect(cardDimensions(normalized)).toEqual({ widthMm: 54, heightMm: 85.6 });
     }
+  });
+});
+
+
+describe('kontrol skala cetak', () => {
+  it('skala bawaan 100% dan dibatasi 50-200', () => {
+    expect(normalizeCardTemplate({}).printScale).toBe(100);
+    expect(printScaleOf(normalizeCardTemplate({}))).toBe(1);
+    expect(normalizeCardTemplate({ printScale: 999 }).printScale).toBe(200);
+    expect(normalizeCardTemplate({ printScale: 10 }).printScale).toBe(50);
+    expect(printScaleOf(normalizeCardTemplate({ printScale: 150 }))).toBe(1.5);
+  });
+
+  it('kartu terskala dan grid otomatis menyesuaikan jumlahnya', () => {
+    const half = normalizeCardTemplate({ printScale: 50, pageMarginMm: 0, gapMm: 0 });
+    expect(scaledCardDimensions(half)).toEqual({ widthMm: 42.8, heightMm: 27 });
+    expect(effectiveGrid(half).count).toBeGreaterThan(effectiveGrid(normalizeCardTemplate({})).count);
+    const double = normalizeCardTemplate({ printScale: 200 });
+    const dims = scaledCardDimensions(double);
+    expect(dims.widthMm).toBeCloseTo(171.2);
+    expect(dims.heightMm).toBeCloseTo(108);
+    expect(effectiveGrid(double).count).toBeLessThan(effectiveGrid(normalizeCardTemplate({})).count);
   });
 });

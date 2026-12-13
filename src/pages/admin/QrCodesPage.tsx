@@ -85,6 +85,8 @@ import {
   pageDimensions,
   printMargins,
   printUsableSize,
+  printScaleOf,
+  scaledCardDimensions,
   resolveCodePosition,
   rotateCardTemplate,
   type CardFont,
@@ -373,6 +375,7 @@ export function QrCodesPage() {
   const [printCols, setPrintCols] = useState(2);
   const [printRows, setPrintRows] = useState(4);
   const [printMarginsState, setPrintMarginsState] = useState({ top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0, corner: 0 });
+  const [printScaleState, setPrintScaleState] = useState(100);
   const [printGap, setPrintGap] = useState(0);
   const [printPaperFormat, setPrintPaperFormat] = useState<CardTemplate['pageFormat']>('A4');
   const [printPaperType, setPrintPaperType] = useState<NonNullable<CardTemplate['paperType']>>('hvs');
@@ -930,6 +933,7 @@ export function QrCodesPage() {
     pageHeaderMm: 0,
     pageFooterMm: 0,
     pageCornerRadiusMm: 0,
+    printScale: 100,
     gapMm: 5,
     bleedMm: 0,
     safeAreaMm: 0,
@@ -949,6 +953,7 @@ export function QrCodesPage() {
     setPrintGap(template.gapMm);
     setPrintPaperFormat(template.pageFormat);
     setPrintPaperType(template.paperType ?? 'hvs');
+    setPrintScaleState(template.printScale ?? 100);
     setPrintDialogOpen(true);
   };
 
@@ -963,7 +968,8 @@ export function QrCodesPage() {
       pageHeaderMm: clampBand(printMarginsState.header),
       pageFooterMm: clampBand(printMarginsState.footer),
       pageCornerRadiusMm: Math.max(0, Math.min(40, Math.round(printMarginsState.corner * 2) / 2)),
-      pageMarginMm: clampSide(printMarginsState.left)
+      pageMarginMm: clampSide(printMarginsState.left),
+      printScale: Math.max(50, Math.min(200, Math.round(printScaleState)))
     };
     const gapMm = Math.max(0, Math.min(20, Math.round(printGap * 2) / 2));
     if (printLayoutMode === 'auto') {
@@ -1779,10 +1785,12 @@ export function QrCodesPage() {
     const usable = printUsableSize(template);
     const usableW = usable.widthMm;
     const usableH = usable.heightMm;
-    const gridW = gridDims.columns * cardDims.widthMm + (gridDims.columns - 1) * template.gapMm;
-    const gridH = gridDims.rows * cardDims.heightMm + (gridDims.rows - 1) * template.gapMm;
+    const userScale = printScaleOf(template);
+    const scaledDims = scaledCardDimensions(template);
+    const gridW = gridDims.columns * scaledDims.widthMm + (gridDims.columns - 1) * template.gapMm;
+    const gridH = gridDims.rows * scaledDims.heightMm + (gridDims.rows - 1) * template.gapMm;
     const scale = Math.min(1, usableW / gridW, usableH / gridH);
-    return { pageDims, gridDims, cardDims, scale, margins: printMargins(template), slotW: cardDims.widthMm * scale, slotH: cardDims.heightMm * scale };
+    return { pageDims, gridDims, cardDims, scaledDims, userScale, scale, margins: printMargins(template), slotW: scaledDims.widthMm * scale, slotH: scaledDims.heightMm * scale };
   })();
 
   const dialogTemplate: CardTemplate = {
@@ -1796,6 +1804,7 @@ export function QrCodesPage() {
     pageHeaderMm: printMarginsState.header,
     pageFooterMm: printMarginsState.footer,
     pageCornerRadiusMm: printMarginsState.corner,
+    printScale: printScaleState,
     gapMm: printGap
   };
   const dialogPageDims = pageDimensions(dialogTemplate);
@@ -1803,14 +1812,15 @@ export function QrCodesPage() {
     printLayoutMode === 'auto'
       ? effectiveGrid(dialogTemplate)
       : { columns: printCols, rows: printRows, count: printCols * printRows };
+  const dialogUserScale = printScaleState / 100;
   const dialogScale = (() => {
     const usableW = Math.max(10, dialogPageDims.widthMm - printMarginsState.left - printMarginsState.right);
     const usableH = Math.max(
       10,
       dialogPageDims.heightMm - printMarginsState.top - printMarginsState.bottom - printMarginsState.header - printMarginsState.footer
     );
-    const gw = dialogGrid.columns * printPreview.cardDims.widthMm + (dialogGrid.columns - 1) * printGap;
-    const gh = dialogGrid.rows * printPreview.cardDims.heightMm + (dialogGrid.rows - 1) * printGap;
+    const gw = dialogGrid.columns * printPreview.cardDims.widthMm * dialogUserScale + (dialogGrid.columns - 1) * printGap;
+    const gh = dialogGrid.rows * printPreview.cardDims.heightMm * dialogUserScale + (dialogGrid.rows - 1) * printGap;
     return Math.min(1, usableW / gw, usableH / gh);
   })();
 
@@ -1997,6 +2007,15 @@ export function QrCodesPage() {
                     value={template.gapMm}
                     onChange={(gapMm) => update({ gapMm })}
                   />
+                  <NumberField
+                    label="Skala cetak"
+                    unit="%"
+                    min={50}
+                    max={200}
+                    step={5}
+                    value={template.printScale ?? 100}
+                    onChange={(printScale) => update({ printScale })}
+                  />
                   <ToggleField
                     label="Tampilkan garis potong"
                     checked={template.cutMarks}
@@ -2076,7 +2095,7 @@ export function QrCodesPage() {
                     style={{
                       width: `${(printPreview.cardDims.widthMm / printPreview.pageDims.widthMm) * 100}cqw`,
                       height: `${(printPreview.cardDims.heightMm / printPreview.pageDims.widthMm) * 100}cqw`,
-                      transform: `scale(${printPreview.scale})`,
+                      transform: `scale(${printPreview.scale * printPreview.userScale})`,
                       transformOrigin: 'top left'
                     }}
                   >
@@ -4085,6 +4104,29 @@ export function QrCodesPage() {
                   onChange={(event) => setPrintGap(Number(event.target.value) || 0)}
                 />
               </Field>
+              <Field label="Skala cetak (%)" hint="100% = ukuran asli. Mode Otomatis menyesuaikan jumlah kartu per halaman.">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="range"
+                    min={50}
+                    max={200}
+                    step={5}
+                    value={printScaleState}
+                    aria-label="Skala cetak"
+                    onChange={(event) => setPrintScaleState(Number(event.target.value))}
+                    className="min-w-0 flex-1 accent-brand-600"
+                  />
+                  <TextInput
+                    type="number"
+                    min={50}
+                    max={200}
+                    step={5}
+                    value={String(printScaleState)}
+                    onChange={(event) => setPrintScaleState(Number(event.target.value) || 100)}
+                    className="max-w-24"
+                  />
+                </div>
+              </Field>
             </div>
             <div className="mb-3 flex flex-wrap gap-2">
               <Button variant="secondary" onClick={() => { setPrintMarginsState({ top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0, corner: 0 }); setPrintGap(0); }}>
@@ -4098,6 +4140,7 @@ export function QrCodesPage() {
                   setPrintMarginsState({ top: 10, right: 10, bottom: 10, left: 10, header: 0, footer: 0, corner: 0 });
                   setPrintGap(5);
                   setPrintLayoutMode('auto');
+                  setPrintScaleState(100);
                   setPrintCols(2);
                   setPrintRows(4);
                 }}
@@ -4121,8 +4164,8 @@ export function QrCodesPage() {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: `repeat(${dialogGrid.columns}, ${(printPreview.cardDims.widthMm * dialogScale / dialogPageDims.widthMm) * 100}cqw)`,
-                  gridTemplateRows: `repeat(${dialogGrid.rows}, ${(printPreview.cardDims.heightMm * dialogScale / dialogPageDims.widthMm) * 100}cqw)`,
+                  gridTemplateColumns: `repeat(${dialogGrid.columns}, ${(printPreview.cardDims.widthMm * dialogUserScale * dialogScale / dialogPageDims.widthMm) * 100}cqw)`,
+                  gridTemplateRows: `repeat(${dialogGrid.rows}, ${(printPreview.cardDims.heightMm * dialogUserScale * dialogScale / dialogPageDims.widthMm) * 100}cqw)`,
                   gap: `${(printGap * dialogScale / dialogPageDims.widthMm) * 100}cqw`,
                   justifyContent: 'center',
                   alignContent: 'start',
@@ -4137,7 +4180,7 @@ export function QrCodesPage() {
                     key={item.qr.id}
                     className="relative overflow-hidden"
                     style={{
-                      height: `${(printPreview.cardDims.heightMm * dialogScale / dialogPageDims.widthMm) * 100}cqw`,
+                      height: `${(printPreview.cardDims.heightMm * dialogUserScale * dialogScale / dialogPageDims.widthMm) * 100}cqw`,
                       outline: template.cutMarks ? '1px dashed #94a3b8' : undefined
                     }}
                   >
@@ -4145,7 +4188,7 @@ export function QrCodesPage() {
                       style={{
                         width: `${(printPreview.cardDims.widthMm / dialogPageDims.widthMm) * 100}cqw`,
                         height: `${(printPreview.cardDims.heightMm / dialogPageDims.widthMm) * 100}cqw`,
-                        transform: `scale(${dialogScale})`,
+                        transform: `scale(${dialogUserScale * dialogScale})`,
                         transformOrigin: 'top left'
                       }}
                     >
@@ -4156,9 +4199,10 @@ export function QrCodesPage() {
               </div>
             </div>
             <p className="mt-1.5 text-[11px] text-slate-500">
-              Kartu tercetak pada ukuran {(printPreview.cardDims.widthMm * dialogScale).toFixed(1)} ×{' '}
-              {(printPreview.cardDims.heightMm * dialogScale).toFixed(1)} mm
-              {dialogScale < 1 ? ` (diperkecil ${Math.round(dialogScale * 100)}% agar muat dalam grid terpilih)` : ' (ukuran asli)'}
+              Kartu tercetak pada ukuran {(printPreview.cardDims.widthMm * dialogUserScale * dialogScale).toFixed(1)} ×{' '}
+              {(printPreview.cardDims.heightMm * dialogUserScale * dialogScale).toFixed(1)} mm
+              {printScaleState !== 100 ? ` (skala cetak ${printScaleState}%)` : ''}
+              {dialogScale < 1 ? ` (disesuaikan ${Math.round(dialogScale * 100)}% agar muat dalam grid terpilih)` : printScaleState === 100 ? ' (ukuran asli)' : ''}
               {template.printMode === 'front-back' ? ' · sisi belakang menyusul tiap halaman depan' : ''}.
             </p>
             {printWarnings.length > 0 && (

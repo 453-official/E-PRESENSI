@@ -5,7 +5,9 @@ import {
   effectiveGrid,
   pageDimensions,
   printMargins,
+  printScaleOf,
   printUsableSize,
+  scaledCardDimensions,
   type CardTemplate
 } from '../lib/cardTemplate';
 import { StudentCard, type CardPrintItem } from './StudentCard';
@@ -26,17 +28,20 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
   if (items.length === 0) return null;
 
   const card = cardDimensions(template);
+  const userScale = printScaleOf(template);
+  const scaledCard = scaledCardDimensions(template);
   const page = pageDimensions(template);
   const grid = effectiveGrid(template);
   const usable = printUsableSize(template);
   const margins = printMargins(template);
   const usableWidth = usable.widthMm;
   const usableHeight = usable.heightMm;
-  const gridWidth = grid.columns * card.widthMm + (grid.columns - 1) * template.gapMm;
-  const gridHeight = grid.rows * card.heightMm + (grid.rows - 1) * template.gapMm;
-  const scale = Math.min(1, usableWidth / gridWidth, usableHeight / gridHeight);
-  const slotWidth = card.widthMm * scale;
-  const slotHeight = card.heightMm * scale;
+  const gridWidth = grid.columns * scaledCard.widthMm + (grid.columns - 1) * template.gapMm;
+  const gridHeight = grid.rows * scaledCard.heightMm + (grid.rows - 1) * template.gapMm;
+  const fitScale = Math.min(1, usableWidth / gridWidth, usableHeight / gridHeight);
+  const scale = fitScale * userScale;
+  const slotWidth = scaledCard.widthMm * fitScale;
+  const slotHeight = scaledCard.heightMm * fitScale;
   const chunks = chunkCards(items, grid.count);
   const sheetPages =
     template.printMode === 'front-back'
@@ -67,7 +72,7 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
             display: 'grid',
             gridTemplateColumns: `repeat(${grid.columns}, ${slotWidth}mm)`,
             gridTemplateRows: `repeat(${grid.rows}, ${slotHeight}mm)`,
-            gap: `${template.gapMm * scale}mm`,
+            gap: `${template.gapMm * fitScale}mm`,
             justifyContent: 'center',
             alignContent: 'start',
             breakAfter: pageIndex === sheetPages.length - 1 ? 'auto' : 'page'

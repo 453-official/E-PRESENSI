@@ -310,6 +310,8 @@ export interface CardTemplate {
   pageFooterMm?: number;
   /** Radius sudut area cetak (mm) untuk pratinjau dan PDF. */
   pageCornerRadiusMm?: number;
+  /** Skala cetak dalam persen (50-200, bawaan 100 = ukuran asli kartu). */
+  printScale?: number;
   bleedMm?: number;
   safeAreaMm?: number;
   gapMm: number;
@@ -678,6 +680,7 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   pageHeaderMm: 0,
   pageFooterMm: 0,
   pageCornerRadiusMm: 0,
+  printScale: 100,
   bleedMm: 0,
   safeAreaMm: 0,
   gapMm: 5,
@@ -2556,7 +2559,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     pageMarginLeftMm: numberIn(value.pageMarginLeftMm, 0, 60, numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm)),
     pageHeaderMm: numberIn(value.pageHeaderMm, 0, 100, 0),
     pageFooterMm: numberIn(value.pageFooterMm, 0, 100, 0),
-    pageCornerRadiusMm: numberIn(value.pageCornerRadiusMm, 0, 40, 0),    bleedMm: numberIn(value.bleedMm, 0, 10, 0),
+    pageCornerRadiusMm: numberIn(value.pageCornerRadiusMm, 0, 40, 0),
+    printScale: numberIn(value.printScale, 50, 200, 100),    bleedMm: numberIn(value.bleedMm, 0, 10, 0),
     safeAreaMm: numberIn(value.safeAreaMm, 0, 15, 0),
     gapMm: numberIn(value.gapMm, 0, 20, DEFAULT_CARD_TEMPLATE.gapMm),
     cutMarks: boolOr(value.cutMarks, DEFAULT_CARD_TEMPLATE.cutMarks),
@@ -3527,6 +3531,19 @@ export function printUsableSize(template: CardTemplate): { widthMm: number; heig
   };
 }
 
+/** Skala cetak efektif (rasio): 100% = 1. */
+export function printScaleOf(template: CardTemplate): number {
+  const percent = Math.min(200, Math.max(50, template.printScale ?? 100));
+  return percent / 100;
+}
+
+/** Ukuran kartu setelah skala cetak pengguna diterapkan (sebelum penyesuaian muat halaman). */
+export function scaledCardDimensions(template: CardTemplate): { widthMm: number; heightMm: number } {
+  const card = cardDimensions(template);
+  const scale = printScaleOf(template);
+  return { widthMm: card.widthMm * scale, heightMm: card.heightMm * scale };
+}
+
 /** Ukuran kertas cetak dalam milimeter, setelah orientasi halaman diterapkan. */
 export function pageDimensions(template: CardTemplate): { widthMm: number; heightMm: number } {
   const base = PAGE_FORMATS[template.pageFormat];
@@ -3744,7 +3761,7 @@ export function effectiveGrid(template: CardTemplate): { columns: number; rows: 
     const grid = gridForCount(template.cardsPerPage);
     return { columns: grid.columns, rows: grid.rows, count: template.cardsPerPage };
   }
-  const card = cardDimensions(template);
+  const card = scaledCardDimensions(template);
   const usable = printUsableSize(template);
   const usableWidth = usable.widthMm;
   const usableHeight = usable.heightMm;
