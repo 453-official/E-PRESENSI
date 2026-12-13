@@ -480,6 +480,18 @@ export function CardVisualEditor({
   const bgInputRef = useRef<HTMLInputElement>(null);
   const backBgInputRef = useRef<HTMLInputElement>(null);
   const [side, setSide] = useState<'front' | 'back'>('front');
+  // Thumbnail halaman hanya dimount di layar lebar: di HP thumbnail memang
+  // tersembunyi CSS, jadi kartu hidupnya tidak perlu ikut dirender/diukur.
+  const [headerThumbs, setHeaderThumbs] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 480px)').matches
+  );
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 480px)');
+    const onChange = () => setHeaderThumbs(query.matches);
+    onChange();
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
   useEffect(() => {
     if (side === 'back') {
       setSelectedIds([]);
@@ -6432,7 +6444,17 @@ export function CardVisualEditor({
                     className="absolute left-0 top-0 origin-top-left"
                     style={{ width: cardW, height: cardH, transform: `scale(${thumbScale})`, pointerEvents: 'none' }}
                   >
-                    {page === 'back' ? (
+                    {!headerThumbs || page === side ? (
+                      <span
+                        className="absolute inset-0"
+                        style={{
+                          background:
+                            page === 'back'
+                              ? 'linear-gradient(135deg, #0b255f, #5cc8f2)'
+                              : 'linear-gradient(135deg, #1e4fd6, #5cc8f2)'
+                        }}
+                      />
+                    ) : page === 'back' ? (
                       <StudentCardBack {...sample} groupName={effectiveGroupName} groupDescription={effectiveGroupDescription} groupMemberCount={effectiveGroupCount} template={template} schoolName={schoolName} logoUrl={logoUrl} />
                     ) : (
                       <StudentCard {...sample} groupName={effectiveGroupName} groupDescription={effectiveGroupDescription} groupMemberCount={effectiveGroupCount} template={template} schoolName={schoolName} logoUrl={logoUrl} />

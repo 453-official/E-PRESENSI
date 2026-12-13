@@ -92,11 +92,23 @@ function FittingTextInner({
       return neededHeight <= limitHeight + 1 && element.scrollWidth <= widest + 1;
     };
 
-    let candidate = Math.max(hardFloor, base);
-    element.style.fontSize = `${candidate}px`;
-    while (!fits() && candidate > hardFloor) {
-      candidate = Math.max(hardFloor, candidate - 0.5);
+    const measure = (candidate: number) => {
       element.style.fontSize = `${candidate}px`;
+      return fits();
+    };
+    // Pencarian biner: ~7 kali ukur untuk 40 langkah 0,5 px. Setiap kali ukur
+    // memaksa reflow, jadi ini yang membuat kanvas dan cetak terasa ringan.
+    let candidate = Math.max(hardFloor, base);
+    if (!measure(candidate)) {
+      let low = hardFloor;
+      let high = candidate;
+      while (high - low > 0.5) {
+        const mid = Math.round(((low + high) / 2) * 2) / 2;
+        if (measure(mid)) low = mid;
+        else high = mid;
+      }
+      candidate = low;
+      measure(candidate);
     }
     setSize(candidate);
   }, [

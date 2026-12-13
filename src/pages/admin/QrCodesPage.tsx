@@ -500,13 +500,17 @@ export function QrCodesPage() {
   const [wizardClass, setWizardClass] = useState('all');
   const [wizardSelected, setWizardSelected] = useState<Set<string>>(new Set());
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
+  const [printPageIndex, setPrintPageIndex] = useState(0);
+  // Lembar cetak berisi SEMUA kartu; baru dimount saat benar-benar dicetak
+  // agar ratusan QR/foto tidak dimuat saat halaman sedang diedit.
+  const [printSheetActive, setPrintSheetActive] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState(0);
   const [printLayoutMode, setPrintLayoutMode] = useState<'auto' | 'manual'>('auto');
   const [printCols, setPrintCols] = useState(2);
   const [printRows, setPrintRows] = useState(4);
   const [printMarginsState, setPrintMarginsState] = useState({ top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0, corner: 0 });
   const [printScaleState, setPrintScaleState] = useState(100);
   const [printSideState, setPrintSideState] = useState<'front' | 'back' | 'both'>('front');
-  const [settingsPreviewRef, settingsPreviewW] = useMeasuredWidth();
   const [dialogPreviewRef, dialogPreviewW] = useMeasuredWidth();
   const [printGap, setPrintGap] = useState(0);
   const [printPaperFormat, setPrintPaperFormat] = useState<CardTemplate['pageFormat']>('A4');
@@ -805,10 +809,10 @@ export function QrCodesPage() {
 
   const previewCardWidth = card.widthMm * 3.7795;
   const previewCardHeight = card.heightMm * 3.7795;
-  // Kartu yang ditampilkan menyesuaikan lebar layar: 1 di HP potret, 2 di tablet, 3 di layar lebar.
-  const previewCount = previewWidth < 560 ? 1 : previewWidth < 900 ? 2 : 3;
-  const previewGap = 16;
-  const previewNaturalWidth = previewCount * previewCardWidth + (previewCount - 1) * previewGap;
+  // Kanvas hanya menggambar SATU kartu agar ringan; kartu lain digenerate saat cetak.
+  const activePreviewIndex = printItems.length > 0 ? Math.min(previewIndex, printItems.length - 1) : 0;
+  const previewItem = printItems[activePreviewIndex] ?? null;
+  const previewNaturalWidth = previewCardWidth;
   const fitZoom =
     previewWidth > 0 && previewNaturalWidth > 0
       ? Math.max(0.2, Math.min(2.5, (previewWidth - 32) / previewNaturalWidth))
@@ -819,6 +823,10 @@ export function QrCodesPage() {
   const codeLayout = calculateCodeLayout(template);
   const codeEffectiveSize = effectiveCodeSize(template);
   const resolvedPosition = resolveCodePosition(template);
+
+  useEffect(() => {
+    setPreviewIndex((current) => (printItems.length === 0 ? 0 : Math.min(current, printItems.length - 1)));
+  }, [printItems.length]);
   const positionLabel =
     resolvedPosition === 'left'
       ? 'kiri'
@@ -1175,6 +1183,7 @@ export function QrCodesPage() {
     setPrintSideState(
       preferredSide ?? (template.printMode === 'back' ? 'back' : template.printMode === 'front-back' ? 'both' : 'front')
     );
+    setPrintPageIndex(0);
     setPrintDialogOpen(true);
   };
 
@@ -1210,6 +1219,14 @@ export function QrCodesPage() {
       });
     }
     setPrintDialogOpen(false);
+    if (action === 'print') {
+      setPrintSheetActive(true);
+      const release = () => {
+        window.removeEventListener('afterprint', release);
+        setPrintSheetActive(false);
+      };
+      window.addEventListener('afterprint', release);
+    }
     // Tunggu lembar cetak selesai di-render ulang dengan pengaturan baru
     // (dua frame), baru cetak/ekspor agar tidak memakai tata letak lama.
     window.requestAnimationFrame(() =>
@@ -1255,8 +1272,12 @@ export function QrCodesPage() {
   const exportCardsPdf = async () => {
     if (pdfBusy || printItems.length === 0) return;
     setPdfBusy(true);
+    setPrintSheetActive(true);
     let addedClass = false;
     try {
+      await new Promise<void>((resolve) =>
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => setTimeout(resolve, 40)))
+      );
       const { jsPDF } = await import('jspdf');
       const pageSize = pageDimensions(templateRef.current);
       document.body.classList.add('pdf-exporting');
@@ -1282,6 +1303,7 @@ export function QrCodesPage() {
     } finally {
       if (addedClass) document.body.classList.remove('pdf-exporting');
       setPdfBusy(false);
+      setPrintSheetActive(false);
     }
   };
 
@@ -2047,7 +2069,6 @@ export function QrCodesPage() {
     return { pageDims, gridDims, cardDims, scaledDims, userScale, scale, margins: printMargins(template), slotW: scaledDims.widthMm * scale, slotH: scaledDims.heightMm * scale };
   })();
 
-  const settingsPixelScale = previewPixelScale(settingsPreviewW, printPreview.pageDims.widthMm);
   const dialogTemplate: CardTemplate = {
     ...template,
     pageFormat: printPaperFormat,
@@ -2068,6 +2089,12 @@ export function QrCodesPage() {
     printLayoutMode === 'auto'
       ? effectiveGrid(dialogTemplate)
       : { columns: printCols, rows: printRows, count: printCols * printRows };
+  const dialogPageCount = Math.max(1, Math.ceil(printItems.length / Math.max(1, dialogGrid.count)));
+  const dialogPageIndex = Math.min(printPageIndex, dialogPageCount - 1);
+  const dialogPageItems = printItems.slice(
+    dialogPageIndex * dialogGrid.count,
+    (dialogPageIndex + 1) * dialogGrid.count
+  );
   const dialogUserScale = printScaleState / 100;
   const dialogScale = (() => {
     const usableW = Math.max(10, dialogPageDims.widthMm - printMarginsState.left - printMarginsState.right);
@@ -2310,62 +2337,57 @@ export function QrCodesPage() {
       {printItems.length > 0 && (
         <div>
           <p className="mb-1.5 text-xs font-semibold text-slate-700">
-            Pratinjau cetak — halaman 1 dari {Math.max(1, Math.ceil(printItems.length / printPreview.gridDims.count))} ·{' '}
+            Rencana lembar cetak — {Math.max(1, Math.ceil(printItems.length / Math.max(1, printPreview.gridDims.count)))} halaman ·{' '}
             {printPreview.gridDims.count} kartu per halaman ({printPreview.gridDims.columns} × {printPreview.gridDims.rows})
             {template.printMode === 'back' ? ' · belakang saja' : template.printMode === 'front-back' ? ' · bolak-balik' : ''}
           </p>
           <div
-            ref={settingsPreviewRef}
-            className="relative w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-300"
+            className="relative w-full overflow-hidden rounded-lg bg-slate-50 ring-1 ring-slate-300"
             style={{
-                aspectRatio: `${printPreview.pageDims.widthMm} / ${printPreview.pageDims.heightMm}`,
-                containerType: 'inline-size',
-                borderRadius:
-                  printPreview.margins.cornerRadiusMm > 0
-                    ? `${(printPreview.margins.cornerRadiusMm / printPreview.pageDims.widthMm) * 100}cqw`
-                    : undefined
-              }}
+              aspectRatio: `${printPreview.pageDims.widthMm} / ${printPreview.pageDims.heightMm}`,
+              containerType: 'inline-size',
+              borderRadius:
+                printPreview.margins.cornerRadiusMm > 0
+                  ? `${(printPreview.margins.cornerRadiusMm / printPreview.pageDims.widthMm) * 100}cqw`
+                  : undefined
+            }}
           >
             <div
               style={{
+                position: 'absolute',
+                top: `${((printPreview.margins.topMm + printPreview.margins.headerMm) / printPreview.pageDims.heightMm) * 100}%`,
+                right: `${(printPreview.margins.rightMm / printPreview.pageDims.widthMm) * 100}%`,
+                bottom: `${((printPreview.margins.bottomMm + printPreview.margins.footerMm) / printPreview.pageDims.heightMm) * 100}%`,
+                left: `${(printPreview.margins.leftMm / printPreview.pageDims.widthMm) * 100}%`,
                 display: 'grid',
-                gridTemplateColumns: `repeat(${printPreview.gridDims.columns}, ${(printPreview.slotW / printPreview.pageDims.widthMm) * 100}cqw)`,
-                gridTemplateRows: `repeat(${printPreview.gridDims.rows}, ${(printPreview.slotH / printPreview.pageDims.widthMm) * 100}cqw)`,
-                gap: `${(template.gapMm * printPreview.scale / printPreview.pageDims.widthMm) * 100}cqw`,
-                justifyContent: 'center',
-                alignContent: 'start',
-                paddingTop: `${((printPreview.margins.topMm + printPreview.margins.headerMm) / printPreview.pageDims.widthMm) * 100}cqw`,
-                paddingRight: `${(printPreview.margins.rightMm / printPreview.pageDims.widthMm) * 100}cqw`,
-                paddingBottom: `${((printPreview.margins.bottomMm + printPreview.margins.footerMm) / printPreview.pageDims.widthMm) * 100}cqw`,
-                paddingLeft: `${(printPreview.margins.leftMm / printPreview.pageDims.widthMm) * 100}cqw`
+                gridTemplateColumns: `repeat(${printPreview.gridDims.columns}, 1fr)`,
+                gridTemplateRows: `repeat(${printPreview.gridDims.rows}, 1fr)`,
+                gap: `${(template.gapMm / Math.max(1, printPreview.pageDims.widthMm)) * 100}cqw`
               }}
             >
-              {printItems.slice(0, printPreview.gridDims.count).map((item) => (
+              {Array.from({ length: printPreview.gridDims.count }).map((_, index) => (
                 <div
-                  key={item.qr.id}
-                  className="relative overflow-hidden"
-                  style={{
-                    height: `${(printPreview.slotH / printPreview.pageDims.widthMm) * 100}cqw`,
-                    outline: template.cutMarks ? '1px dashed #94a3b8' : undefined
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${(printPreview.cardDims.widthMm / printPreview.pageDims.widthMm) * 100}cqw`,
-                      height: `${(printPreview.cardDims.heightMm / printPreview.pageDims.widthMm) * 100}cqw`,
-                      transform: `scale(${printPreview.scale * printPreview.userScale * settingsPixelScale})`,
-                      transformOrigin: 'top left'
-                    }}
-                  >
-                    {template.printMode === 'back' ? (
-                      <StudentCardBack {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
-                    ) : (
-                      <StudentCard {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
-                    )}
-                  </div>
-                </div>
+                  key={index}
+                  className="rounded-[2px] border border-dashed border-slate-300 bg-white/80"
+                  style={{ outline: template.cutMarks ? undefined : 'none' }}
+                />
               ))}
             </div>
+            <span className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-[10px] font-semibold tracking-wide text-slate-400">
+              sketsa tata letak · kartu asli dibuat saat pratinjau
+            </span>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => openPrintDialog(template.printMode === 'back' ? 'back' : 'front')}
+              disabled={!printItems.length}
+            >
+              Buat semua kartu &amp; pratinjau cetak
+            </Button>
+            <span className="text-[11px] text-slate-500">
+              Kartu lengkap dengan QR digenerate di pratinjau, satu halaman setiap kali.
+            </span>
           </div>
         </div>
       )}
@@ -3511,7 +3533,7 @@ export function QrCodesPage() {
         </div>
       )}
       {loading && <LoadingState />}
-      {!loading && data && (
+      {!editorOpen && !loading && data && (
         <Card className="shadow-xl">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -3624,49 +3646,75 @@ export function QrCodesPage() {
                     className="flex w-max gap-4"
                     style={{ transform: `scale(${effectiveZoom})`, transformOrigin: 'top left' }}
                   >
-                    {printItems.slice(0, previewCount).map((item, index) => (
+                    {previewItem && (
                       <div
-                        key={`${item.qr.id}-${previewSide}`}
-                        ref={index === 0 ? cardExportRef : undefined}
+                        key={`${previewItem.qr.id}-${previewSide}`}
+                        ref={cardExportRef}
                         className="shrink-0 shadow-md"
                       >
                         {previewSide === 'belakang' ? (
                           <StudentCardBack
-                            student={item.student}
-                            qr={item.qr}
-                            classNameLabel={item.classNameLabel}
-                            groupName={item.groupName}
-                            groupDescription={item.groupDescription}
-                            groupMemberCount={item.groupMemberCount}
+                            student={previewItem.student}
+                            qr={previewItem.qr}
+                            classNameLabel={previewItem.classNameLabel}
+                            groupName={previewItem.groupName}
+                            groupDescription={previewItem.groupDescription}
+                            groupMemberCount={previewItem.groupMemberCount}
                             template={template}
                             schoolName={schoolName}
                             logoUrl={logoUrl}
                           />
                         ) : (
                           <StudentCard
-                            student={item.student}
-                            qr={item.qr}
-                            classNameLabel={item.classNameLabel}
-                            groupName={item.groupName}
-                            groupDescription={item.groupDescription}
-                            groupMemberCount={item.groupMemberCount}
+                            student={previewItem.student}
+                            qr={previewItem.qr}
+                            classNameLabel={previewItem.classNameLabel}
+                            groupName={previewItem.groupName}
+                            groupDescription={previewItem.groupDescription}
+                            groupMemberCount={previewItem.groupMemberCount}
                             template={template}
                             schoolName={schoolName}
                             logoUrl={logoUrl}
                           />
                         )}
                       </div>
-                    ))}
+                    )}
                   </div>
                 </div>
               )}
             </div>
-            {printItems.length > previewCount && (
-              <p className="mt-2 text-xs text-slate-500">
-                Menampilkan {previewCount} kartu pertama. {printItems.length - previewCount} kartu lain tetap ikut
-                dicetak.
-              </p>
+            {printItems.length > 1 && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <button
+                  type="button"
+                  onClick={() => setPreviewIndex((current) => Math.max(0, Math.min(current, printItems.length - 1) - 1))}
+                  disabled={activePreviewIndex === 0}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold transition hover:border-brand-300 disabled:opacity-40"
+                >
+                  &#8249; Sebelumnya
+                </button>
+                <span className="text-center font-medium">
+                  Kartu {activePreviewIndex + 1} dari {printItems.length}
+                  {previewItem ? ` · ${previewItem.student.full_name}` : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreviewIndex((current) => Math.min(printItems.length - 1, Math.min(current, printItems.length - 1) + 1))
+                  }
+                  disabled={activePreviewIndex >= printItems.length - 1}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold transition hover:border-brand-300 disabled:opacity-40"
+                >
+                  Berikutnya &#8250;
+                </button>
+              </div>
             )}
+            <p className="mt-1.5 text-xs text-slate-500">
+              Kanvas hanya menggambar satu kartu agar aplikasi tetap ringan.
+              {printItems.length > 1
+                ? ` ${printItems.length - 1} kartu lainnya digenerate dari desain ini saat Anda membuka cetak.`
+                : ' Kartu lain digenerate dari desain ini saat Anda membuka cetak.'}
+            </p>
             <p className="mt-2 text-xs text-slate-500">
               Lembar cetak otomatis memakai {template.pageFormat} {template.pageOrientation} · {grid.count}{' '}
               kartu/halaman ({grid.columns} kolom × {grid.rows} baris). Ukuran kartu {card.widthMm.toFixed(1)} ×{' '}
@@ -4467,8 +4515,8 @@ export function QrCodesPage() {
               </Button>
             </div>
             <p className="mb-1.5 text-xs font-semibold text-slate-700">
-              Pratinjau halaman pertama — {dialogGrid.count} kartu per halaman ({dialogGrid.columns} ×{' '}
-              {dialogGrid.rows}) · {Math.max(1, Math.ceil(printItems.length / Math.max(1, dialogGrid.count)))} halaman
+              Pratinjau halaman {dialogPageIndex + 1} dari {dialogPageCount} — {dialogGrid.count} kartu per halaman (
+              {dialogGrid.columns} × {dialogGrid.rows})
             </p>
             <div
               ref={dialogPreviewRef}
@@ -4494,7 +4542,7 @@ export function QrCodesPage() {
                   paddingLeft: `${(printMarginsState.left / dialogPageDims.widthMm) * 100}cqw`
                 }}
               >
-                {printItems.slice(0, dialogGrid.count).map((item) => (
+                {dialogPageItems.map((item) => (
                   <div
                     key={item.qr.id}
                     className="relative overflow-hidden"
@@ -4520,6 +4568,29 @@ export function QrCodesPage() {
                   </div>
                 ))}
               </div>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <button
+                type="button"
+                onClick={() => setPrintPageIndex((current) => Math.max(0, Math.min(current, dialogPageCount - 1) - 1))}
+                disabled={dialogPageIndex === 0}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold transition hover:border-brand-300 disabled:opacity-40"
+              >
+                &#8249; Halaman sebelumnya
+              </button>
+              <span className="font-medium">
+                Halaman {dialogPageIndex + 1} / {dialogPageCount} · {dialogGrid.count} kartu
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setPrintPageIndex((current) => Math.min(dialogPageCount - 1, Math.min(current, dialogPageCount - 1) + 1))
+                }
+                disabled={dialogPageIndex >= dialogPageCount - 1}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold transition hover:border-brand-300 disabled:opacity-40"
+              >
+                Halaman berikutnya &#8250;
+              </button>
             </div>
             <p className="mt-1.5 text-[11px] text-slate-500">
               Kartu tercetak pada ukuran {(printPreview.cardDims.widthMm * dialogUserScale * dialogScale).toFixed(1)} ×{' '}
@@ -4599,7 +4670,7 @@ export function QrCodesPage() {
       {template.customFontFace && (
         <style>{`@font-face{font-family:'KartuCustom';src:url("${template.customFontFace.dataUrl}") format("${template.customFontFace.format}");font-weight:400;font-style:normal;}`}</style>
       )}
-      {qrPrintIds.length === 0 && (
+      {qrPrintIds.length === 0 && printSheetActive && (
         <CardPrintSheet
           items={printItems}
           template={template}
