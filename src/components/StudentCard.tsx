@@ -257,9 +257,16 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
           <div style={{ display: 'flex', alignItems: 'center', gap: '2mm', height: `${space.headerHeight}px` }}>
             {template.showLogo && logoUrl && (
               <img
+                data-obj="logo"
                 src={logoUrl}
                 alt=""
-                style={{ width: '6mm', height: '6mm', objectFit: 'contain', flexShrink: 0 }}
+                style={{
+                  width: `${template.logoWidthMm ?? 6}mm`,
+                  height: `${template.logoWidthMm ?? 6}mm`,
+                  objectFit: 'contain',
+                  flexShrink: 0,
+                  transform: `translate(${template.logoOffsetXmm ?? 0}mm, ${template.logoOffsetYmm ?? 0}mm) rotate(${template.logoRotation ?? 0}deg)`
+                }}
               />
             )}
             {template.showSchoolName && (() => { const s = styleOf('schoolName'); return (
@@ -472,7 +479,20 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             right: `${template.photoOffsetXmm}mm`,
             width: `${template.photoWidthMm}mm`,
             height: `${(template.photoWidthMm * 4) / 3}mm`,
-            borderRadius: template.photoShape === 'circle' ? '50%' : template.photoShape === 'rounded' ? '12%' : '0',
+            ...(template.photoShape === 'hexagon'
+              ? { clipPath: 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)' }
+              : template.photoShape === 'diamond'
+                ? { clipPath: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)' }
+                : {
+                    borderRadius:
+                      template.photoShape === 'circle'
+                        ? '50%'
+                        : template.photoShape === 'arch'
+                          ? '50% 50% 8% 8%'
+                          : template.photoShape === 'rounded'
+                            ? '12%'
+                            : '0'
+                  }),
             overflow: 'hidden',
             border: template.photoBorder ? `0.6mm solid ${template.accentColor}` : 'none',
             boxSizing: 'border-box',

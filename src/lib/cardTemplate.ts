@@ -78,7 +78,7 @@ export type CardFont =
 export type PageFormat = 'A4' | 'F4' | 'Letter';
 export type PageOrientation = 'portrait' | 'landscape';
 export type QrErrorCorrection = 'L' | 'M' | 'Q' | 'H';
-export type PhotoShape = 'rounded' | 'circle' | 'square';
+export type PhotoShape = 'rounded' | 'circle' | 'square' | 'arch' | 'hexagon' | 'diamond';
 export type PrintMode = 'front' | 'front-back';
 
 export type CardShapeType = 'rect' | 'circle' | 'ellipse' | 'line' | 'arrow' | 'triangle' | 'diamond' | 'heart' | 'hexagon' | 'octagon' | 'polygon' | 'star' | 'callout';
@@ -226,6 +226,10 @@ export interface CardTemplate {
   nameFontSize: number;
   detailFontSize: number;
   showLogo: boolean;
+  logoWidthMm: number;
+  logoOffsetXmm: number;
+  logoOffsetYmm: number;
+  logoRotation: number;
   showSchoolName: boolean;
   showTitle: boolean;
   showName: boolean;
@@ -238,6 +242,8 @@ export interface CardTemplate {
   codePosition: CodePosition;
   startDate: string;
   endDate: string;
+  startTime?: string;
+  endTime?: string;
   dateFormat: CardDateFormat;
   schoolNameText: string;
   titleText: string;
@@ -563,6 +569,10 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   nameFontSize: 16,
   detailFontSize: 10,
   showLogo: true,
+  logoWidthMm: 6,
+  logoOffsetXmm: 0,
+  logoOffsetYmm: 0,
+  logoRotation: 0,
   showSchoolName: true,
   showTitle: true,
   showName: true,
@@ -575,6 +585,8 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   codePosition: 'auto',
   startDate: '',
   endDate: '',
+  startTime: '',
+  endTime: '',
   dateFormat: 'DD/MM/YYYY',
   schoolNameText: '{school}',
   titleText: 'KARTU PRESENSI SISWA',
@@ -1256,6 +1268,10 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     nameFontSize: numberIn(value.nameFontSize, 9, 28, DEFAULT_CARD_TEMPLATE.nameFontSize),
     detailFontSize: numberIn(value.detailFontSize, 7, 18, DEFAULT_CARD_TEMPLATE.detailFontSize),
     showLogo: boolOr(value.showLogo, DEFAULT_CARD_TEMPLATE.showLogo),
+    logoWidthMm: numberIn(value.logoWidthMm, 3, 25, DEFAULT_CARD_TEMPLATE.logoWidthMm),
+    logoOffsetXmm: numberIn(value.logoOffsetXmm, -15, 15, 0),
+    logoOffsetYmm: numberIn(value.logoOffsetYmm, -15, 15, 0),
+    logoRotation: numberIn(value.logoRotation, -180, 180, 0),
     showSchoolName: boolOr(value.showSchoolName, DEFAULT_CARD_TEMPLATE.showSchoolName),
     showTitle: boolOr(value.showTitle, DEFAULT_CARD_TEMPLATE.showTitle),
     showName: boolOr(value.showName, DEFAULT_CARD_TEMPLATE.showName),
@@ -1268,6 +1284,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     codePosition: oneOf(value.codePosition, ['auto', 'left', 'right', 'top', 'bottom'] as const, 'auto'),
     startDate: isoDateOr(value.startDate),
     endDate: isoDateOr(value.endDate),
+    startTime: typeof value.startTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.startTime) ? value.startTime : '',
+    endTime: typeof value.endTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.endTime) ? value.endTime : '',
     dateFormat: oneOf(
       value.dateFormat,
       CARD_DATE_FORMATS.map((option) => option.value),
@@ -1308,7 +1326,11 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     textStyles,
     customTexts,
     showPhoto: boolOr(value.showPhoto, DEFAULT_CARD_TEMPLATE.showPhoto),
-    photoShape: oneOf(value.photoShape, ['rounded', 'circle', 'square'] as const, DEFAULT_CARD_TEMPLATE.photoShape),
+    photoShape: oneOf(
+      value.photoShape,
+      ['rounded', 'circle', 'square', 'arch', 'hexagon', 'diamond'] as const,
+      DEFAULT_CARD_TEMPLATE.photoShape
+    ),
     photoWidthMm: numberIn(value.photoWidthMm, 8, 60, DEFAULT_CARD_TEMPLATE.photoWidthMm),
     photoOffsetXmm: numberIn(value.photoOffsetXmm, 0, 160, DEFAULT_CARD_TEMPLATE.photoOffsetXmm),
     photoOffsetYmm: numberIn(value.photoOffsetYmm, 0, 160, DEFAULT_CARD_TEMPLATE.photoOffsetYmm),
@@ -2073,6 +2095,7 @@ export function rotateCardTemplate(template: CardTemplate, quarterTurns: CardQua
     return { x: dy, y: -dx };
   };
 
+  const logoVector = rotateVector(template.logoOffsetXmm, template.logoOffsetYmm);
   const photoW = template.photoWidthMm;
   const photoH = (photoW * 4) / 3;
   const photoCenter = rotatePoint(W - template.photoOffsetXmm - photoW / 2, template.photoOffsetYmm + photoH / 2);
@@ -2126,7 +2149,10 @@ export function rotateCardTemplate(template: CardTemplate, quarterTurns: CardQua
     })),
     photoOffsetXmm,
     photoOffsetYmm,
-    photoRotation: normalizeCardAngle(template.photoRotation + add)
+    photoRotation: normalizeCardAngle(template.photoRotation + add),
+    logoOffsetXmm: round2(logoVector.x),
+    logoOffsetYmm: round2(logoVector.y),
+    logoRotation: normalizeCardAngle(template.logoRotation + add)
   };
 }
 
@@ -2252,7 +2278,9 @@ export function calculateCodeBox(template: CardTemplate): CodeBox {
   const horizontal = !template.showCode || isHorizontalCodePosition(resolveCodePosition(template));
 
   let reservedHeight = gapPx;
-  if (template.showLogo || template.showSchoolName) reservedHeight += 6 * MM_TO_PX;
+  if (template.showLogo || template.showSchoolName) {
+    reservedHeight += Math.max(6, template.showLogo ? template.logoWidthMm : 0) * MM_TO_PX;
+  }
   if (template.showTitle) reservedHeight += template.titleFontSize * 1.25;
   if (template.showPayload) reservedHeight += Math.max(6, template.detailFontSize - 3) * 2.5;
   if (template.footerText.trim()) reservedHeight += Math.max(7, template.detailFontSize - 1) * 1.25;
@@ -2462,11 +2490,15 @@ export function cardTextVariables(input: {
   date?: string;
   startDate?: string;
   endDate?: string;
+  startTime?: string;
+  endTime?: string;
   dateFormat?: CardDateFormat;
 }): Record<string, string> {
   const format = input.dateFormat ?? 'DD/MM/YYYY';
   const startDate = formatCardDate(input.startDate ?? '', format);
   const endDate = formatCardDate(input.endDate ?? '', format);
+  const withClock = (dateText: string, clock?: string) =>
+    [dateText === '-' ? '' : dateText, (clock ?? '').trim()].filter(Boolean).join(' ') || '-';
   return {
     school: input.schoolName,
     schoolName: input.schoolName,
@@ -2478,7 +2510,9 @@ export function cardTextVariables(input: {
     startDate,
     start: startDate,
     endDate,
-    end: endDate
+    end: endDate,
+    startDateTime: withClock(startDate, input.startTime),
+    endDateTime: withClock(endDate, input.endTime)
   };
 }
 

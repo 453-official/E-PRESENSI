@@ -1280,3 +1280,51 @@ describe('agenda SIAS', () => {
     expect(upcomingAgenda(items, '2027-01-01')).toEqual([]);
   });
 });
+
+describe('batch editor visual: foto, logo, waktu, mask', () => {
+  it('bentuk foto baru dipertahankan normalizer', () => {
+    for (const shape of ['arch', 'hexagon', 'diamond'] as const) {
+      expect(normalizeCardTemplate({ photoShape: shape }).photoShape).toBe(shape);
+    }
+  });
+
+  it('field logo dinormalisasi dan dibatasi', () => {
+    const logo = normalizeCardTemplate({ logoWidthMm: 99, logoOffsetXmm: -3, logoOffsetYmm: 4, logoRotation: 400 });
+    expect(logo.logoWidthMm).toBe(25);
+    expect(logo.logoOffsetXmm).toBe(-3);
+    expect(logo.logoOffsetYmm).toBe(4);
+    expect(logo.logoRotation).toBe(180);
+    expect(normalizeCardTemplate({}).logoWidthMm).toBe(6);
+  });
+
+  it('waktu kegiatan tampil sebagai startDateTime/endDateTime', () => {
+    const vars = cardTextVariables({
+      schoolName: 'SMP',
+      student,
+      startDate: '2026-12-01',
+      endDate: '2026-12-31',
+      startTime: '07:30',
+      endTime: '14:00',
+      dateFormat: 'DD/MM/YYYY'
+    });
+    expect(vars.startDateTime).toBe('01/12/2026 07:30');
+    expect(vars.endDateTime).toBe('31/12/2026 14:00');
+    expect(vars.startDate).toBe('01/12/2026');
+    const noClock = cardTextVariables({ schoolName: 'SMP', student, startDate: '2026-12-01' });
+    expect(noClock.startDateTime).toBe('01/12/2026');
+    expect(noClock.endDateTime).toBe('-');
+  });
+
+  it('waktu tidak valid dibuang normalizer', () => {
+    expect(normalizeCardTemplate({ startTime: '25:99' }).startTime).toBe('');
+    expect(normalizeCardTemplate({ endTime: '23:59' }).endTime).toBe('23:59');
+  });
+
+  it('rotasi kartu ikut memutar offset & rotasi logo', () => {
+    const base = normalizeCardTemplate({ logoOffsetXmm: 2, logoOffsetYmm: 1, logoRotation: 0 });
+    const rotated = rotateCardTemplate(base, 1);
+    expect(rotated.logoOffsetXmm).toBe(-1);
+    expect(rotated.logoOffsetYmm).toBe(2);
+    expect(rotated.logoRotation).toBe(90);
+  });
+});

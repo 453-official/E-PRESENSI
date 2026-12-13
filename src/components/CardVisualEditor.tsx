@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -117,7 +118,7 @@ const COLOR_VISION_MATRICES: Record<'protan' | 'deutan' | 'tritan', string> = {
   tritan: '0.95 0.05 0 0 0 0 0.433 0.567 0 0 0.475 0.525 0 0 0 0 0 1 0'
 };
 
-type ObjKind = 'code' | 'photo' | 'text' | 'custom' | 'shape' | 'image' | 'stroke' | 'path';
+type ObjKind = 'code' | 'photo' | 'logo' | 'text' | 'custom' | 'shape' | 'image' | 'stroke' | 'path';
 
 const SHAPE_LABELS: Record<CardShapeType, string> = {
   rect: 'Persegi',
@@ -259,6 +260,8 @@ function visibilityPatch(id: string, visible: boolean): Partial<CardTemplate> {
       return { showCode: visible };
     case 'photo':
       return { showPhoto: visible };
+    case 'logo':
+      return { showLogo: visible };
     case 'schoolName':
       return { showSchoolName: visible };
     case 'title':
@@ -312,6 +315,8 @@ export function CardVisualEditor({
   const [inlineEdit, setInlineEdit] = useState<null | { id: string; anchor: string }>(null);
   const [toolMode, setToolMode] = useState<'select' | 'brush' | 'eraser' | 'marquee' | 'pen'>('select');
   const [layerQuery, setLayerQuery] = useState('');
+  const [layerGroupView, setLayerGroupView] = useState(true);
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
   const [marquee, setMarquee] = useState<null | { startX: number; startY: number; currentX: number; currentY: number }>(null);
   const [labKeyColor, setLabKeyColor] = useState('#ffffff');
   const [labTolerance, setLabTolerance] = useState(30);
@@ -618,7 +623,9 @@ export function CardVisualEditor({
       ? 'code'
       : id === 'photo'
         ? 'photo'
-        : id.startsWith('custom:')
+        : id === 'logo'
+          ? 'logo'
+          : id.startsWith('custom:')
           ? 'custom'
           : id.startsWith('shape:')
             ? 'shape'
@@ -784,8 +791,8 @@ export function CardVisualEditor({
       origOffsetY: st?.offsetY ?? 0,
       origCustomX: ct?.x ?? 0,
       origCustomY: ct?.y ?? 0,
-      origPhotoOffsetX: template.photoOffsetXmm,
-      origPhotoOffsetY: template.photoOffsetYmm,
+      origPhotoOffsetX: mkind === 'logo' ? template.logoOffsetXmm : template.photoOffsetXmm,
+      origPhotoOffsetY: mkind === 'logo' ? template.logoOffsetYmm : template.photoOffsetYmm,
       origShapeX: sh?.x ?? 0,
       origShapeY: sh?.y ?? 0,
       origPoints: pa ? pa.points.map((pt) => ({ ...pt })) : undefined
@@ -833,9 +840,9 @@ export function CardVisualEditor({
       origOffsetY: style?.offsetY ?? 0,
       origCustomX: customItem?.x ?? 0,
       origCustomY: customItem?.y ?? 0,
-      origPhotoW: template.photoWidthMm,
-      origPhotoOffsetX: template.photoOffsetXmm,
-      origPhotoOffsetY: template.photoOffsetYmm,
+      origPhotoW: kind === 'logo' ? template.logoWidthMm : template.photoWidthMm,
+      origPhotoOffsetX: kind === 'logo' ? template.logoOffsetXmm : template.photoOffsetXmm,
+      origPhotoOffsetY: kind === 'logo' ? template.logoOffsetYmm : template.photoOffsetYmm,
       origShapeX: shapeItem?.x ?? imageItem?.x ?? 0,
       origShapeY: shapeItem?.y ?? imageItem?.y ?? 0,
       origPoints: pathItem ? pathItem.points.map((pt) => ({ ...pt })) : undefined,
@@ -856,7 +863,9 @@ export function CardVisualEditor({
           ? customItem?.rotation ?? 0
           : kind === 'text'
             ? style?.rotation ?? 0
-            : template.photoRotation,
+            : kind === 'logo'
+              ? template.logoRotation
+              : template.photoRotation,
       centerScreen,
       startAngle: (Math.atan2(event.clientY - centerScreen.y, event.clientX - centerScreen.x) * 180) / Math.PI
     };
@@ -876,6 +885,8 @@ export function CardVisualEditor({
     let textStyles = template.textStyles;
     let photoX = template.photoOffsetXmm;
     let photoY = template.photoOffsetYmm;
+    let logoX = template.logoOffsetXmm;
+    let logoY = template.logoOffsetYmm;
     for (const mover of drag.movers) {
       if (mover.kind === 'text') {
         const eid = mover.id as CardTextElement;
@@ -919,9 +930,12 @@ export function CardVisualEditor({
       } else if (mover.kind === 'photo') {
         photoX = clamp(snapMm(mover.origPhotoOffsetX - dxMm), 0, 80);
         photoY = clamp(snapMm(mover.origPhotoOffsetY + dyMm), 0, 80);
+      } else if (mover.kind === 'logo') {
+        logoX = clamp(snapMm(mover.origPhotoOffsetX + dxMm), -15, 15);
+        logoY = clamp(snapMm(mover.origPhotoOffsetY + dyMm), -15, 15);
       }
     }
-    update({ customTexts: customs, shapes, images, paths, textStyles, photoOffsetXmm: photoX, photoOffsetYmm: photoY });
+    update({ customTexts: customs, shapes, images, paths, textStyles, photoOffsetXmm: photoX, photoOffsetYmm: photoY, logoOffsetXmm: logoX, logoOffsetYmm: logoY });
   };
 
   const applyDragMove = (event: ReactPointerEvent) => {
@@ -948,6 +962,7 @@ export function CardVisualEditor({
       if (drag.kind === 'custom') update(patchCustom(id.slice('custom:'.length), { rotation }));
       else if (drag.kind === 'text') update(patchTextStyle(id as CardTextElement, { rotation }));
       else if (drag.kind === 'photo') update({ photoRotation: rotation });
+      else if (drag.kind === 'logo') update({ logoRotation: rotation });
       else if (drag.kind === 'shape') update(patchShape(id.slice('shape:'.length), { rotation }));
       else if (drag.kind === 'image') update(patchImage(id.slice('image:'.length), { rotation }));
       else if (drag.kind === 'path' && drag.origPoints) {
@@ -973,6 +988,8 @@ export function CardVisualEditor({
     if (drag.mode === 'resize') {
       if (drag.kind === 'photo') {
         update({ photoWidthMm: clamp(snapMm(drag.origPhotoW + dxMm), 8, 60) });
+      } else if (drag.kind === 'logo') {
+        update({ logoWidthMm: clamp(snapMm(drag.origPhotoW + dxMm), 3, 25) });
       } else if (drag.kind === 'custom') {
         update(patchCustom(id.slice('custom:'.length), { fontSize: clamp(Math.round(drag.origFontSize + dxPx), 6, 72) }));
       } else if (drag.kind === 'code') {
@@ -1059,6 +1076,11 @@ export function CardVisualEditor({
       update({
         photoOffsetXmm: clamp(snapMm(drag.origPhotoOffsetX - dxMm), 0, 80),
         photoOffsetYmm: clamp(snapMm(drag.origPhotoOffsetY + dyMm), 0, 80)
+      });
+    } else if (drag.kind === 'logo') {
+      update({
+        logoOffsetXmm: clamp(snapMm(drag.origPhotoOffsetX + dxMm), -15, 15),
+        logoOffsetYmm: clamp(snapMm(drag.origPhotoOffsetY + dyMm), -15, 15)
       });
     } else if (drag.kind === 'shape') {
       update(
@@ -1458,6 +1480,7 @@ export function CardVisualEditor({
       canToggle: true
     },
     { id: 'photo', label: 'Pas foto', kind: 'photo', visible: template.showPhoto, canToggle: true },
+    { id: 'logo', label: 'Logo sekolah', kind: 'logo', visible: template.showLogo, canToggle: true },
     ...CARD_TEXT_ELEMENTS.map((element) => ({
       id: element.key,
       label: element.label,
@@ -1543,6 +1566,11 @@ export function CardVisualEditor({
       commitUpdate({
         photoOffsetXmm: clamp(template.photoOffsetXmm - dxMm, 0, 80),
         photoOffsetYmm: clamp(template.photoOffsetYmm + dyMm, 0, 80)
+      });
+    } else if (kind === 'logo') {
+      commitUpdate({
+        logoOffsetXmm: clamp(template.logoOffsetXmm + dxMm, -15, 15),
+        logoOffsetYmm: clamp(template.logoOffsetYmm + dyMm, -15, 15)
       });
     }
   };
@@ -2174,6 +2202,25 @@ export function CardVisualEditor({
     }
   };
 
+  const renderLogoProps = () => (
+    <div className="space-y-3">
+      {numberRow('Ukuran logo (mm)', template.logoWidthMm, (v) => commitUpdate({ logoWidthMm: clamp(v, 3, 25) }), 3, 25, 0.5)}
+      {numberRow('Geser X (mm)', template.logoOffsetXmm, (v) => commitUpdate({ logoOffsetXmm: clamp(v, -15, 15) }), -15, 15, 0.5)}
+      {numberRow('Geser Y (mm)', template.logoOffsetYmm, (v) => commitUpdate({ logoOffsetYmm: clamp(v, -15, 15) }), -15, 15, 0.5)}
+      {numberRow('Rotasi (°)', template.logoRotation, (v) => commitUpdate({ logoRotation: normalizeAngle(v) }), -180, 180)}
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" checked={template.showLogo} onChange={(e) => commitUpdate({ showLogo: e.target.checked })} className="h-4 w-4 accent-brand-700" /> Tampilkan logo
+      </label>
+      <Button
+        variant="secondary"
+        onClick={() => commitUpdate({ logoWidthMm: 6, logoOffsetXmm: 0, logoOffsetYmm: 0, logoRotation: 0 })}
+      >
+        Atur ulang posisi logo
+      </Button>
+      <p className="text-xs text-slate-500">Seret logo di kanvas untuk memindah; sudut untuk ukuran; lingkaran atas untuk rotasi.</p>
+    </div>
+  );
+
   const renderPhotoProps = () => (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
@@ -2190,6 +2237,9 @@ export function CardVisualEditor({
           <option value="rounded">Kotak membulat</option>
           <option value="circle">Lingkaran</option>
           <option value="square">Kotak</option>
+          <option value="arch">Lengkung atas (arch)</option>
+          <option value="hexagon">Segi enam</option>
+          <option value="diamond">Berlian</option>
         </SelectInput>
       </Field>
       <label className="flex items-center gap-2 text-sm text-slate-700">
@@ -2914,11 +2964,11 @@ export function CardVisualEditor({
       const d = Math.sqrt(dr * dr + dg * dg + db * db);
       let visible = d <= tol ? 0 : d >= tol + band ? 1 : (d - tol) / band;
       if (labInvert) visible = 1 - visible;
-      const v = Math.round(visible * 255);
-      op[i] = v;
-      op[i + 1] = v;
-      op[i + 2] = v;
-      op[i + 3] = 255;
+      // CSS mask membaca kanal ALFA: putih dengan alfa = tingkat tampak.
+      op[i] = 255;
+      op[i + 1] = 255;
+      op[i + 2] = 255;
+      op[i + 3] = Math.round(visible * 255);
     }
     ctx.putImageData(out, 0, 0);
     setLabMaskPreview(canvas.toDataURL('image/png'));
@@ -2937,13 +2987,17 @@ export function CardVisualEditor({
   const drawMaskStamp = (target: HTMLCanvasElement, x: number, y: number, radius: number, gray: number) => {
     const ctx = target.getContext('2d');
     if (!ctx) return;
+    const erase = gray === 0;
+    ctx.save();
+    ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
     const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    g.addColorStop(0, `rgba(${gray},${gray},${gray},1)`);
-    g.addColorStop(1, `rgba(${gray},${gray},${gray},0)`);
+    g.addColorStop(0, erase ? 'rgba(0,0,0,1)' : 'rgba(255,255,255,1)');
+    g.addColorStop(1, erase ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   };
 
   const drawTintStamp = (target: HTMLCanvasElement, x: number, y: number, radius: number) => {
@@ -4120,6 +4174,26 @@ export function CardVisualEditor({
               gunakan menu Depan di atas untuk beralih.
             </p>
           )}
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-slate-700">Masa berlaku kegiatan</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Mulai (tanggal)">
+                <TextInput type="date" value={template.startDate} onChange={(event) => commitUpdate({ startDate: event.target.value })} />
+              </Field>
+              <Field label="Mulai (jam)">
+                <TextInput type="time" value={template.startTime ?? ''} onChange={(event) => commitUpdate({ startTime: event.target.value })} />
+              </Field>
+              <Field label="Akhir (tanggal)">
+                <TextInput type="date" value={template.endDate} onChange={(event) => commitUpdate({ endDate: event.target.value })} />
+              </Field>
+              <Field label="Akhir (jam)">
+                <TextInput type="time" value={template.endTime ?? ''} onChange={(event) => commitUpdate({ endTime: event.target.value })} />
+              </Field>
+            </div>
+            <p className="mt-1 text-[11px] text-slate-500">
+              Tampil di kartu lewat variabel {'{startDateTime}'} dan {'{endDateTime}'} (atau {'{startDate}'}/{'{endDate}'} untuk tanggal saja).
+            </p>
+          </div>
           <p>
             Ketuk objek pada kanvas atau daftar <strong>Layer</strong> untuk mulai mengedit.
           </p>
@@ -4288,6 +4362,7 @@ export function CardVisualEditor({
     let content: ReactNode;
     if (selectedDef.kind === 'code') content = renderCodeProps();
     else if (selectedDef.kind === 'photo') content = renderPhotoProps();
+    else if (selectedDef.kind === 'logo') content = renderLogoProps();
     else if (selectedDef.kind === 'shape') {
       const shape = (template.shapes ?? []).find((item) => `shape:${item.id}` === selectedDef.id);
       content = shape ? renderShapeProps(shape) : <p className="text-sm text-slate-500">Objek tidak ditemukan.</p>;
@@ -4455,6 +4530,30 @@ export function CardVisualEditor({
     setSelectedIds([`custom:${copy.id}`]);
   };
 
+  const EMOJI_SET = ['⭐', '🎓', '🏆', '📚', '✏️', '📌', '🎉', '❤️', '✅', '📢', '🎨', '🔬', '⚽', '🎵', '🕌', '🌟', '📷', '💡', '🎯', '🏅', '📝', '🕒', '🚀', '🌈'];
+
+  /** Menambah emoji/stiker sebagai teks bebas besar yang bisa digeser dan diputar. */
+  const addEmoji = (emoji: string) => {
+    const item: CustomTextItem = {
+      id: `ct-${Date.now()}`,
+      text: emoji,
+      font: 'sans',
+      customFont: 'system-ui, -apple-system, "Segoe UI Emoji", sans-serif',
+      color: template.textColor,
+      fontSize: 18,
+      rotation: 0,
+      align: 'left',
+      x: Math.max(0, dims.widthMm / 2 - 4),
+      y: Math.max(0, dims.heightMm / 2 - 4),
+      bold: false,
+      italic: false,
+      visible: true
+    };
+    commitUpdate({ customTexts: [...(template.customTexts ?? []), item] });
+    setSelectedIds([`custom:${item.id}`]);
+    setTab('properti');
+  };
+
   const addCustomText = () => {
     const item: CustomTextItem = {
       id: `ct-${Date.now()}`,
@@ -4508,7 +4607,22 @@ export function CardVisualEditor({
       {layerQuery.trim() && visibleLayerDefs.length === 0 && (
         <p className="text-xs text-slate-500">Tidak ada layer yang cocok.</p>
       )}
+      <button
+        type="button"
+        aria-pressed={layerGroupView}
+        onClick={() => setLayerGroupView((value) => !value)}
+        className={`w-full rounded-lg px-2.5 py-1.5 text-xs font-semibold ring-1 transition ${
+          layerGroupView ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-600 ring-slate-200 hover:text-brand-800'
+        }`}
+      >
+        {layerGroupView ? 'Tampilan kelompok: aktif' : 'Tampilan kelompok: mati'}
+      </button>
       {visibleLayerDefs.map((def) => {
+        const gid = groupIdOf(def.id);
+        const groupMembers = gid ? visibleLayerDefs.filter((item) => groupIdOf(item.id) === gid) : [];
+        const firstOfGroup = gid ? groupMembers[0]?.id === def.id : false;
+        const groupCollapsed = gid ? collapsedGroups.includes(gid) : false;
+        if (layerGroupView && gid && !firstOfGroup && groupCollapsed) return null;
         const isSelected = selectedIds.includes(def.id);
         const isLocked = locked.includes(def.id);
         const ct = def.kind === 'custom' ? (template.customTexts ?? []).find((item) => `custom:${item.id}` === def.id) : undefined;
@@ -4518,9 +4632,24 @@ export function CardVisualEditor({
         const pathItem = def.kind === 'path' ? (template.paths ?? []).find((item) => `path:${item.id}` === def.id) : undefined;
         const groupId = ct?.groupId ?? shape?.groupId ?? image?.groupId ?? stroke?.groupId ?? pathItem?.groupId;
         return (
+          <Fragment key={def.id}>
+            {layerGroupView && gid && firstOfGroup && (
+              <button
+                type="button"
+                aria-expanded={!groupCollapsed}
+                onClick={() =>
+                  setCollapsedGroups((prev) =>
+                    prev.includes(gid) ? prev.filter((entry) => entry !== gid) : [...prev, gid]
+                  )
+                }
+                className="mt-1 flex w-full items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-600"
+              >
+                <ChevronDown className={`h-3 w-3 transition ${groupCollapsed ? '-rotate-90' : ''}`} />
+                Grup · {groupMembers.length} objek
+              </button>
+            )}
           <div
-            key={def.id}
-            className={`flex items-center gap-1 rounded-xl px-2 py-1.5 transition ${
+            className={`${layerGroupView && gid ? 'ml-3 ' : ''}flex items-center gap-1 rounded-xl px-2 py-1.5 transition ${
               isSelected ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30' : 'text-slate-700 hover:bg-brand-50'
             }`}
           >
@@ -4678,6 +4807,7 @@ export function CardVisualEditor({
               </button>
             )}
           </div>
+          </Fragment>
         );
       })}
     </div>
@@ -4882,6 +5012,23 @@ export function CardVisualEditor({
             <MessageSquare className="h-4 w-4" aria-hidden /> Balon teks
           </Button>
         </div>
+      </div>
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-slate-700">Emoji &amp; stiker</p>
+        <div className="grid grid-cols-8 gap-1">
+          {EMOJI_SET.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => addEmoji(emoji)}
+              aria-label={`Tambah ${emoji}`}
+              className="rounded-lg py-1 text-lg transition hover:bg-brand-50"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-slate-500">Klik untuk menaruh di kanvas, lalu atur ukuran/warnanya di Properti.</p>
       </div>
       <p className="text-xs leading-relaxed text-slate-500">
         Teks bebas bisa digeser, diputar, dan diatur font/warnanya langsung di kanvas. Gunakan untuk label tambahan,

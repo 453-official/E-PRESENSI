@@ -36,19 +36,38 @@ export async function imageFileToDataUrl(file: File): Promise<string> {
     });
     let maxEdge = 1000;
     let quality = 0.8;
+    // Gambar dengan transparansi (mis. PNG tanpa latar) disimpan sebagai PNG tanpa latar putih;
+    // hanya gambar opak yang dicat putih lalu dikompresi JPEG.
+    let mode: 'jpeg' | 'png' | null = null;
 
-    for (let attempt = 0; attempt < 4; attempt += 1) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
       const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Browser tidak mendukung pengolahan gambar.');
-      context.fillStyle = '#ffffff';
-      context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-      const dataUrl = canvas.toDataURL('image/jpeg', quality);
+      if (!mode) {
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let hasAlpha = false;
+        for (let i = 3; i < pixels.length; i += 4) {
+          if (pixels[i] < 250) {
+            hasAlpha = true;
+            break;
+          }
+        }
+        mode = hasAlpha ? 'png' : 'jpeg';
+        if (mode === 'jpeg') {
+          context.globalCompositeOperation = 'destination-over';
+          context.fillStyle = '#ffffff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.globalCompositeOperation = 'source-over';
+        }
+      }
+
+      const dataUrl = mode === 'png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality);
       if (dataUrl.length <= MAX_BACKGROUND_DATA_URL) return dataUrl;
 
       maxEdge = Math.round(maxEdge * 0.7);
