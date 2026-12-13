@@ -899,6 +899,7 @@ export function CardVisualEditor({
     if (locked.includes(id)) return;
     if (toolMode !== 'select') return;
     event.stopPropagation();
+    captureViewport(event);
     const expandedSelection = selectionForObject(id);
     if (!selectedIds.includes(id)) setSelectedIds(expandedSelection);
     const moverIds = selectedIds.includes(id) ? selectedIds : expandedSelection;
@@ -1392,8 +1393,7 @@ export function CardVisualEditor({
     if (bestId && bestDist <= 3) commitUpdate({ strokes: strokes.filter((s) => s.id !== bestId) });
   };
 
-  const onViewportPointerDownCapture = (event: ReactPointerEvent) => {
-    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  const captureViewport = (event: ReactPointerEvent) => {
     try {
       viewportRef.current?.setPointerCapture(event.pointerId);
     } catch {
@@ -1401,11 +1401,19 @@ export function CardVisualEditor({
     }
   };
 
+  const onViewportPointerDownCapture = (event: ReactPointerEvent) => {
+    // Hanya mencatat penunjuk untuk pinch. Penangkapan pointer sengaja TIDAK
+    // dilakukan di sini: menangkap semua sentuhan membuat klik tombol di
+    // dalam kanvas (zoom, checkbox, isian warna) tertelan dan tidak berfungsi.
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  };
+
   const onViewportPointerDown = (event: ReactPointerEvent) => {
     if (pointersRef.current.size >= 2) return;
     if (toolMode === 'marquee') {
       const rect = viewportRef.current?.getBoundingClientRect();
       if (!rect) return;
+      captureViewport(event);
       setMarquee({
         startX: event.clientX - rect.left,
         startY: event.clientY - rect.top,
@@ -1417,6 +1425,7 @@ export function CardVisualEditor({
     if (toolMode === 'brush' || toolMode === 'pen') {
       const pt = screenToMm(event.clientX, event.clientY);
       if (pt) {
+        captureViewport(event);
         drawingRef.current = { points: [pt], anchor: JSON.stringify(template) };
         setLivePoints([pt]);
       }
@@ -1440,12 +1449,14 @@ export function CardVisualEditor({
           committed: false
         };
         setSelectedIds([`stroke:${hit.id}`]);
+        captureViewport(event);
         return;
       }
     }
     const target = event.target as HTMLElement;
     const isBackground = target === viewportRef.current || target.dataset.canvasBg !== undefined || target.closest?.('[data-canvas-bg]') !== null;
     if (isBackground && !dragRef.current) {
+      captureViewport(event);
       panDragRef.current = { startX: event.clientX, startY: event.clientY, origX: pan.x, origY: pan.y };
     }
   };
@@ -6844,6 +6855,7 @@ export function CardVisualEditor({
                     aria-label={`Simpul jalur ${nodeIdx + 1}`}
                     onPointerDown={(event) => {
                       event.stopPropagation();
+                      captureViewport(event);
                       setSelectedNodeIndex(nodeIdx);
                       setSelectedIds([`path:${selPathItem.id}`]);
                       nodeDragRef.current = {
@@ -6857,7 +6869,7 @@ export function CardVisualEditor({
                         committed: false
                       };
                     }}
-                    className={`absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border-2 ${
+                    className={`absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full ${
                       selectedNodeIndex === nodeIdx ? 'border-brand-600 bg-white' : 'border-brand-500 bg-brand-400'
                     }`}
                     style={{ left: pt.x * BASE, top: pt.y * BASE, zIndex: 45 }}
@@ -6892,6 +6904,7 @@ export function CardVisualEditor({
                           aria-label={handle.label}
                           onPointerDown={(event) => {
                             event.stopPropagation();
+                            captureViewport(event);
                             nodeDragRef.current = {
                               id: selPathItem.id,
                               index: selectedNodeIndex,
@@ -6904,7 +6917,7 @@ export function CardVisualEditor({
                               committed: false
                             };
                           }}
-                          className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border-2 border-amber-500 bg-amber-300"
+                          className="absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border-2 border-amber-500 bg-amber-300 shadow"
                           style={{ left: handle.x * BASE, top: handle.y * BASE, zIndex: 46 }}
                         />
                       ))}
