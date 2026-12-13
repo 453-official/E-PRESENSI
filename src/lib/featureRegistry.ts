@@ -42,6 +42,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'group-ungroup', phase: 1, title: 'Grup & lepas grup objek', status: 'tested', note: 'Ctrl+G / Ctrl+Shift+G; klik anggota memilih seluruh grup' },
   { id: 'student-group-picker-view', phase: 6, title: 'Tampilan kelompok siswa pada pemilih kartu', status: 'tested', note: 'Dropdown kelompok siswa + seksi kelompok yang bisa dilipat; anggota ganda tampil di tiap kelompoknya' },
   { id: 'student-group-layer-view', phase: 6, title: 'View kelompok siswa di dalam panel Layer editor', status: 'tested', note: 'Seksi Kelompok Siswa di panel Layer: pakai kelompok untuk cetak, anggota bisa dibuka' },
+  { id: 'group-text-variables', phase: 6, title: 'Teks kelompok pada kartu lewat variabel {group}', status: 'tested', note: '{group}/{groupName}, {groupDescription}, {groupCount} terisi otomatis per kelompok; nama/keterangan kelompok bisa diubah sekali untuk semua anggota' },
   { id: 'blend-modes-objects', phase: 2, title: 'Mode campuran (blend) objek ala Photopea/Figma', status: 'tested', note: 'Multiply s/d Luminosity untuk foto, teks bebas, bentuk, gambar, jalur' },
   { id: 'page-thumbnails', phase: 8, title: 'Thumbnail halaman Depan/Belakang di header editor', status: 'passed', note: 'Klik thumbnail untuk pindah halaman; dialog cetak mengikuti sisi yang dipilih editor' },
   { id: 'bar-chart-element', phase: 3, title: 'Elemen diagram batang ala Visme/Piktochart', status: 'passed', note: 'Batang + sumbu + label terpilih sebagai satu kelompok dari tab Tambah' },

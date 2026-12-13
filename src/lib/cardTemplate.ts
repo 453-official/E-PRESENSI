@@ -3842,6 +3842,9 @@ export function cardTextVariables(input: {
   startTime?: string;
   endTime?: string;
   dateFormat?: CardDateFormat;
+  groupName?: string;
+  groupDescription?: string;
+  groupMemberCount?: number;
 }): Record<string, string> {
   const format = input.dateFormat ?? 'DD/MM/YYYY';
   const startDate = formatCardDate(input.startDate ?? '', format);
@@ -3861,7 +3864,12 @@ export function cardTextVariables(input: {
     endDate,
     end: endDate,
     startDateTime: withClock(startDate, input.startTime),
-    endDateTime: withClock(endDate, input.endTime)
+    endDateTime: withClock(endDate, input.endTime),
+    group: input.groupName?.trim() ? input.groupName : '-',
+    groupName: input.groupName?.trim() ? input.groupName : '-',
+    groupDescription: input.groupDescription?.trim() ? input.groupDescription : '-',
+    groupDesc: input.groupDescription?.trim() ? input.groupDescription : '-',
+    groupCount: String(input.groupMemberCount ?? 0)
   };
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -97,7 +97,7 @@ import {
   type CustomTextItem,
   type TextAlign
 } from '../../lib/cardTemplate';
-import { groupCodesByStudentGroup } from '../../lib/groups';
+import { groupCodesByStudentGroup, resolveStudentGroup } from '../../lib/groups';
 import { recordActivity } from '../../lib/audit';
 import { decodeTemplateShare, encodeTemplateShare } from '../../lib/templateShare';
 import {
@@ -116,7 +116,8 @@ import {
   getStudentGroups,
   getStudents,
   getTeachers,
-  removeGroupMember
+  removeGroupMember,
+  updateStudentGroup
 } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { formatDateTimeJakarta } from '../../lib/time';
@@ -456,7 +457,17 @@ export function QrCodesPage() {
     const student = data?.students.find((item) => item.id === code.student_id);
     if (!student) return [];
     const classNameLabel = data?.classes.find((item) => item.id === student.class_id)?.name ?? '';
-    return [{ student, qr: code, classNameLabel }];
+    const grp = resolveStudentGroup(student.id, data?.groups ?? [], data?.members ?? [], activeGroupId);
+    return [
+      {
+        student,
+        qr: code,
+        classNameLabel,
+        groupName: grp?.name,
+        groupDescription: grp?.description,
+        groupMemberCount: grp?.memberCount
+      }
+    ];
   });
 
   const sampleItem: CardPrintItem | null =
@@ -473,7 +484,10 @@ export function QrCodesPage() {
           is_active: true,
           issued_at: new Date().toISOString()
         } as unknown as QrCodeRow,
-        classNameLabel: data?.classes.find((item) => item.id === student.class_id)?.name ?? ''
+        classNameLabel: data?.classes.find((item) => item.id === student.class_id)?.name ?? '',
+        groupName: resolveStudentGroup(student.id, data?.groups ?? [], data?.members ?? [], activeGroupId)?.name,
+        groupDescription: resolveStudentGroup(student.id, data?.groups ?? [], data?.members ?? [], activeGroupId)?.description,
+        groupMemberCount: resolveStudentGroup(student.id, data?.groups ?? [], data?.members ?? [], activeGroupId)?.memberCount
       } satisfies CardPrintItem;
     })();
 
@@ -770,6 +784,25 @@ export function QrCodesPage() {
       await createStudentGroup({ name, description: groupDesc.trim() });
       setGroupName('');
       setGroupDesc('');
+      reload();
+    } catch (caught) {
+      setGroupError(errorMessage(caught));
+    } finally {
+      setGroupBusy(false);
+    }
+  };
+
+  /** Simpan nama/keterangan kelompok sekali untuk semua kartu anggotanya (variabel {group}). */
+  const saveGroupEdit = async (event: FormEvent<HTMLFormElement>, groupId: string) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const name = String(data.get('group-name') ?? '').trim();
+    const description = String(data.get('group-desc') ?? '').trim();
+    if (!name) return;
+    setGroupError(null);
+    setGroupBusy(true);
+    try {
+      await updateStudentGroup(groupId, { name, description });
       reload();
     } catch (caught) {
       setGroupError(errorMessage(caught));
@@ -1765,6 +1798,30 @@ export function QrCodesPage() {
                       </div>
                       {managing && (
                         <div className="mt-3 border-t border-slate-100 pt-3">
+                          <form
+                            className="mb-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+                            onSubmit={(event) => void saveGroupEdit(event, group.id)}
+                          >
+                            <TextInput
+                              key={`name:${group.id}:${group.name}`}
+                              name="group-name"
+                              defaultValue={group.name}
+                              placeholder="Nama kelompok"
+                              aria-label="Nama kelompok"
+                              maxLength={60}
+                            />
+                            <TextInput
+                              key={`desc:${group.id}:${group.description}`}
+                              name="group-desc"
+                              defaultValue={group.description}
+                              placeholder="Keterangan kelompok (untuk {groupDescription})"
+                              aria-label="Keterangan kelompok"
+                              maxLength={120}
+                            />
+                            <Button type="submit" variant="secondary" loading={groupBusy}>
+                              Simpan nama
+                            </Button>
+                          </form>
                           <TextInput
                             value={memberSearch}
                             onChange={(event) => setMemberSearch(event.target.value)}
@@ -2307,13 +2364,13 @@ export function QrCodesPage() {
                   onToggle={() => setOpenSection(openSection === 'teks' ? '' : 'teks')}
                 >
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Teks nama sekolah" hint="Variabel: {school}, {date}, {startDate}, {endDate}">
+                  <Field label="Teks nama sekolah" hint="Variabel: {school}, {date}, {startDate}, {endDate}, {group}">
                     <TextInput
                       value={template.schoolNameText}
                       onChange={(event) => update({ schoolNameText: event.target.value })}
                     />
                   </Field>
-                  <Field label="Judul kartu" hint="Variabel: {school}, {name}, {class}, {startDate}, {endDate}">
+                  <Field label="Judul kartu" hint="Variabel: {school}, {name}, {class}, {group}, {startDate}, {endDate}">
                     <TextInput value={template.titleText} onChange={(event) => update({ titleText: event.target.value })} />
                   </Field>
                   <Field label="Teks bawah kartu" hint="Variabel: {date}, {startDate}, {endDate}">
@@ -2884,7 +2941,7 @@ export function QrCodesPage() {
                     </Field>
                     <Field
                       label="Paragraf belakang"
-                      hint="Variabel: {school}, {name}, {nis}, {nisn}, {class}, {startDate}, {endDate}."
+                      hint="Variabel: {school}, {name}, {nis}, {nisn}, {class}, {group}, {groupDescription}, {groupCount}, {startDate}, {endDate}."
                     >
                       <TextInput
                         value={template.backBodyText}
@@ -3403,6 +3460,9 @@ export function QrCodesPage() {
                             student={item.student}
                             qr={item.qr}
                             classNameLabel={item.classNameLabel}
+                            groupName={item.groupName}
+                            groupDescription={item.groupDescription}
+                            groupMemberCount={item.groupMemberCount}
                             template={template}
                             schoolName={schoolName}
                             logoUrl={logoUrl}
@@ -3412,6 +3472,9 @@ export function QrCodesPage() {
                             student={item.student}
                             qr={item.qr}
                             classNameLabel={item.classNameLabel}
+                            groupName={item.groupName}
+                            groupDescription={item.groupDescription}
+                            groupMemberCount={item.groupMemberCount}
                             template={template}
                             schoolName={schoolName}
                             logoUrl={logoUrl}

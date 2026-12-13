@@ -1591,3 +1591,26 @@ describe('skala piksel pratinjau cetak (zoom kanvas tidak bocor)', () => {
     expect(previewPixelScale(0, 210)).toBe(1);
   });
 });
+
+
+describe('variabel teks kelompok pada kartu', () => {
+  it('{group} dan turunannya terisi dari kelompok siswa', () => {
+    const vars = cardTextVariables({
+      schoolName: 'SMP',
+      student,
+      groupName: 'OSIS',
+      groupDescription: 'Organisasi siswa',
+      groupMemberCount: 32
+    });
+    expect(vars.group).toBe('OSIS');
+    expect(vars.groupName).toBe('OSIS');
+    expect(vars.groupDescription).toBe('Organisasi siswa');
+    expect(vars.groupCount).toBe('32');
+  });
+
+  it('tanpa kelompok menjadi tanda - dan jumlah 0', () => {
+    const vars = cardTextVariables({ schoolName: 'SMP', student });
+    expect(vars.group).toBe('-');
+    expect(vars.groupCount).toBe('0');
+  });
+});

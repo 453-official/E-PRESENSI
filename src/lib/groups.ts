@@ -70,3 +70,35 @@ export function groupCodesByStudentGroup(
 
   return [...sections.filter((section) => section.items.length > 0), ...(ungrouped.items.length ? [ungrouped] : [])];
 }
+
+export interface ResolvedStudentGroup {
+  id: string;
+  name: string;
+  description: string;
+  memberCount: number;
+}
+
+/**
+ * Kelompok efektif seorang siswa untuk teks kartu: kelompok aktif yang
+ * sedang dicetak bila siswa anggotanya, selain itu kelompok pertamanya
+ * (urutan daftar kelompok). Mengembalikan null bila siswa tak berkelompok.
+ */
+export function resolveStudentGroup(
+  studentId: string,
+  groups: readonly StudentGroupRow[],
+  members: readonly StudentGroupMemberRow[],
+  activeGroupId?: string | null
+): ResolvedStudentGroup | null {
+  const owned = new Set(members.filter((m) => m.student_id === studentId).map((m) => m.group_id));
+  if (owned.size === 0) return null;
+  const chosen =
+    (activeGroupId && owned.has(activeGroupId) ? groups.find((g) => g.id === activeGroupId) : undefined) ??
+    groups.find((g) => owned.has(g.id));
+  if (!chosen) return null;
+  return {
+    id: chosen.id,
+    name: chosen.name,
+    description: chosen.description,
+    memberCount: members.filter((m) => m.group_id === chosen.id).length
+  };
+}

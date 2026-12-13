@@ -15,13 +15,16 @@ interface StudentCardBackProps {
   student: Student;
   qr: QrCodeRow;
   classNameLabel: string;
+  groupName?: string;
+  groupDescription?: string;
+  groupMemberCount?: number;
   template: CardTemplate;
   schoolName: string;
   logoUrl: string | null;
 }
 
 /** Sisi belakang kartu: identitas sekolah, teks penjelasan, dan identitas siswa. */
-export function StudentCardBack({ student, qr, classNameLabel, template, schoolName, logoUrl }: StudentCardBackProps) {
+export function StudentCardBack({ student, qr, classNameLabel, groupName, groupDescription, groupMemberCount, template, schoolName, logoUrl }: StudentCardBackProps) {
   const { widthMm, heightMm } = cardDimensions(template);
   const variables = cardTextVariables({
     schoolName,
@@ -29,7 +32,12 @@ export function StudentCardBack({ student, qr, classNameLabel, template, schoolN
     classNameLabel,
     startDate: template.startDate,
     endDate: template.endDate,
-    dateFormat: template.dateFormat
+    startTime: template.startTime,
+    endTime: template.endTime,
+    dateFormat: template.dateFormat,
+    groupName,
+    groupDescription,
+    groupMemberCount
   });
   const background =
     template.backBackgroundStyle === 'gradient'

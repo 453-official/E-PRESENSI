@@ -35,6 +35,10 @@ export interface CardPrintItem {
   student: Student;
   qr: QrCodeRow;
   classNameLabel: string;
+  /** Kelompok siswa efektif untuk variabel {group} pada teks kartu. */
+  groupName?: string;
+  groupDescription?: string;
+  groupMemberCount?: number;
 }
 
 interface StudentCardProps extends CardPrintItem {
@@ -77,7 +81,7 @@ function cardPatternStyle(pattern: string, color: string): Record<string, string
 }
 
 /** Satu kartu siswa. Semua ukuran memakai mm agar hasil cetak sesuai pengaturan. */
-export function StudentCard({ student, qr, classNameLabel, template, schoolName, logoUrl }: StudentCardProps) {
+export function StudentCard({ student, qr, classNameLabel, groupName, groupDescription, groupMemberCount, template, schoolName, logoUrl }: StudentCardProps) {
   const { widthMm, heightMm } = cardDimensions(template);
   const variables = cardTextVariables({
     schoolName,
@@ -85,7 +89,12 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
     classNameLabel,
     startDate: template.startDate,
     endDate: template.endDate,
-    dateFormat: template.dateFormat
+    startTime: template.startTime,
+    endTime: template.endTime,
+    dateFormat: template.dateFormat,
+    groupName,
+    groupDescription,
+    groupMemberCount
   });
   const photoUrl = studentPhotoUrl(student.photo_path);
   const photoInitials =

@@ -4556,7 +4556,7 @@ export function CardVisualEditor({
           onChange={(event) => commitUpdate({ backTitleText: event.target.value })}
         />
       </Field>
-      <Field label="Paragraf belakang" hint="Variabel: {school}, {name}, {nis}, {nisn}, {class}, {startDate}, {endDate}.">
+      <Field label="Paragraf belakang" hint="Variabel: {school}, {name}, {nis}, {nisn}, {class}, {group}, {groupDescription}, {groupCount}, {startDate}, {endDate}.">
         <TextInput
           value={template.backBodyText}
           onChange={(event) => commitUpdate({ backBodyText: event.target.value })}

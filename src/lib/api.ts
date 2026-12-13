@@ -153,6 +153,15 @@ export async function createStudentGroup(input: {
   );
 }
 
+export async function updateStudentGroup(
+  id: string,
+  input: { name?: string; description?: string }
+): Promise<StudentGroupRow> {
+  return unwrap<StudentGroupRow>(
+    requireSupabase().from('student_groups').update(input).eq('id', id).select('*').single()
+  );
+}
+
 export async function deleteStudentGroup(id: string): Promise<void> {
   const { error } = await requireSupabase().from('student_groups').delete().eq('id', id);
   if (error) throw new Error(errorMessage(error));

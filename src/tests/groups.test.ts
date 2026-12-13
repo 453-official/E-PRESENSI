@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_GROUP_KEY, groupActivityParticipants, groupCodesByStudentGroup } from '../lib/groups';
+import { NO_GROUP_KEY, groupActivityParticipants, groupCodesByStudentGroup, resolveStudentGroup } from '../lib/groups';
 import type { ActivityParticipant, QrCodeRow, StudentGroupMemberRow, StudentGroupRow } from '../lib/types';
 
 const participant = (id: string, groupName: string): ActivityParticipant =>
@@ -55,5 +55,17 @@ describe('kelompok kegiatan & kelompok siswa', () => {
     expect(sections[1].items.map((c) => c.id)).toEqual(['c2', 'c3']);
     expect(sections[2].items.map((c) => c.id)).toEqual(['c4']);
     expect(sections[2].key).toBe(NO_GROUP_KEY);
+  });
+});
+
+describe('resolveStudentGroup untuk variabel {group}', () => {
+  const groups = [group('g1', 'OSIS'), group('g2', 'Paskibra')];
+  const members = [member('g1', 's1'), member('g1', 's2'), member('g2', 's2')];
+
+  it('memakai kelompok aktif bila siswa anggota, selain itu kelompok pertama', () => {
+    expect(resolveStudentGroup('s2', groups, members, 'g2')).toMatchObject({ id: 'g2', name: 'Paskibra', memberCount: 1 });
+    expect(resolveStudentGroup('s2', groups, members, null)).toMatchObject({ name: 'OSIS', memberCount: 2 });
+    expect(resolveStudentGroup('s1', groups, members, 'g2')).toMatchObject({ name: 'OSIS' });
+    expect(resolveStudentGroup('s9', groups, members, 'g1')).toBeNull();
   });
 });

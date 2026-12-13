@@ -106,6 +106,9 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
                     student={item.student}
                     qr={item.qr}
                     classNameLabel={item.classNameLabel}
+                    groupName={item.groupName}
+                    groupDescription={item.groupDescription}
+                    groupMemberCount={item.groupMemberCount}
                     template={template}
                     schoolName={schoolName}
                     logoUrl={logoUrl}
@@ -115,6 +118,9 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
                     student={item.student}
                     qr={item.qr}
                     classNameLabel={item.classNameLabel}
+                    groupName={item.groupName}
+                    groupDescription={item.groupDescription}
+                    groupMemberCount={item.groupMemberCount}
                     template={template}
                     schoolName={schoolName}
                     logoUrl={logoUrl}
