@@ -99,6 +99,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'staff-categories-access', phase: 8, title: 'Kategori akun guru/tendik & menu per akses', status: 'tested', note: 'profiles.staff_category + extra_duties; Studio selalu tampil untuk staf berakses admin' },
   { id: 'portal-auto-session', phase: 8, title: 'Masuk otomatis dari portal (SSO tanpa login ulang)', status: 'implemented', note: 'Fungsi portal-session + klien; aktif setelah fungsi ter-deploy' },
   { id: 'super-admin-role', phase: 8, title: 'Super Administrator vs Administrator biasa', status: 'tested', note: 'Super: semua modul + Pengaturan; Admin biasa: operasional tanpa Pengaturan; penjagaan RLS + trigger' },
+  { id: 'siproks-programs', phase: 6, title: 'SIPROKS: program kerja & laporan realisasi', status: 'tested', note: 'Anggaran rencana/realisasi + serapan; RLS admin/teacher' },
   { id: 'haptic-feedback', phase: 8, title: 'Umpan balik getar (haptic) scan', status: 'tested', note: 'Pola sukses/duplikat/geofence/galat/antrean' },
   { id: 'offline-queue-badge', phase: 6, title: 'Badge antrean offline di navigasi guru', status: 'tested', note: 'Sinkronisasi menampilkan jumlah menunggu' },
   { id: 'dynamic-fields', phase: 6, title: 'Field dinamis pada kartu & sertifikat', status: 'passed' },
