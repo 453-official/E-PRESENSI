@@ -1252,6 +1252,36 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     };
   }
 
+  // Perbaikan data lama: tinggi area teks yang lebih kecil dari satu baris
+  // hurufnya membuat huruf terpotong; naikkan ke minimum satu baris penuh.
+  {
+    const baseTitle = numberIn(value.titleFontSize, 7, 22, DEFAULT_CARD_TEMPLATE.titleFontSize);
+    const baseName = numberIn(value.nameFontSize, 9, 28, DEFAULT_CARD_TEMPLATE.nameFontSize);
+    const baseDetail = numberIn(value.detailFontSize, 7, 18, DEFAULT_CARD_TEMPLATE.detailFontSize);
+    const baseByElement: Record<CardTextElement, number> = {
+      schoolName: baseDetail,
+      title: baseTitle,
+      name: baseName,
+      nis: baseDetail,
+      nisn: baseDetail,
+      className: baseDetail,
+      codeLabel: Math.max(7, baseDetail - 1),
+      payload: Math.max(6, baseDetail - 3),
+      footer: Math.max(7, baseDetail - 1),
+      extra1: baseDetail,
+      extra2: baseDetail,
+      extra3: baseDetail
+    };
+    for (const { key } of CARD_TEXT_ELEMENTS) {
+      const st = textStyles[key];
+      if (st.heightMm && st.heightMm > 0) {
+        const fontPx = st.fontSize > 0 ? st.fontSize : baseByElement[key];
+        const minHeightMm = (fontPx * st.lineHeight) / 3.779527559;
+        if (st.heightMm < minHeightMm) st.heightMm = Math.round(minHeightMm * 10) / 10;
+      }
+    }
+  }
+
   const rawCustom = Array.isArray((value as any).customTexts) ? ((value as any).customTexts as any[]) : [];
   const customTexts: CustomTextItem[] = rawCustom.slice(0, 30).map((c, i) => ({
     id: typeof c?.id === 'string' && c.id ? c.id.slice(0, 60) : `ct-${i}-${Date.now()}`,
@@ -1283,6 +1313,12 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     z: numberIn(c?.z, -1000, 1000, 50),
     groupId: typeof c?.groupId === 'string' && c.groupId ? c.groupId.slice(0, 60) : undefined,
   }));
+  for (const ct of customTexts) {
+    if (ct.heightMm && ct.heightMm > 0) {
+      const minHeightMm = (ct.fontSize * 1.2) / 3.779527559;
+      if (ct.heightMm < minHeightMm) ct.heightMm = Math.round(minHeightMm * 10) / 10;
+    }
+  }
 
   return {
     version: 1,

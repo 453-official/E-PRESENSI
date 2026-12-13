@@ -1028,16 +1028,16 @@ export function CardVisualEditor({
         update({ logoWidthMm: clamp(snapMm(drag.origPhotoW + dxMm), 3, 25) });
       } else if (drag.kind === 'custom') {
         const rect = drag.origRect;
-        const scale = rect && rect.w > 10 && rect.h > 4
-          ? clamp(Math.max((rect.w + dxPx) / rect.w, (rect.h + dyPx) / rect.h), 0.2, 4)
-          : 1;
+        // Skala mengikuti lebar kotak (seretan horizontal); gerakan vertikal
+        // jari tidak boleh mengecilkan tinggi hingga huruf terpotong.
+        const scale = rect && rect.w > 10 ? clamp((rect.w + dxPx) / rect.w, 0.2, 4) : 1;
         update(
           patchCustom(id.slice('custom:'.length), {
             fontSize: clamp(Math.round(drag.origFontSize * scale), 6, 72),
             ...(rect
               ? {
                   widthMm: clamp(snapMm((rect.w / BASE) * scale), 2, 180),
-                  heightMm: clamp(snapMm((rect.h / BASE) * scale), 1, 180)
+                  heightMm: clamp(snapMm((Math.max(rect.h, drag.origFontSize * 1.2) / BASE) * scale), 1, 180)
                 }
               : {})
           })
@@ -1073,16 +1073,15 @@ export function CardVisualEditor({
         );
       } else {
         const rect = drag.origRect;
-        const scale = rect && rect.w > 10 && rect.h > 4
-          ? clamp(Math.max((rect.w + dxPx) / rect.w, (rect.h + dyPx) / rect.h), 0.2, 4)
-          : 1;
+        const scale = rect && rect.w > 10 ? clamp((rect.w + dxPx) / rect.w, 0.2, 4) : 1;
+        const lineHeightPx = drag.origFontSize * (template.textStyles[id as CardTextElement]?.lineHeight ?? 1.2);
         update(
           patchTextStyle(id as CardTextElement, {
             fontSize: clamp(Math.round(drag.origFontSize * scale), 5, 72),
             ...(rect
               ? {
                   widthMm: clamp(snapMm((rect.w / BASE) * scale), 2, 180),
-                  heightMm: clamp(snapMm((rect.h / BASE) * scale), 1, 180)
+                  heightMm: clamp(snapMm((Math.max(rect.h, lineHeightPx) / BASE) * scale), 1, 180)
                 }
               : {})
           })

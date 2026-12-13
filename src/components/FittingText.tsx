@@ -76,9 +76,21 @@ export function FittingText({
 
     const hardFloor = 2; // Rela sangat kecil daripada memotong huruf pada kartu ekstrem.
     const widest = Math.max(8, box.clientWidth);
-    const fits = () =>
-      element.scrollHeight <= limitHeight + 1 &&
-      (wrap ? element.scrollWidth <= widest + 1 : element.scrollWidth <= widest + 1);
+    const fits = () => {
+      let neededHeight = element.scrollHeight;
+      if (rotation === 0) {
+        // Tinggi tinta huruf bisa lebih besar dari kotak garis (line-height
+        // kecil / font display); ikut diukur agar huruf tidak terpotong.
+        try {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          neededHeight = Math.max(neededHeight, range.getBoundingClientRect().height);
+        } catch {
+          // abaikan, memakai scrollHeight saja
+        }
+      }
+      return neededHeight <= limitHeight + 1 && element.scrollWidth <= widest + 1;
+    };
 
     let candidate = Math.max(hardFloor, base);
     element.style.fontSize = `${candidate}px`;
@@ -100,7 +112,8 @@ export function FittingText({
     limitHeight,
     boxWidthMm,
     minSize,
-    wrap
+    wrap,
+    rotation
   ]);
 
   const hasTransform = rotation !== 0 || offsetXmm !== 0 || offsetYmm !== 0;
@@ -113,7 +126,7 @@ export function FittingText({
         height: `${limitHeight}px`,
         maxWidth: hasBox ? undefined : '100%',
         minWidth: 0,
-        overflow: 'hidden',
+        overflow: 'visible',
         position: 'relative',
         marginLeft: hasBox && textAlign === 'right' ? 'auto' : undefined,
         marginInline: hasBox && textAlign === 'center' ? 'auto' : undefined

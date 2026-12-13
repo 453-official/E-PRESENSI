@@ -1429,3 +1429,33 @@ describe('margin cetak per sisi, header, footer, sudut', () => {
     expect(normalizeCardTemplate({}).pageMarginTopMm).toBe(0);
   });
 });
+
+
+describe('perbaikan huruf terpotong: tinggi area minimum satu baris', () => {
+  it('tinggi area teks bawaan yang terlalu kecil dinaikkan normalizer', () => {
+    const tpl = normalizeCardTemplate({
+      titleFontSize: 11,
+      textStyles: { title: { fontSize: 20, lineHeight: 1.2, heightMm: 1 } } as never
+    });
+    // 20px * 1.2 / 3.7795 = 6,35 mm
+    expect(tpl.textStyles.title.heightMm).toBeGreaterThanOrEqual(6.3);
+    const fine = normalizeCardTemplate({
+      textStyles: { title: { fontSize: 20, lineHeight: 1.2, heightMm: 10 } } as never
+    });
+    expect(fine.textStyles.title.heightMm).toBe(10);
+  });
+
+  it('tinggi kotak teks bebas yang terlalu kecil dinaikkan normalizer', () => {
+    const tpl = normalizeCardTemplate({
+      customTexts: [
+        {
+          id: 'ct-x', text: 'Halo', font: 'sans', customFont: '', color: '#111111',
+          fontSize: 16, rotation: 0, align: 'left', x: 1, y: 1,
+          bold: false, italic: false, visible: true, heightMm: 1
+        }
+      ] as never
+    });
+    // 16px * 1.2 / 3.7795 = 5,08 mm
+    expect(tpl.customTexts[0].heightMm).toBeGreaterThanOrEqual(5);
+  });
+});
