@@ -75,7 +75,18 @@ export type CardFont =
   | 'jakarta'
   | 'nunitoSans'
   | 'custom';
-export type PageFormat = 'A4' | 'F4' | 'Letter';
+export type PageFormat = 'A3' | 'A4' | 'A5' | 'A6' | 'B4' | 'B5' | 'F4' | 'Letter' | 'Legal';
+
+export type PaperType = 'hvs' | 'art_paper' | 'glossy' | 'sticker' | 'karton' | 'lainnya';
+
+export const PAPER_TYPES: Record<PaperType, string> = {
+  hvs: 'HVS',
+  art_paper: 'Art Paper',
+  glossy: 'Glossy',
+  sticker: 'Stiker',
+  karton: 'Karton',
+  lainnya: 'Lainnya'
+};
 export type PageOrientation = 'portrait' | 'landscape';
 export type QrErrorCorrection = 'L' | 'M' | 'Q' | 'H';
 export type PhotoShape = 'rounded' | 'circle' | 'square' | 'arch' | 'hexagon' | 'diamond';
@@ -264,6 +275,7 @@ export interface CardTemplate {
   qrLogoEnabled?: boolean;
   codeSizing: CodeSizing;
   pageFormat: PageFormat;
+  paperType?: PaperType;
   pageOrientation: PageOrientation;
   cardsPerPage: number;
   cardsPerPageAuto: boolean;
@@ -422,6 +434,10 @@ export interface TextStyle {
   lineHeight: number;
   uppercase: boolean;
   underline: boolean;
+  /** Lebar area teks dalam mm; 0/tidak ada = selebar blok bawaannya. Teks mengecil/membungkus di dalamnya, kelebihan dipotong batas kartu. */
+  widthMm?: number;
+  /** Tinggi area teks dalam mm; 0/tidak ada = tinggi blok bawaannya. */
+  heightMm?: number;
 }
 
 export interface CustomTextItem {
@@ -451,6 +467,10 @@ export interface CustomTextItem {
   outlineWidth?: number;
   outlineColor?: string;
   bgColor?: string;
+  /** Lebar kotak teks bebas (mm); 0/tidak ada = sampai tepi kanan kartu. */
+  widthMm?: number;
+  /** Tinggi kotak teks bebas (mm); 0/tidak ada = tinggi isi teks. Kelebihan dipotong rapi. */
+  heightMm?: number;
 }
 
 export const CARD_TEXT_ELEMENTS: { key: CardTextElement; label: string }[] = [
@@ -478,9 +498,15 @@ export const CARD_DATE_FORMATS: { value: CardDateFormat; label: string; example:
 ];
 
 export const PAGE_FORMATS: Record<PageFormat, { label: string; widthMm: number; heightMm: number }> = {
+  A3: { label: 'A3 (297 × 420 mm)', widthMm: 297, heightMm: 420 },
   A4: { label: 'A4 (210 × 297 mm)', widthMm: 210, heightMm: 297 },
+  A5: { label: 'A5 (148 × 210 mm)', widthMm: 148, heightMm: 210 },
+  A6: { label: 'A6 (105 × 148 mm)', widthMm: 105, heightMm: 148 },
+  B4: { label: 'B4 (257 × 364 mm)', widthMm: 257, heightMm: 364 },
+  B5: { label: 'B5 (176 × 250 mm)', widthMm: 176, heightMm: 250 },
   F4: { label: 'F4 / Folio (216 × 330 mm)', widthMm: 216, heightMm: 330 },
-  Letter: { label: 'Letter (216 × 279 mm)', widthMm: 216, heightMm: 279 }
+  Letter: { label: 'Letter (216 × 279 mm)', widthMm: 216, heightMm: 279 },
+  Legal: { label: 'Legal (216 × 356 mm)', widthMm: 216, heightMm: 356 }
 };
 
 export const CARD_PER_PAGE_OPTIONS = [1, 2, 3, 4, 6, 8, 9, 12, 16, 20, 24] as const;
@@ -607,13 +633,14 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   qrLogoEnabled: false,
   codeSizing: 'auto',
   pageFormat: 'A4',
+  paperType: 'hvs',
   pageOrientation: 'portrait',
   cardsPerPage: 4,
   cardsPerPageAuto: true,
-  pageMarginMm: 10,
+  pageMarginMm: 0,
   bleedMm: 0,
   safeAreaMm: 0,
-  gapMm: 5,
+  gapMm: 0,
   cutMarks: true,
   showPhoto: false,
   photoShape: 'rounded',
@@ -1162,7 +1189,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     'id-card'
   );
   const preset = sizes === 'custom' ? null : CARD_SIZE_PRESETS[sizes];
-  const pageSize = oneOf(value.pageFormat, ['A4', 'F4', 'Letter'] as const, 'A4');
+  const pageSize = oneOf(value.pageFormat, Object.keys(PAGE_FORMATS) as PageFormat[], 'A4');
   const globalFont = oneOf(value.fontFamily, Object.keys(CARD_FONTS) as CardFont[], 'sans');
   const globalCustom = fontStackOr(value.customFontStack, DEFAULT_CUSTOM_FONT_STACK);
   const globalAccent = colorOr(value.accentColor, DEFAULT_CARD_TEMPLATE.accentColor);
@@ -1200,6 +1227,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
       italic: boolOr(sv.italic, sb.italic),
       letterSpacing: numberIn(sv.letterSpacing, 0, 0.5, sb.letterSpacing),
       lineHeight: numberIn(sv.lineHeight, 0.8, 2.5, sb.lineHeight),
+      widthMm: numberIn(sv.widthMm, 0, 180, sb.widthMm ?? 0),
+      heightMm: numberIn(sv.heightMm, 0, 180, sb.heightMm ?? 0),
       uppercase: boolOr(sv.uppercase, sb.uppercase),
       underline: boolOr(sv.underline, sb.underline),
     };
@@ -1231,6 +1260,8 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     outlineWidth: numberIn(c?.outlineWidth, 0, 6, 0),
     outlineColor: colorOr(c?.outlineColor, '#000000'),
     bgColor: typeof c?.bgColor === 'string' && /^#[0-9a-f]{6}$/i.test(c.bgColor) ? c.bgColor : undefined,
+    widthMm: numberIn(c?.widthMm, 0, 180, 0),
+    heightMm: numberIn(c?.heightMm, 0, 180, 0),
     z: numberIn(c?.z, -1000, 1000, 50),
     groupId: typeof c?.groupId === 'string' && c.groupId ? c.groupId.slice(0, 60) : undefined,
   }));
@@ -1310,6 +1341,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     qrLogoEnabled: boolOr(value.qrLogoEnabled, false),
     codeSizing: oneOf(value.codeSizing, ['auto', 'fixed'] as const, 'auto'),
     pageFormat: pageSize,
+    paperType: oneOf(value.paperType, ['hvs', 'art_paper', 'glossy', 'sticker', 'karton', 'lainnya'] as const, 'hvs'),
     pageOrientation: oneOf(value.pageOrientation, ['portrait', 'landscape'] as const, 'portrait'),
     cardsPerPage: numberIn(value.cardsPerPage, 1, 24, DEFAULT_CARD_TEMPLATE.cardsPerPage),
     cardsPerPageAuto:
@@ -1826,10 +1858,6 @@ export function cardPrintWarnings(
   if (template.showCode && contrastRatio(template.qrColor, template.qrBackgroundColor) < 3) {
     warnings.push('Kontras QR terhadap latarnya rendah (di bawah 3:1) — berisiko tidak terbaca pemindai.');
   }
-  if (template.pageMarginMm < 4) {
-    warnings.push('Margin halaman sangat kecil (di bawah 4 mm) — berisiko terpotong printer.');
-  }
-
   const neededWidth = (dims.widthMm / 25.4) * 150;
   if (template.backgroundStyle === 'image' && background?.front && background.front.width < neededWidth * 0.75) {
     warnings.push('Gambar latar depan beresolusi rendah untuk ukuran kartu ini (disarankan minimal 150 DPI).');

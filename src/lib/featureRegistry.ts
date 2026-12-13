@@ -114,9 +114,11 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'certificate-automation', phase: 6, title: 'Otomatisasi sertifikat/piagam massal', status: 'passed' },
 
   // Fase 7 — Print production
-  { id: 'print-imposition-basic', phase: 7, title: 'Imposition dasar (kartu per halaman, bolak-balik)', status: 'passed' },
+  { id: 'print-imposition-basic', phase: 7, title: 'Imposition dasar (kartu per halaman, bolak-balik)', status: 'passed', note: 'Kertas A3–Legal/B4/B5; margin & jarak dapat 0 (halaman penuh)' },
   { id: 'pdf-export', phase: 7, title: 'Ekspor PDF siap cetak', status: 'tested', note: 'jsPDF dimuat malas; halaman cetak dirender JPEG 3x' },
-  { id: 'print-validation', phase: 7, title: 'Validasi pra-cetak (resolusi, overflow, terbaca QR)', status: 'tested', note: 'Di pengaturan cetak: overflow, QR kecil/kontras, font, resolusi, margin' },
+  { id: 'print-validation', phase: 7, title: 'Validasi pra-cetak (resolusi, overflow, terbaca QR)', status: 'tested', note: 'Di pengaturan cetak: overflow, QR kecil/kontras, font, resolusi' },
+  { id: 'full-page-image-print', phase: 7, title: 'Cetak gambar halaman penuh (margin/jarak 0, banyak ukuran & jenis kertas)', status: 'tested', note: 'Dialog cetak: ukuran, jenis, margin, jarak + Maksimalkan halaman' },
+  { id: 'text-fit-area', phase: 1, title: 'Huruf menyesuaikan panjang teks & area teks bebas', status: 'tested', note: 'Lebar/tinggi area per teks; kelebihan terpotong di batas kartu' },
 
   // Fase 8 — Advanced workspace
   { id: 'workspace-menu-bar', phase: 8, title: 'Menu bar File/Edit/View/dst. & panel dockable', status: 'tested', note: 'Tombol Menu + panel vertikal (tanpa bilah geser) + Help/pencarian/mode fokus + panel auto-hide mobile; dockable panels belum; menu berlaku di kedua editor' },

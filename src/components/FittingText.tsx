@@ -21,11 +21,23 @@ interface FittingTextProps {
   lineHeight?: number;
   textTransform?: string;
   textDecoration?: string;
+  /** Lebar area teks yang ditentukan pengguna (mm). 0/tidak ada = selebar blok induk. */
+  boxWidthMm?: number;
+  /** Tinggi area teks yang ditentukan pengguna (mm). 0/tidak ada = maxHeight blok bawaan. */
+  boxHeightMm?: number;
+  /** false = satu baris; huruf mengecil sampai seluruh teks muat secara mendatar. */
+  wrap?: boolean;
 }
 
+const MM_TO_PX = 3.779527559;
+
 /**
- * Teks yang diperkecil dan dibungkus otomatis sampai muat di ruang yang tersedia.
- * Mendukung rotasi, perataan, geser posisi (offset mm), dan ukuran font kustom.
+ * Teks yang hurufnya menyesuaikan dengan panjang isi dan luas areanya:
+ * diukur terhadap lebar DAN tinggi areanya, lalu diperkecil bertahap sampai
+ * muat. Mode bungkus membungkus baris, mode satu baris mengecilkan huruf.
+ * Bila sampai batas terkecil tetap tidak muat, sisanya terpotong rapi di
+ * dalam areanya (dan di batas kartu oleh overflow induk) tanpa pernah
+ * menggeser tata letak kartu.
  */
 export function FittingText({
   text,
@@ -45,33 +57,68 @@ export function FittingText({
   dataObj,
   lineHeight,
   textTransform,
-  textDecoration
+  textDecoration,
+  boxWidthMm = 0,
+  boxHeightMm = 0,
+  wrap = true
 }: FittingTextProps) {
+  const wrapRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const base = sizeOverride > 0 ? sizeOverride : baseSize;
   const [size, setSize] = useState(base);
-  const limit = Math.max(6, maxHeight);
+  const limitHeight = Math.max(4, boxHeightMm > 0 ? boxHeightMm * MM_TO_PX : maxHeight);
+  const hasBox = boxWidthMm > 0;
 
   useLayoutEffect(() => {
     const element = innerRef.current;
-    if (!element) return;
+    const box = wrapRef.current;
+    if (!element || !box) return;
 
-    const smallest = Math.max(5, minSize);
     const hardFloor = 2; // Rela sangat kecil daripada memotong huruf pada kartu ekstrem.
-    let candidate = Math.max(smallest, base);
-    element.style.fontSize = `${candidate}px`;
+    const widest = Math.max(8, box.clientWidth);
+    const fits = () =>
+      element.scrollHeight <= limitHeight + 1 &&
+      (wrap ? element.scrollWidth <= widest + 1 : element.scrollWidth <= widest + 1);
 
-    while (element.scrollHeight > limit && candidate > hardFloor) {
+    let candidate = Math.max(hardFloor, base);
+    element.style.fontSize = `${candidate}px`;
+    while (!fits() && candidate > hardFloor) {
       candidate = Math.max(hardFloor, candidate - 0.5);
       element.style.fontSize = `${candidate}px`;
     }
     setSize(candidate);
-  }, [text, base, fontFamily, limit, minSize]);
+  }, [
+    text,
+    base,
+    fontFamily,
+    fontWeight,
+    italic,
+    letterSpacing,
+    lineHeight,
+    textTransform,
+    textDecoration,
+    limitHeight,
+    boxWidthMm,
+    minSize,
+    wrap
+  ]);
 
   const hasTransform = rotation !== 0 || offsetXmm !== 0 || offsetYmm !== 0;
 
   return (
-    <div style={{ width: '100%', height: `${limit}px`, overflow: 'visible', position: 'relative' }}>
+    <div
+      ref={wrapRef}
+      style={{
+        width: hasBox ? `${boxWidthMm}mm` : '100%',
+        height: `${limitHeight}px`,
+        maxWidth: hasBox ? undefined : '100%',
+        minWidth: 0,
+        overflow: 'hidden',
+        position: 'relative',
+        marginLeft: hasBox && textAlign === 'right' ? 'auto' : undefined,
+        marginInline: hasBox && textAlign === 'center' ? 'auto' : undefined
+      }}
+    >
       <div
         ref={innerRef}
         data-obj={dataObj}
@@ -86,9 +133,9 @@ export function FittingText({
           lineHeight: lineHeight ?? 1.2,
           textTransform,
           textDecoration,
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'anywhere',
-          wordBreak: 'break-word',
+          whiteSpace: wrap ? 'pre-wrap' : 'nowrap',
+          overflowWrap: wrap ? 'anywhere' : undefined,
+          wordBreak: wrap ? 'break-word' : undefined,
           transform: hasTransform ? `translate(${offsetXmm}mm, ${offsetYmm}mm) rotate(${rotation}deg)` : undefined,
           transformOrigin: textAlign === 'center' ? 'top center' : textAlign === 'right' ? 'top right' : 'top left'
         }}

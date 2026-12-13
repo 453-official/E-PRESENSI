@@ -16,6 +16,8 @@ import {
   cardTextVariables,
   effectiveCodeSize,
   effectiveGrid,
+  PAGE_FORMATS,
+  PAPER_TYPES,
   formatCardDate,
   isHorizontalCodePosition,
   resolveCodePosition,
@@ -777,8 +779,8 @@ describe('validasi pra-cetak', () => {
     ).join(' ');
     expect(lowContrast).toContain('Kontras QR');
 
-    const smallMargin = cardPrintWarnings(normalizeCardTemplate({ pageMarginMm: 2 })).join(' ');
-    expect(smallMargin).toContain('Margin halaman sangat kecil');
+    const zeroMargin = cardPrintWarnings(normalizeCardTemplate({ pageMarginMm: 0 })).join(' ');
+    expect(zeroMargin).not.toContain('Margin halaman');
   });
 
   it('memperingatkan resolusi latar rendah berdasarkan ukuran asli gambar', () => {
@@ -915,8 +917,15 @@ describe('cetak otomatis (audit)', () => {
   });
 
   it('grid otomatis memaksimalkan isi halaman A4 untuk kartu ID', () => {
+    // Bawaan cetak gambar: margin 0, jarak 0 -> seluruh A4 terpakai (2 × 5).
     const grid = effectiveGrid(normalizeCardTemplate({}));
-    expect(grid).toEqual({ columns: 2, rows: 4, count: 8 });
+    expect(grid).toEqual({ columns: 2, rows: 5, count: 10 });
+    // Margin/jarak lama tetap dihitung bila pengguna memilihnya.
+    expect(effectiveGrid(normalizeCardTemplate({ pageMarginMm: 10, gapMm: 5 }))).toEqual({
+      columns: 2,
+      rows: 4,
+      count: 8
+    });
   });
 });
 
@@ -1326,5 +1335,60 @@ describe('batch editor visual: foto, logo, waktu, mask', () => {
     expect(rotated.logoOffsetXmm).toBe(-1);
     expect(rotated.logoOffsetYmm).toBe(2);
     expect(rotated.logoRotation).toBe(90);
+  });
+});
+
+
+describe('cetak gambar penuh & area teks bebas', () => {
+  it('ukuran dan jenis kertas beragam serta aman dinormalisasi', () => {
+    expect(Object.keys(PAGE_FORMATS)).toEqual(expect.arrayContaining(['A3', 'A4', 'A5', 'A6', 'B4', 'B5', 'F4', 'Letter', 'Legal']));
+    expect(PAGE_FORMATS.A3).toMatchObject({ widthMm: 297, heightMm: 420 });
+    expect(PAGE_FORMATS.B5).toMatchObject({ widthMm: 176, heightMm: 250 });
+    expect(Object.keys(PAPER_TYPES)).toEqual(expect.arrayContaining(['hvs', 'art_paper', 'glossy', 'sticker', 'karton', 'lainnya']));
+    expect(normalizeCardTemplate({ paperType: 'sticker' }).paperType).toBe('sticker');
+    expect(normalizeCardTemplate({ paperType: 'kertas-ajaib' as never }).paperType).toBe('hvs');
+    expect(normalizeCardTemplate({ pageFormat: 'B5' }).pageFormat).toBe('B5');
+    expect(pageDimensions(normalizeCardTemplate({ pageFormat: 'A3', pageOrientation: 'landscape' }))).toEqual({ widthMm: 420, heightMm: 297 });
+  });
+
+  it('margin dan jarak bawaan 0 sehingga halaman maksimal', () => {
+    const full = normalizeCardTemplate({});
+    expect(full.pageMarginMm).toBe(0);
+    expect(full.gapMm).toBe(0);
+    const padded = normalizeCardTemplate({ pageMarginMm: 10, gapMm: 5 });
+    expect(effectiveGrid(full).count).toBeGreaterThan(effectiveGrid(padded).count);
+    expect(effectiveGrid(full)).toMatchObject({ columns: 2, rows: 5, count: 10 });
+  });
+
+  it('area teks per elemen dan teks bebas dinormalisasi dan dibatasi', () => {
+    const tpl = normalizeCardTemplate({
+      textStyles: {
+        name: { widthMm: 40, heightMm: 8 }
+      } as never,
+      customTexts: [
+        {
+          id: 'ct-area',
+          text: 'Halo',
+          font: 'sans',
+          customFont: '',
+          color: '#111111',
+          fontSize: 12,
+          rotation: 0,
+          align: 'left',
+          x: 2,
+          y: 2,
+          bold: false,
+          italic: false,
+          visible: true,
+          widthMm: 999,
+          heightMm: 7
+        }
+      ] as never
+    });
+    expect(tpl.textStyles.name.widthMm).toBe(40);
+    expect(tpl.textStyles.name.heightMm).toBe(8);
+    expect(tpl.customTexts[0].widthMm).toBe(180);
+    expect(tpl.customTexts[0].heightMm).toBe(7);
+    expect(normalizeCardTemplate({}).textStyles.name.widthMm).toBe(0);
   });
 });

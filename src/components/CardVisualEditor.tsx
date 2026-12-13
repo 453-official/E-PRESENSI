@@ -1959,7 +1959,12 @@ export function CardVisualEditor({
           {numberRow('Rotasi (°)', st.rotation, (v) => commitUpdate(patchTextStyle(id, { rotation: normalizeAngle(v) })), -180, 180)}
           {numberRow('Geser X (mm)', st.offsetX, (v) => commitUpdate(patchTextStyle(id, { offsetX: clamp(v, -80, 80) })), -80, 80, 0.5)}
           {numberRow('Geser Y (mm)', st.offsetY, (v) => commitUpdate(patchTextStyle(id, { offsetY: clamp(v, -80, 80) })), -80, 80, 0.5)}
+          {numberRow('Lebar area (mm, 0=penuh)', st.widthMm ?? 0, (v) => commitUpdate(patchTextStyle(id, { widthMm: clamp(v, 0, 180) })), 0, 180, 0.5)}
+          {numberRow('Tinggi area (mm, 0=blok)', st.heightMm ?? 0, (v) => commitUpdate(patchTextStyle(id, { heightMm: clamp(v, 0, 180) })), 0, 180, 0.5)}
         </div>
+        <p className="text-[11px] leading-relaxed text-slate-500">
+          Huruf menyesuaikan dengan panjang teks dan luas area ini. Bagian yang tetap berlebih terpotong otomatis di batas kartu, tanpa mengubah ukuran kartu.
+        </p>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Perataan">
             <SelectInput
@@ -2064,6 +2069,8 @@ export function CardVisualEditor({
         {numberRow('Rotasi (°)', ct.rotation, (v) => commitUpdate(patchCustom(ct.id, { rotation: normalizeAngle(v) })), -180, 180)}
         {numberRow('X (mm)', ct.x, (v) => commitUpdate(patchCustom(ct.id, { x: clamp(v, 0, 150) })), 0, 150, 0.5)}
         {numberRow('Y (mm)', ct.y, (v) => commitUpdate(patchCustom(ct.id, { y: clamp(v, 0, 120) })), 0, 120, 0.5)}
+        {numberRow('Lebar kotak (mm, 0=auto)', ct.widthMm ?? 0, (v) => commitUpdate(patchCustom(ct.id, { widthMm: clamp(v, 0, 180) })), 0, 180, 0.5)}
+        {numberRow('Tinggi kotak (mm, 0=auto)', ct.heightMm ?? 0, (v) => commitUpdate(patchCustom(ct.id, { heightMm: clamp(v, 0, 180) })), 0, 180, 0.5)}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Perataan">
