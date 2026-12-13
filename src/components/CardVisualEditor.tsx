@@ -4803,7 +4803,7 @@ export function CardVisualEditor({
           </button>
           {studentGroupsOpen && (
             <div className="space-y-1 px-2 pb-2">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] text-slate-500">
                   {activeStudentGroupId ? 'Kelompok ini yang dicetak.' : 'Semua siswa yang dicetak.'}
                 </span>
@@ -4811,7 +4811,7 @@ export function CardVisualEditor({
                   type="button"
                   disabled={!onApplyStudentGroup}
                   onClick={() => onApplyStudentGroup?.(null)}
-                  className="rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-slate-200 transition hover:bg-brand-50 disabled:opacity-40"
+                  className="shrink-0 whitespace-nowrap rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-slate-200 transition hover:bg-brand-50 disabled:opacity-40"
                 >
                   Semua siswa
                 </button>
@@ -4836,7 +4836,7 @@ export function CardVisualEditor({
                         className="flex min-w-0 flex-1 items-center gap-1 text-left"
                       >
                         <ChevronDown className={`h-3 w-3 shrink-0 text-slate-500 transition ${expanded ? '' : '-rotate-90'}`} aria-hidden />
-                        <span className="truncate text-[11px] font-semibold text-slate-700">
+                        <span className="text-[11px] font-semibold leading-snug text-slate-700">
                           {group.name} · {group.members.length} siswa
                         </span>
                       </button>
@@ -6119,9 +6119,9 @@ export function CardVisualEditor({
             ? 'lg:grid-cols-1'
             : tab === 'aset'
             ? assetTab === 'siswa'
-              ? 'lg:grid-cols-[440px_minmax(0,1fr)_320px]'
-              : 'lg:grid-cols-[340px_minmax(0,1fr)_320px]'
-            : 'lg:grid-cols-[240px_minmax(0,1fr)_320px]'
+              ? 'lg:grid-cols-[480px_minmax(0,1fr)_340px] xl:grid-cols-[560px_minmax(0,1fr)_380px]'
+              : 'lg:grid-cols-[380px_minmax(0,1fr)_340px] xl:grid-cols-[460px_minmax(0,1fr)_380px]'
+            : 'lg:grid-cols-[320px_minmax(0,1fr)_340px] xl:grid-cols-[400px_minmax(0,1fr)_380px]'
         }`}
       >
         <section
