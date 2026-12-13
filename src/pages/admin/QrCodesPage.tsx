@@ -2053,7 +2053,7 @@ export function QrCodesPage() {
               style={{
                 display: 'grid',
                 gridTemplateColumns: `repeat(${printPreview.gridDims.columns}, ${(printPreview.slotW / printPreview.pageDims.widthMm) * 100}cqw)`,
-                gridAutoRows: `${(printPreview.slotH / printPreview.pageDims.widthMm) * 100}cqw`,
+                gridTemplateRows: `repeat(${printPreview.gridDims.rows}, ${(printPreview.slotH / printPreview.pageDims.widthMm) * 100}cqw)`,
                 gap: `${(template.gapMm * printPreview.scale / printPreview.pageDims.widthMm) * 100}cqw`,
                 justifyContent: 'center',
                 alignContent: 'start',
@@ -2067,7 +2067,10 @@ export function QrCodesPage() {
                 <div
                   key={item.qr.id}
                   className="relative overflow-hidden"
-                  style={{ outline: template.cutMarks ? '1px dashed #94a3b8' : undefined }}
+                  style={{
+                    height: `${(printPreview.slotH / printPreview.pageDims.widthMm) * 100}cqw`,
+                    outline: template.cutMarks ? '1px dashed #94a3b8' : undefined
+                  }}
                 >
                   <div
                     style={{
@@ -4107,10 +4110,11 @@ export function QrCodesPage() {
               {dialogGrid.rows}) · {Math.max(1, Math.ceil(printItems.length / Math.max(1, dialogGrid.count)))} halaman
             </p>
             <div
-              className="relative w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-300"
+              className="relative mx-auto w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-300"
               style={{
                 aspectRatio: `${dialogPageDims.widthMm} / ${dialogPageDims.heightMm}`,
                 containerType: 'inline-size',
+                width: `min(100%, calc((100vh - 340px) * ${(dialogPageDims.widthMm / dialogPageDims.heightMm).toFixed(4)}))`,
                 borderRadius: printMarginsState.corner > 0 ? `${(printMarginsState.corner / dialogPageDims.widthMm) * 100}cqw` : undefined
               }}
             >
@@ -4118,7 +4122,7 @@ export function QrCodesPage() {
                 style={{
                   display: 'grid',
                   gridTemplateColumns: `repeat(${dialogGrid.columns}, ${(printPreview.cardDims.widthMm * dialogScale / dialogPageDims.widthMm) * 100}cqw)`,
-                  gridAutoRows: `${(printPreview.cardDims.heightMm * dialogScale / dialogPageDims.widthMm) * 100}cqw`,
+                  gridTemplateRows: `repeat(${dialogGrid.rows}, ${(printPreview.cardDims.heightMm * dialogScale / dialogPageDims.widthMm) * 100}cqw)`,
                   gap: `${(printGap * dialogScale / dialogPageDims.widthMm) * 100}cqw`,
                   justifyContent: 'center',
                   alignContent: 'start',
@@ -4132,7 +4136,10 @@ export function QrCodesPage() {
                   <div
                     key={item.qr.id}
                     className="relative overflow-hidden"
-                    style={{ outline: template.cutMarks ? '1px dashed #94a3b8' : undefined }}
+                    style={{
+                      height: `${(printPreview.cardDims.heightMm * dialogScale / dialogPageDims.widthMm) * 100}cqw`,
+                      outline: template.cutMarks ? '1px dashed #94a3b8' : undefined
+                    }}
                   >
                     <div
                       style={{
