@@ -467,6 +467,14 @@ export function SiasPage() {
         subtitle="Sistem Informasi Administrasi Sekolah: buku induk, kepegawaian, dan surat-menyurat."
       />
       <ErrorBanner message={error ?? actionError} />
+      {!loading && !data && error && (
+        <Card className="mb-4">
+          <p className="text-sm text-slate-600">Data belum dapat dimuat. Periksa koneksi lalu coba lagi.</p>
+          <Button variant="secondary" className="mt-2" onClick={reload}>
+            Coba lagi
+          </Button>
+        </Card>
+      )}
       {loading && <LoadingState />}
       {!loading && data && (
         <>
