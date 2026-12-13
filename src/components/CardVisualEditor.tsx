@@ -159,7 +159,7 @@ interface Mover {
   origPhotoOffsetY: number;
   origShapeX: number;
   origShapeY: number;
-  origPoints?: Array<{ x: number; y: number }>;
+  origPoints?: Array<{ x: number; y: number; c1x?: number; c1y?: number; c2x?: number; c2y?: number }>;
 }
 
 interface ObjDef {
@@ -194,7 +194,7 @@ interface DragState {
   origPhotoOffsetY: number;
   origShapeX: number;
   origShapeY: number;
-  origPoints?: Array<{ x: number; y: number }>;
+  origPoints?: Array<{ x: number; y: number; c1x?: number; c1y?: number; c2x?: number; c2y?: number }>;
   origShapeW: number;
   origShapeH: number;
   origAreaW: number;
@@ -593,9 +593,28 @@ export function CardVisualEditor({
     if (!wrap) return;
     const base = wrap.getBoundingClientRect();
     const next: Record<string, Rect> = {};
+    const pointsBbox = (points: Array<{ x: number; y: number; c1x?: number; c1y?: number; c2x?: number; c2y?: number }>) => {
+      const xs = points.flatMap((pt) => [pt.x, pt.c1x ?? pt.x, pt.c2x ?? pt.x]);
+      const ys = points.flatMap((pt) => [pt.y, pt.c1y ?? pt.y, pt.c2y ?? pt.y]);
+      const minX = Math.min(...xs);
+      const minY = Math.min(...ys);
+      return {
+        x: minX * BASE,
+        y: minY * BASE,
+        w: Math.max(10, (Math.max(...xs) - minX) * BASE),
+        h: Math.max(8, (Math.max(...ys) - minY) * BASE)
+      };
+    };
     wrap.querySelectorAll<HTMLElement>('[data-obj]').forEach((el) => {
       const id = el.getAttribute('data-obj');
       if (!id) return;
+      if (id.startsWith('path:')) {
+        const item = (template.paths ?? []).find((item) => `path:${item.id}` === id);
+        if (item && item.points.length >= 2) {
+          next[id] = pointsBbox(item.points);
+          return;
+        }
+      }
       const isTextElement =
         id.startsWith('custom:') || CARD_TEXT_ELEMENTS.some((entry) => entry.key === id);
       let r = el.getBoundingClientRect();
@@ -626,9 +645,12 @@ export function CardVisualEditor({
       }
       next[id] = { x, y, w, h };
     });
+    for (const stroke of template.strokes ?? []) {
+      if (stroke.points.length >= 2) next[`stroke:${stroke.id}`] = pointsBbox(stroke.points);
+    }
     setRects(next);
     });
-  }, [zoom, cardW, cardH]);
+  }, [zoom, cardW, cardH, template]);
 
   useLayoutEffect(() => {
     measure();
@@ -915,15 +937,23 @@ export function CardVisualEditor({
       kind === 'image' ? (template.images ?? []).find((item) => item.id === id.slice('image:'.length)) : undefined;
     const pathItem =
       kind === 'path' ? (template.paths ?? []).find((item) => item.id === id.slice('path:'.length)) : undefined;
+    const strokeItem =
+      kind === 'stroke' ? (template.strokes ?? []).find((item) => item.id === id.slice('stroke:'.length)) : undefined;
     const rect = rects[id];
     const vp = viewportRef.current;
     const vpRect = vp?.getBoundingClientRect();
+    const dragPoints = pathItem?.points ?? strokeItem?.points;
     const centerScreen =
       rect && vpRect
-        ? {
-            x: vpRect.left + pan.x + (rect.x + rect.w / 2) * zoom,
-            y: vpRect.top + pan.y + (rect.y + rect.h / 2) * zoom
-          }
+        ? dragPoints && dragPoints.length > 0
+          ? {
+              x: vpRect.left + pan.x + (dragPoints.reduce((sum, pt) => sum + pt.x, 0) / dragPoints.length) * BASE * zoom,
+              y: vpRect.top + pan.y + (dragPoints.reduce((sum, pt) => sum + pt.y, 0) / dragPoints.length) * BASE * zoom
+            }
+          : {
+              x: vpRect.left + pan.x + (rect.x + rect.w / 2) * zoom,
+              y: vpRect.top + pan.y + (rect.y + rect.h / 2) * zoom
+            }
         : { x: event.clientX, y: event.clientY };
     dragRef.current = {
       id,
@@ -942,7 +972,7 @@ export function CardVisualEditor({
       origPhotoOffsetY: kind === 'logo' ? template.logoOffsetYmm : template.photoOffsetYmm,
       origShapeX: shapeItem?.x ?? imageItem?.x ?? 0,
       origShapeY: shapeItem?.y ?? imageItem?.y ?? 0,
-      origPoints: pathItem ? pathItem.points.map((pt) => ({ ...pt })) : undefined,
+      origPoints: pathItem ? pathItem.points.map((pt) => ({ ...pt })) : strokeItem ? strokeItem.points.map((pt) => ({ ...pt })) : undefined,
       origShapeW: shapeItem?.widthMm ?? imageItem?.widthMm ?? 30,
       origShapeH: shapeItem?.heightMm ?? imageItem?.heightMm ?? 20,
       origAreaW:
@@ -1054,7 +1084,18 @@ export function CardVisualEditor({
         const orig = mover.origPoints;
         paths = paths.map((item) =>
           item.id === pid
-            ? { ...item, points: orig.map((pt) => ({ x: clamp(snapMm(pt.x + dxMm), 0, 300), y: clamp(snapMm(pt.y + dyMm), 0, 300) })) }
+            ? {
+                ...item,
+                points: orig.map((pt) => ({
+                  ...pt,
+                  x: clamp(snapMm(pt.x + dxMm), 0, 300),
+                  y: clamp(snapMm(pt.y + dyMm), 0, 300),
+                  ...(pt.c1x !== undefined ? { c1x: clamp(snapMm(pt.c1x + dxMm), -50, 350) } : {}),
+                  ...(pt.c1y !== undefined ? { c1y: clamp(snapMm(pt.c1y + dyMm), -50, 350) } : {}),
+                  ...(pt.c2x !== undefined ? { c2x: clamp(snapMm(pt.c2x + dxMm), -50, 350) } : {}),
+                  ...(pt.c2y !== undefined ? { c2y: clamp(snapMm(pt.c2y + dyMm), -50, 350) } : {})
+                }))
+              }
             : item
         );
       } else if (mover.kind === 'stroke' && mover.origPoints) {
@@ -1103,21 +1144,32 @@ export function CardVisualEditor({
       else if (drag.kind === 'logo') update({ logoRotation: rotation });
       else if (drag.kind === 'shape') update(patchShape(id.slice('shape:'.length), { rotation }));
       else if (drag.kind === 'image') update(patchImage(id.slice('image:'.length), { rotation }));
-      else if (drag.kind === 'path' && drag.origPoints) {
+      else if ((drag.kind === 'path' || drag.kind === 'stroke') && drag.origPoints) {
         const pts = drag.origPoints;
         const cx = pts.reduce((sum, pt) => sum + pt.x, 0) / pts.length;
         const cy = pts.reduce((sum, pt) => sum + pt.y, 0) / pts.length;
         const rad = (delta * Math.PI) / 180;
         const cos = Math.cos(rad);
         const sin = Math.sin(rad);
+        const rotatePt = (px: number, py: number) => {
+          const dx = px - cx;
+          const dy = py - cy;
+          return { x: clamp(cx + dx * cos - dy * sin, 0, 300), y: clamp(cy + dx * sin + dy * cos, 0, 300) };
+        };
+        const rotatedPoints = pts.map((pt) => {
+          const base = rotatePt(pt.x, pt.y);
+          const c1 = pt.c1x !== undefined && pt.c1y !== undefined ? rotatePt(pt.c1x, pt.c1y) : null;
+          const c2 = pt.c2x !== undefined && pt.c2y !== undefined ? rotatePt(pt.c2x, pt.c2y) : null;
+          return {
+            ...base,
+            ...(c1 ? { c1x: c1.x, c1y: c1.y } : {}),
+            ...(c2 ? { c2x: c2.x, c2y: c2.y } : {})
+          };
+        });
         update(
-          patchPath(id.slice('path:'.length), {
-            points: pts.map((pt) => {
-              const dx = pt.x - cx;
-              const dy = pt.y - cy;
-              return { x: clamp(cx + dx * cos - dy * sin, 0, 300), y: clamp(cy + dx * sin + dy * cos, 0, 300) };
-            })
-          })
+          drag.kind === 'stroke'
+            ? patchStroke(id.slice('stroke:'.length), { points: rotatedPoints })
+            : patchPath(id.slice('path:'.length), { points: rotatedPoints })
         );
       }
       return;
@@ -1199,7 +1251,7 @@ export function CardVisualEditor({
         update(
           drag.kind === 'shape' ? patchShape(id.slice('shape:'.length), resizePatch) : patchImage(id.slice('image:'.length), resizePatch)
         );
-      } else if (drag.kind === 'path' && drag.origPoints) {
+      } else if ((drag.kind === 'path' || drag.kind === 'stroke') && drag.origPoints) {
         const pts = drag.origPoints;
         const minX = Math.min(...pts.map((pt) => pt.x));
         const minY = Math.min(...pts.map((pt) => pt.y));
@@ -1207,15 +1259,21 @@ export function CardVisualEditor({
         const bh = Math.max(1, Math.max(...pts.map((pt) => pt.y)) - minY);
         const sx = clamp((bw + dxMm) / bw, 0.1, 5);
         const sy = clamp((bh + dyMm) / bh, 0.1, 5);
+        const scaledPoints = pts.map((pt) => ({
+          ...pt,
+          x: clamp(minX + (pt.x - minX) * sx, 0, 300),
+          y: clamp(minY + (pt.y - minY) * sy, 0, 300),
+          ...(pt.c1x !== undefined ? { c1x: clamp(minX + (pt.c1x - minX) * sx, -50, 350) } : {}),
+          ...(pt.c1y !== undefined ? { c1y: clamp(minY + (pt.c1y - minY) * sy, -50, 350) } : {}),
+          ...(pt.c2x !== undefined ? { c2x: clamp(minX + (pt.c2x - minX) * sx, -50, 350) } : {}),
+          ...(pt.c2y !== undefined ? { c2y: clamp(minY + (pt.c2y - minY) * sy, -50, 350) } : {})
+        }));
         update(
-          patchPath(id.slice('path:'.length), {
-            points: pts.map((pt) => ({
-              x: clamp(minX + (pt.x - minX) * sx, 0, 300),
-              y: clamp(minY + (pt.y - minY) * sy, 0, 300)
-            }))
-          })
+          drag.kind === 'stroke'
+            ? patchStroke(id.slice('stroke:'.length), { points: scaledPoints })
+            : patchPath(id.slice('path:'.length), { points: scaledPoints })
         );
-      } else {
+      } else if (drag.kind === 'text') {
         const rect = drag.origRect;
         const scale =
           rect && rect.w > 10 ? clamp(Math.hypot(rect.w + dxPx, rect.h + dyPx) / Math.hypot(rect.w, rect.h), 0.2, 4) : 1;
@@ -1260,6 +1318,13 @@ export function CardVisualEditor({
             x: clamp(snapMm(pt.x + dxMm), 0, 300),
             y: clamp(snapMm(pt.y + dyMm), 0, 300)
           }))
+        })
+      );
+    } else if (drag.kind === 'stroke' && drag.origPoints) {
+      const orig = drag.origPoints;
+      update(
+        patchStroke(id.slice('stroke:'.length), {
+          points: orig.map((pt) => ({ x: clamp(snapMm(pt.x + dxMm), 0, 300), y: clamp(snapMm(pt.y + dyMm), 0, 300) }))
         })
       );
     } else if (drag.kind === 'text') {
@@ -1432,6 +1497,7 @@ export function CardVisualEditor({
       return;
     }
     if (toolMode === 'eraser') {
+      captureViewport(event);
       const pt = screenToMm(event.clientX, event.clientY);
       if (pt) eraseStrokeAt(pt);
       return;
@@ -1531,6 +1597,11 @@ export function CardVisualEditor({
       const rect = viewportRef.current?.getBoundingClientRect();
       if (!rect) return;
       setMarquee({ ...marquee, currentX: event.clientX - rect.left, currentY: event.clientY - rect.top });
+      return;
+    }
+    if (toolMode === 'eraser') {
+      const pt = screenToMm(event.clientX, event.clientY);
+      if (pt) eraseStrokeAt(pt);
       return;
     }
     if (drawingRef.current) {
