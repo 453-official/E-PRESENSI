@@ -124,6 +124,9 @@ export function FittingText({
       style={{
         width: hasBox ? `${boxWidthMm}mm` : '100%',
         height: `${limitHeight}px`,
+        // Jejak di layout aliran selalu selebar alokasi awalnya: membesarkan
+        // kotak teks ini tidak menggeser teks lain di atas/bawahnya.
+        marginBottom: `${maxHeight - limitHeight}px`,
         maxWidth: hasBox ? undefined : '100%',
         minWidth: 0,
         overflow: 'visible',

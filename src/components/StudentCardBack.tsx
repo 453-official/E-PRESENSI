@@ -1,6 +1,7 @@
 import { QRCodeSVG } from 'qrcode.react';
 import {
   cardDimensions,
+  cardFontScale,
   cardFontStack,
   backGradientStops,
   cardTextVariables,
@@ -44,6 +45,7 @@ export function StudentCardBack({ student, qr, classNameLabel, groupName, groupD
       ? linearGradientCss(template.backBackgroundGradientAngle ?? 135, backGradientStops(template))
       : template.backBackgroundColor;
   const heightPx = heightMm * 3.7795;
+  const fontScale = cardFontScale(template);
 
   return (
     <div
@@ -117,7 +119,7 @@ export function StudentCardBack({ student, qr, classNameLabel, groupName, groupD
         {template.showBackSchoolName && (
           <div
             style={{
-              fontSize: `${Math.max(9, template.titleFontSize)}px`,
+              fontSize: `${Math.max(9, template.titleFontSize) * fontScale}px`,
               fontWeight: 700,
               color: template.textColor,
               lineHeight: 1.25
@@ -130,7 +132,7 @@ export function StudentCardBack({ student, qr, classNameLabel, groupName, groupD
         {template.backTitleText.trim() && (
           <div
             style={{
-              fontSize: `${Math.max(8, template.detailFontSize)}px`,
+              fontSize: `${Math.max(8, template.detailFontSize) * fontScale}px`,
               fontWeight: 700,
               letterSpacing: '0.12em',
               color: template.accentColor,
@@ -144,7 +146,7 @@ export function StudentCardBack({ student, qr, classNameLabel, groupName, groupD
         {template.backBodyText.trim() && (
           <FittingText
             text={renderCardText(template.backBodyText, variables)}
-            baseSize={template.detailFontSize}
+            baseSize={template.detailFontSize * fontScale}
             fontFamily={cardFontStack(template)}
             color={template.mutedTextColor}
             maxHeight={Math.max(24, heightPx * 0.34)}
@@ -195,16 +197,16 @@ export function StudentCardBack({ student, qr, classNameLabel, groupName, groupD
 
         {template.showBackIdentity && (
           <div style={{ marginTop: 'auto', width: '100%', borderTop: `0.3mm solid ${template.borderColor}`, paddingTop: '2mm' }}>
-            <div style={{ fontSize: `${Math.max(9, template.detailFontSize + 1)}px`, fontWeight: 700, color: template.textColor }}>
+            <div style={{ fontSize: `${Math.max(9, template.detailFontSize + 1) * fontScale}px`, fontWeight: 700, color: template.textColor }}>
               {student.full_name}
             </div>
-            <div style={{ fontSize: `${Math.max(7, template.detailFontSize - 1)}px`, color: template.mutedTextColor }}>
+            <div style={{ fontSize: `${Math.max(7, template.detailFontSize - 1) * fontScale}px`, color: template.mutedTextColor }}>
               {student.nis ? `NIS ${student.nis}` : ''}
               {student.nis && classNameLabel ? ' · ' : ''}
               {classNameLabel}
             </div>
             {template.showGroup && groupName?.trim() && (
-              <div style={{ fontSize: `${Math.max(7, template.detailFontSize - 1)}px`, color: template.mutedTextColor }}>
+              <div style={{ fontSize: `${Math.max(7, template.detailFontSize - 1) * fontScale}px`, color: template.mutedTextColor }}>
                 Kelompok: {groupName}
               </div>
             )}

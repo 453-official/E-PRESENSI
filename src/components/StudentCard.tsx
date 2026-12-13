@@ -4,6 +4,7 @@ import {
   calculateTextSpace,
   cardDimensions,
   cardFontStack,
+  cardFontScale,
   cardPhotoFilter,
   cardImageFilter,
   shapePoints,
@@ -120,7 +121,8 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
   const codeSize = effectiveCodeSize(template);
   const codePaddingPx = layout?.paddingPx ?? 0;
   const codeLabelHeight = layout?.labelHeight ?? 0;
-  const detailLineHeight = Math.max(10, template.detailFontSize * 1.35);
+  const fontScale = cardFontScale(template);
+  const detailLineHeight = Math.max(10, template.detailFontSize * fontScale * 1.35);
 
   // QR selalu kotak. Barcode boleh lebih lebar, tetapi tetap dibatasi ruang kartu.
   const codeWidthPx = layout
@@ -147,7 +149,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
     Boolean
   ).length;
   const nameHeight = template.showName
-    ? Math.max(detailLineHeight * 1.4, Math.min(space.middleHeight * 0.5, template.nameFontSize * 2.6))
+    ? Math.max(detailLineHeight * 1.4, Math.min(space.middleHeight * 0.5, template.nameFontSize * fontScale * 2.6))
     : 0;
   const detailHeight = detailCount
     ? Math.max(9, Math.min(detailLineHeight, (space.middleHeight - nameHeight) / detailCount))
@@ -233,7 +235,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
           text={renderCardText(template.qrLabelText, variables)}
           dataObj="codeLabel" wrap={false}
           boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
-          baseSize={Math.max(7, template.detailFontSize - 1)}
+          baseSize={Math.max(7 * fontScale, (template.detailFontSize - 1) * fontScale)}
           fontFamily={font('codeLabel')}
           color={textColor('codeLabel')}
           maxHeight={codeLabelHeight}
@@ -241,7 +243,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
           rotation={s.rotation}
           offsetXmm={s.offsetX}
           offsetYmm={s.offsetY}
-          sizeOverride={s.fontSize}
+          sizeOverride={s.fontSize > 0 ? s.fontSize * fontScale : s.fontSize}
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
           fontWeight={s.bold ? 700 : undefined}
           italic={s.italic}
@@ -332,7 +334,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 text={renderCardText(template.schoolNameText, variables)}
                 dataObj="schoolName" wrap={false}
                 boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
-                baseSize={template.detailFontSize}
+                baseSize={template.detailFontSize * fontScale}
                 fontFamily={font('schoolName')}
                 color={textColor('schoolName')}
                 fontWeight={s.bold ? 700 : 600}
@@ -342,7 +344,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 rotation={s.rotation}
                 offsetXmm={s.offsetX}
                 offsetYmm={s.offsetY}
-                sizeOverride={s.fontSize}
+                sizeOverride={s.fontSize > 0 ? s.fontSize * fontScale : s.fontSize}
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
               />
             ); })()}
@@ -354,7 +356,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
             text={renderCardText(template.titleText, variables)}
             dataObj="title"
             boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
-            baseSize={template.titleFontSize}
+            baseSize={template.titleFontSize * fontScale}
             fontFamily={font('title')}
             color={textColor('title')}
             fontWeight={s.bold ? 800 : 400}
@@ -364,7 +366,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
             rotation={s.rotation}
             offsetXmm={s.offsetX}
             offsetYmm={s.offsetY}
-            sizeOverride={s.fontSize}
+            sizeOverride={s.fontSize > 0 ? s.fontSize * fontScale : s.fontSize}
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
           />
         ); })()}
@@ -394,7 +396,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 text={student.full_name}
                 dataObj="name" wrap={false}
                 boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
-                baseSize={template.nameFontSize}
+                baseSize={template.nameFontSize * fontScale}
                 fontFamily={font('name')}
                 color={textColor('name')}
                 fontWeight={s.bold ? 700 : 400}
@@ -404,7 +406,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 rotation={s.rotation}
                 offsetXmm={s.offsetX}
                 offsetYmm={s.offsetY}
-                sizeOverride={s.fontSize}
+                sizeOverride={s.fontSize > 0 ? s.fontSize * fontScale : s.fontSize}
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
               />
             ); })()}
@@ -413,7 +415,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 text={`NIS: ${student.nis}`}
                 dataObj="nis" wrap={false}
                 boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
-                baseSize={template.detailFontSize}
+                baseSize={template.detailFontSize * fontScale}
                 fontFamily={font('nis')}
                 color={textColor('nis')}
                 maxHeight={detailHeight}
@@ -421,7 +423,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 rotation={s.rotation}
                 offsetXmm={s.offsetX}
                 offsetYmm={s.offsetY}
-                sizeOverride={s.fontSize}
+                sizeOverride={s.fontSize > 0 ? s.fontSize * fontScale : s.fontSize}
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
                 fontWeight={s.bold ? 700 : undefined}
                 italic={s.italic}
@@ -432,7 +434,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 text={`NISN: ${student.nisn}`}
                 dataObj="nisn" wrap={false}
                 boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
-                baseSize={template.detailFontSize}
+                baseSize={template.detailFontSize * fontScale}
                 fontFamily={font('nisn')}
                 color={textColor('nisn')}
                 maxHeight={detailHeight}
@@ -440,7 +442,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 rotation={s.rotation}
                 offsetXmm={s.offsetX}
                 offsetYmm={s.offsetY}
-                sizeOverride={s.fontSize}
+                sizeOverride={s.fontSize > 0 ? s.fontSize * fontScale : s.fontSize}
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
                 fontWeight={s.bold ? 700 : undefined}
                 italic={s.italic}
@@ -451,7 +453,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 text={classNameLabel}
                 dataObj="className" wrap={false}
                 boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
-                baseSize={template.detailFontSize}
+                baseSize={template.detailFontSize * fontScale}
                 fontFamily={font('className')}
                 color={textColor('className')}
                 fontWeight={s.bold ? 700 : 600}
@@ -461,7 +463,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 rotation={s.rotation}
                 offsetXmm={s.offsetX}
                 offsetYmm={s.offsetY}
-                sizeOverride={s.fontSize}
+                sizeOverride={s.fontSize > 0 ? s.fontSize * fontScale : s.fontSize}
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
               />
             ); })()}
@@ -470,7 +472,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 text={`Kelompok: ${groupName}`}
                 dataObj="group" wrap={false}
                 boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
-                baseSize={template.detailFontSize}
+                baseSize={template.detailFontSize * fontScale}
                 fontFamily={font('group')}
                 color={textColor('group')}
                 fontWeight={s.bold ? 700 : 600}
@@ -480,7 +482,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 rotation={s.rotation}
                 offsetXmm={s.offsetX}
                 offsetYmm={s.offsetY}
-                sizeOverride={s.fontSize}
+                sizeOverride={s.fontSize > 0 ? s.fontSize * fontScale : s.fontSize}
                 lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
               />
             ); })()}
@@ -494,7 +496,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
             text={qr.payload}
             dataObj="payload"
             boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
-            baseSize={Math.max(6, template.detailFontSize - 3)}
+            baseSize={Math.max(6 * fontScale, (template.detailFontSize - 3) * fontScale)}
             fontFamily={font('payload')}
             color={textColor('payload')}
             maxHeight={space.payloadHeight}
@@ -503,7 +505,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
             rotation={s.rotation}
             offsetXmm={s.offsetX}
             offsetYmm={s.offsetY}
-            sizeOverride={s.fontSize}
+            sizeOverride={s.fontSize > 0 ? s.fontSize * fontScale : s.fontSize}
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
             fontWeight={s.bold ? 700 : undefined}
             italic={s.italic}
@@ -515,7 +517,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
             text={renderCardText(template.footerText, variables)}
             dataObj="footer"
             boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
-            baseSize={Math.max(7, template.detailFontSize - 1)}
+            baseSize={Math.max(7 * fontScale, (template.detailFontSize - 1) * fontScale)}
             fontFamily={font('footer')}
             color={textColor('footer')}
             maxHeight={space.footerHeight}
@@ -524,7 +526,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
             rotation={s.rotation}
             offsetXmm={s.offsetX}
             offsetYmm={s.offsetY}
-            sizeOverride={s.fontSize}
+            sizeOverride={s.fontSize > 0 ? s.fontSize * fontScale : s.fontSize}
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
             fontWeight={s.bold ? 700 : undefined}
             italic={s.italic}
@@ -537,7 +539,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
             dataObj={item.font}
             boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
             text={renderCardText(item.text, variables)}
-            baseSize={template.detailFontSize}
+            baseSize={template.detailFontSize * fontScale}
             fontFamily={font(item.font)}
             color={textColor(item.font)}
             maxHeight={extraLineHeight}
@@ -546,7 +548,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
             rotation={s.rotation}
             offsetXmm={s.offsetX}
             offsetYmm={s.offsetY}
-            sizeOverride={s.fontSize}
+            sizeOverride={s.fontSize > 0 ? s.fontSize * fontScale : s.fontSize}
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
             fontWeight={s.bold ? 700 : undefined}
             italic={s.italic}
@@ -609,7 +611,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 fontFamily: cardFontStack(template),
                 fontWeight: 700,
                 color: template.accentColor,
-                fontSize: `${Math.max(8, template.photoWidthMm * 0.55)}px`
+                fontSize: `${Math.max(8, template.photoWidthMm * 0.55) * fontScale}px`
               }}
             >
               {photoInitials}
@@ -796,7 +798,7 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
             top: `${ct.y}mm`,
             color: ct.color,
             fontFamily: customTextFontStack(ct),
-            fontSize: `${ct.fontSize}px`,
+            fontSize: `${ct.fontSize * fontScale}px`,
             fontWeight: ct.bold ? 700 : 400,
             fontStyle: ct.italic ? 'italic' : 'normal',
             textAlign: ct.align,

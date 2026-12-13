@@ -9,6 +9,7 @@ import {
   MAX_BACKGROUND_DATA_URL,
   calculateCodeBox,
   calculateCodeLayout,
+  cardFontScale,
   calculateTextSpace,
   cardDimensions,
   cardFontStack,
@@ -1622,5 +1623,16 @@ describe('elemen teks kelompok bawaan', () => {
     expect(normalizeCardTemplate({}).showGroup).toBe(true);
     expect(normalizeCardTemplate({ showGroup: false }).showGroup).toBe(false);
     expect(normalizeCardTemplate({}).textStyles.group).toBeDefined();
+  });
+});
+
+
+describe('skala font relatif luas kartu', () => {
+  it('referensi 85,6x54 = 1, lebih besar membesar, lebih kecil mengecil', () => {
+    expect(cardFontScale(normalizeCardTemplate({}))).toBeCloseTo(1);
+    expect(cardFontScale(normalizeCardTemplate({ sizePreset: 'a6' }))).toBeGreaterThan(1.5);
+    expect(cardFontScale(normalizeCardTemplate({ sizePreset: 'card-mini' }))).toBeLessThan(1);
+    // Potret kartu ID (54 x 85,6) luasnya sama dengan referensi: tetap 1
+    expect(cardFontScale(normalizeCardTemplate({ orientation: 'portrait' }))).toBeCloseTo(1);
   });
 });

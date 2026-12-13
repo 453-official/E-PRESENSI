@@ -82,6 +82,7 @@ import {
   CARD_TEXT_ELEMENTS,
   FONT_GROUPS,
   calculateCodeLayout,
+  cardFontScale,
   cardDimensions,
   rotateCardTemplate,
   collectTemplateObjects,
@@ -6936,7 +6937,7 @@ export function CardVisualEditor({
                         top: r.y,
                         width: Math.max(80, r.w),
                         minHeight: Math.max(24, r.h),
-                        fontSize: fontPx,
+                        fontSize: fontPx * cardFontScale(template),
                         lineHeight: 1.2,
                         textAlign: kind === 'custom' ? (ct?.align ?? 'left') : (template.textStyles[eid]?.align ?? 'left'),
                         fontFamily:

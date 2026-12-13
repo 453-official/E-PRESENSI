@@ -3358,6 +3358,18 @@ export function cardDimensions(template: CardTemplate): { widthMm: number; heigh
   return template.orientation === 'portrait' ? { widthMm: short, heightMm: long } : { widthMm: long, heightMm: short };
 }
 
+/**
+ * Faktor skala font relatif terhadap luas kartu referensi 85,6 × 54 mm.
+ * Ukuran font tersimpan dalam px pada referensi itu; pada kartu lebih besar
+ * font ikut membesar proporsional, pada kartu lebih kecil ikut mengecil,
+ * sehingga tampilan tetap konsisten saat ukuran kartu diganti.
+ */
+export function cardFontScale(template: CardTemplate): number {
+  const { widthMm, heightMm } = cardDimensions(template);
+  const ratio = Math.sqrt((widthMm * heightMm) / (85.6 * 54));
+  return Math.min(2.5, Math.max(0.5, ratio));
+}
+
 export type CardQuarterTurns = 1 | 2 | 3;
 
 /** Putar sudut ke rentang yang sama dengan editor visual (-180 hingga 180 derajat). */
@@ -3637,16 +3649,17 @@ export function calculateCodeBox(template: CardTemplate): CodeBox {
   const gapPx = 3 * MM_TO_PX;
   const horizontal = !template.showCode || isHorizontalCodePosition(resolveCodePosition(template));
 
+  const fontScale = cardFontScale(template);
   let reservedHeight = gapPx;
   if (template.showLogo || template.showSchoolName) {
     reservedHeight += Math.max(6, template.showLogo ? template.logoWidthMm : 0) * MM_TO_PX;
   }
-  if (template.showTitle) reservedHeight += template.titleFontSize * 1.25;
-  if (template.showPayload) reservedHeight += Math.max(6, template.detailFontSize - 3) * 2.5;
-  if (template.footerText.trim()) reservedHeight += Math.max(7, template.detailFontSize - 1) * 1.25;
-  if (template.showQrLabel) reservedHeight += Math.max(7, template.detailFontSize - 1) * 1.25;
+  if (template.showTitle) reservedHeight += template.titleFontSize * fontScale * 1.25;
+  if (template.showPayload) reservedHeight += Math.max(6 * fontScale, (template.detailFontSize - 3) * fontScale) * 2.5;
+  if (template.footerText.trim()) reservedHeight += Math.max(7 * fontScale, (template.detailFontSize - 1) * fontScale) * 1.25;
+  if (template.showQrLabel) reservedHeight += Math.max(7 * fontScale, (template.detailFontSize - 1) * fontScale) * 1.25;
   const extraCount = [template.showExtra1, template.showExtra2, template.showExtra3].filter(Boolean).length;
-  reservedHeight += extraCount * Math.max(7, template.detailFontSize - 1) * 1.25;
+  reservedHeight += extraCount * Math.max(7 * fontScale, (template.detailFontSize - 1) * fontScale) * 1.25;
 
   const hasText = template.showName || template.showNis || template.showNisn || template.showClass || template.showGroup;
   const textWidth = horizontal && hasText ? Math.min(innerWidth * 0.42, 110) + gapPx : 0;
@@ -3707,20 +3720,21 @@ export function calculateTextSpace(template: CardTemplate, codeWidthPx = 0, code
   const footerLengthFactor = Math.min(3, 1 + template.footerText.length / 60);
   const schoolLengthFactor = Math.min(2.5, 1 + template.schoolNameText.length / 80);
 
+  const fontScale = cardFontScale(template);
   let headerHeight = hasHeader
     ? Math.min(6 * MM_TO_PX * schoolLengthFactor, shareable * 0.2)
     : 0;
   let titleHeight = template.showTitle
-    ? Math.min(template.titleFontSize * 1.4 * titleLengthFactor, shareable * 0.34)
+    ? Math.min(template.titleFontSize * fontScale * 1.4 * titleLengthFactor, shareable * 0.34)
     : 0;
   let payloadHeight = template.showPayload
-    ? Math.min(Math.max(6, template.detailFontSize - 3) * 2.6, shareable * 0.2)
+    ? Math.min(Math.max(6 * fontScale, (template.detailFontSize - 3) * fontScale) * 2.6, shareable * 0.2)
     : 0;
   let footerHeight = hasFooter
-    ? Math.min(Math.max(7, template.detailFontSize - 1) * 2.4 * footerLengthFactor, shareable * 0.34)
+    ? Math.min(Math.max(7 * fontScale, (template.detailFontSize - 1) * fontScale) * 2.4 * footerLengthFactor, shareable * 0.34)
     : 0;
   let extraHeight = extras.length
-    ? Math.min(Math.max(7, template.detailFontSize - 1) * 1.4 * extras.length, shareable * 0.25)
+    ? Math.min(Math.max(7 * fontScale, (template.detailFontSize - 1) * fontScale) * 1.4 * extras.length, shareable * 0.25)
     : 0;
 
   const totalTopBottom = headerHeight + titleHeight + payloadHeight + footerHeight + extraHeight;
@@ -3777,8 +3791,9 @@ export function calculateCodeLayout(template: CardTemplate): CodeLayout {
   const horizontal = isHorizontalCodePosition(position);
   const draft = calculateTextSpace(template, 0, 0);
   const paddingPx = 1.2 * MM_TO_PX * 2;
+  const labelFontScale = cardFontScale(template);
   const labelHeight = template.showCode && template.showQrLabel
-    ? Math.max(8, Math.min(Math.max(7, template.detailFontSize - 1) * 1.35, draft.middleHeight * 0.18))
+    ? Math.max(8 * labelFontScale, Math.min(Math.max(7 * labelFontScale, (template.detailFontSize - 1) * labelFontScale) * 1.35, draft.middleHeight * 0.18))
     : 0;
   // Kode selalu berada di dalam area tengah. Sisakan ruang untuk teks di sampingnya
   // (lanskap) atau di bawah/atasnya (potret).
