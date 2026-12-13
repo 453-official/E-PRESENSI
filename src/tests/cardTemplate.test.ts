@@ -18,6 +18,8 @@ import {
   effectiveGrid,
   PAGE_FORMATS,
   PAPER_TYPES,
+  printMargins,
+  printUsableSize,
   formatCardDate,
   isHorizontalCodePosition,
   resolveCodePosition,
@@ -1390,5 +1392,40 @@ describe('cetak gambar penuh & area teks bebas', () => {
     expect(tpl.customTexts[0].widthMm).toBe(180);
     expect(tpl.customTexts[0].heightMm).toBe(7);
     expect(normalizeCardTemplate({}).textStyles.name.widthMm).toBe(0);
+  });
+});
+
+
+describe('margin cetak per sisi, header, footer, sudut', () => {
+  it('margin seragam lama diwariskan ke semua sisi', () => {
+    const tpl = normalizeCardTemplate({ pageMarginMm: 10 });
+    expect(printMargins(tpl)).toMatchObject({ topMm: 10, rightMm: 10, bottomMm: 10, leftMm: 10, headerMm: 0, footerMm: 0, cornerRadiusMm: 0 });
+  });
+
+  it('sisi, header, footer, dan sudut bebas serta mengurangi luas grid', () => {
+    const tpl = normalizeCardTemplate({
+      pageMarginTopMm: 5,
+      pageMarginRightMm: 0,
+      pageMarginBottomMm: 20,
+      pageMarginLeftMm: 2,
+      pageHeaderMm: 8,
+      pageFooterMm: 4,
+      pageCornerRadiusMm: 3
+    });
+    expect(printMargins(tpl)).toEqual({ topMm: 5, rightMm: 0, bottomMm: 20, leftMm: 2, headerMm: 8, footerMm: 4, cornerRadiusMm: 3 });
+    expect(printUsableSize(tpl)).toEqual({ widthMm: 208, heightMm: 260 });
+    expect(effectiveGrid(tpl).rows).toBeLessThan(effectiveGrid(normalizeCardTemplate({})).rows);
+  });
+
+  it('nilai margin ekstrem dibatasi normalizer', () => {
+    const tpl = normalizeCardTemplate({
+      pageMarginTopMm: 999,
+      pageHeaderMm: 999,
+      pageCornerRadiusMm: 999
+    });
+    expect(tpl.pageMarginTopMm).toBe(60);
+    expect(tpl.pageHeaderMm).toBe(100);
+    expect(tpl.pageCornerRadiusMm).toBe(40);
+    expect(normalizeCardTemplate({}).pageMarginTopMm).toBe(0);
   });
 });

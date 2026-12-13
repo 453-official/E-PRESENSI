@@ -41,6 +41,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'cross-type-zorder', phase: 1, title: 'Urutan layer lintas jenis objek (z-order terpadu)', status: 'tested', note: 'Objek bebas (teks/gambar/bentuk/goresan); elemen tetap berurutan bawaan' },
   { id: 'group-ungroup', phase: 1, title: 'Grup & lepas grup objek', status: 'tested', note: 'Ctrl+G / Ctrl+Shift+G; klik anggota memilih seluruh grup' },
   { id: 'student-group-picker-view', phase: 6, title: 'Tampilan kelompok siswa pada pemilih kartu', status: 'tested', note: 'Dropdown kelompok siswa + seksi kelompok yang bisa dilipat; anggota ganda tampil di tiap kelompoknya' },
+  { id: 'student-group-layer-view', phase: 6, title: 'View kelompok siswa di dalam panel Layer editor', status: 'tested', note: 'Seksi Kelompok Siswa di panel Layer: pakai kelompok untuk cetak, anggota bisa dibuka' },
   { id: 'activity-group-view', phase: 6, title: 'Tampilan kelompok kegiatan (peserta & presensi)', status: 'tested', note: 'Seksi per kelompok yang bisa dilipat, filter kelompok, ganti nama kelompok sekaligus' },
   { id: 'history-undo-redo', phase: 1, title: 'Undo/redo 50 langkah', status: 'passed' },
   { id: 'history-timeline', phase: 1, title: 'Timeline riwayat & checkpoint bernama', status: 'tested', note: 'Checkpoint di localStorage + lompatan ke langkah undo' },
@@ -61,7 +62,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'vector-shapes-basic', phase: 3, title: 'Bentuk vektor (persegi s/d balon teks)', status: 'tested', note: '13 jenis; poligon/bintang dengan jumlah sisi diatur' },
   { id: 'pen-bezier', phase: 3, title: 'Pen/Bezier & node editing', status: 'tested', note: 'Pena bebas + gagang Bezier per simpul + simpul seret/numerik' },
   { id: 'path-operations', phase: 3, title: 'Operasi path (gabung, balik, sederhanakan, tutup)', status: 'tested', note: 'Gabung, boolean union/irisan/potongan, balik, sederhanakan, tutup/buka' },
-  { id: 'typography-basic', phase: 3, title: 'Tipografi dasar (font, ukuran, warna, rotasi, offset)', status: 'passed' },
+  { id: 'typography-basic', phase: 3, title: 'Tipografi dasar (font, ukuran, warna, rotasi, offset)', status: 'passed', note: 'Pemilih font ala Canva: nama tampil dalam fontnya, pencarian, kelompok; bilah B/I/U/AA, perataan ikon, geser ukuran' },
   { id: 'text-effects', phase: 3, title: 'Efek teks (bayangan, outline, latar, coret, vertikal)', status: 'tested', note: 'Teks bebas; teks bawaan & gradasi/warp belum' },
   { id: 'font-import', phase: 3, title: 'Impor font khusus', status: 'implemented', note: 'WOFF/WOFF2/TTF/OTF maks 1,5 MB dari panel kartu' },
 
@@ -116,7 +117,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'certificate-automation', phase: 6, title: 'Otomatisasi sertifikat/piagam massal', status: 'passed' },
 
   // Fase 7 — Print production
-  { id: 'print-imposition-basic', phase: 7, title: 'Imposition dasar (kartu per halaman, bolak-balik)', status: 'passed', note: 'Kertas A3–Legal/B4/B5; margin & jarak dapat 0 (halaman penuh)' },
+  { id: 'print-imposition-basic', phase: 7, title: 'Imposition dasar (kartu per halaman, bolak-balik)', status: 'passed', note: 'Kertas A3–Legal/B4/B5; margin per sisi (atas/kanan/bawah/kiri), header, footer, sudut; jarak dapat 0' },
   { id: 'pdf-export', phase: 7, title: 'Ekspor PDF siap cetak', status: 'tested', note: 'jsPDF dimuat malas; halaman cetak dirender JPEG 3x' },
   { id: 'print-validation', phase: 7, title: 'Validasi pra-cetak (resolusi, overflow, terbaca QR)', status: 'tested', note: 'Di pengaturan cetak: overflow, QR kecil/kontras, font, resolusi' },
   { id: 'full-page-image-print', phase: 7, title: 'Cetak gambar halaman penuh (margin/jarak 0, banyak ukuran & jenis kertas)', status: 'tested', note: 'Dialog cetak: ukuran, jenis, margin, jarak + Maksimalkan halaman' },

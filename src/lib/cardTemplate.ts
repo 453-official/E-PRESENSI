@@ -282,6 +282,17 @@ export interface CardTemplate {
   gridColumns?: number;
   gridRows?: number;
   pageMarginMm: number;
+  /** Margin per sisi (mm). Bila tidak diisi, memakai pageMarginMm seragam. */
+  pageMarginTopMm?: number;
+  pageMarginRightMm?: number;
+  pageMarginBottomMm?: number;
+  pageMarginLeftMm?: number;
+  /** Ruang header di dalam area cetak (mm), di atas grid kartu. */
+  pageHeaderMm?: number;
+  /** Ruang footer di dalam area cetak (mm), di bawah grid kartu. */
+  pageFooterMm?: number;
+  /** Radius sudut area cetak (mm) untuk pratinjau dan PDF. */
+  pageCornerRadiusMm?: number;
   bleedMm?: number;
   safeAreaMm?: number;
   gapMm: number;
@@ -638,6 +649,13 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   cardsPerPage: 4,
   cardsPerPageAuto: true,
   pageMarginMm: 0,
+  pageMarginTopMm: 0,
+  pageMarginRightMm: 0,
+  pageMarginBottomMm: 0,
+  pageMarginLeftMm: 0,
+  pageHeaderMm: 0,
+  pageFooterMm: 0,
+  pageCornerRadiusMm: 0,
   bleedMm: 0,
   safeAreaMm: 0,
   gapMm: 0,
@@ -1351,7 +1369,13 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     gridColumns: numberIn(value.gridColumns, 0, 12, 0),
     gridRows: numberIn(value.gridRows, 0, 24, 0),
     pageMarginMm: numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm),
-    bleedMm: numberIn(value.bleedMm, 0, 10, 0),
+    pageMarginTopMm: numberIn(value.pageMarginTopMm, 0, 60, numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm)),
+    pageMarginRightMm: numberIn(value.pageMarginRightMm, 0, 60, numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm)),
+    pageMarginBottomMm: numberIn(value.pageMarginBottomMm, 0, 60, numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm)),
+    pageMarginLeftMm: numberIn(value.pageMarginLeftMm, 0, 60, numberIn(value.pageMarginMm, 0, 25, DEFAULT_CARD_TEMPLATE.pageMarginMm)),
+    pageHeaderMm: numberIn(value.pageHeaderMm, 0, 100, 0),
+    pageFooterMm: numberIn(value.pageFooterMm, 0, 100, 0),
+    pageCornerRadiusMm: numberIn(value.pageCornerRadiusMm, 0, 40, 0),    bleedMm: numberIn(value.bleedMm, 0, 10, 0),
     safeAreaMm: numberIn(value.safeAreaMm, 0, 15, 0),
     gapMm: numberIn(value.gapMm, 0, 20, DEFAULT_CARD_TEMPLATE.gapMm),
     cutMarks: boolOr(value.cutMarks, DEFAULT_CARD_TEMPLATE.cutMarks),
@@ -2275,6 +2299,40 @@ export function pasteTemplateObjects(
   };
 }
 
+/** Margin halaman terurai per sisi; sisi yang kosong mewarisi margin seragam lama. */
+export interface PrintMargins {
+  topMm: number;
+  rightMm: number;
+  bottomMm: number;
+  leftMm: number;
+  headerMm: number;
+  footerMm: number;
+  cornerRadiusMm: number;
+}
+
+export function printMargins(template: CardTemplate): PrintMargins {
+  const base = template.pageMarginMm;
+  return {
+    topMm: template.pageMarginTopMm ?? base,
+    rightMm: template.pageMarginRightMm ?? base,
+    bottomMm: template.pageMarginBottomMm ?? base,
+    leftMm: template.pageMarginLeftMm ?? base,
+    headerMm: template.pageHeaderMm ?? 0,
+    footerMm: template.pageFooterMm ?? 0,
+    cornerRadiusMm: template.pageCornerRadiusMm ?? 0
+  };
+}
+
+/** Luas halaman yang benar-benar dipakai grid kartu setelah margin, header, dan footer. */
+export function printUsableSize(template: CardTemplate): { widthMm: number; heightMm: number } {
+  const page = pageDimensions(template);
+  const margins = printMargins(template);
+  return {
+    widthMm: Math.max(10, page.widthMm - margins.leftMm - margins.rightMm),
+    heightMm: Math.max(10, page.heightMm - margins.topMm - margins.bottomMm - margins.headerMm - margins.footerMm)
+  };
+}
+
 /** Ukuran kertas cetak dalam milimeter, setelah orientasi halaman diterapkan. */
 export function pageDimensions(template: CardTemplate): { widthMm: number; heightMm: number } {
   const base = PAGE_FORMATS[template.pageFormat];
@@ -2492,10 +2550,10 @@ export function effectiveGrid(template: CardTemplate): { columns: number; rows: 
     const grid = gridForCount(template.cardsPerPage);
     return { columns: grid.columns, rows: grid.rows, count: template.cardsPerPage };
   }
-  const page = pageDimensions(template);
   const card = cardDimensions(template);
-  const usableWidth = Math.max(10, page.widthMm - 2 * template.pageMarginMm);
-  const usableHeight = Math.max(10, page.heightMm - 2 * template.pageMarginMm);
+  const usable = printUsableSize(template);
+  const usableWidth = usable.widthMm;
+  const usableHeight = usable.heightMm;
   const columns = Math.max(1, Math.floor((usableWidth + template.gapMm) / (card.widthMm + template.gapMm)));
   const rows = Math.max(1, Math.floor((usableHeight + template.gapMm) / (card.heightMm + template.gapMm)));
   return { columns, rows, count: columns * rows };

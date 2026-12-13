@@ -83,6 +83,8 @@ import {
   cardPrintWarnings,
   gridForCount,
   pageDimensions,
+  printMargins,
+  printUsableSize,
   resolveCodePosition,
   rotateCardTemplate,
   type CardFont,
@@ -368,7 +370,7 @@ export function QrCodesPage() {
   const [printLayoutMode, setPrintLayoutMode] = useState<'auto' | 'manual'>('auto');
   const [printCols, setPrintCols] = useState(2);
   const [printRows, setPrintRows] = useState(4);
-  const [printMargin, setPrintMargin] = useState(0);
+  const [printMarginsState, setPrintMarginsState] = useState({ top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0, corner: 0 });
   const [printGap, setPrintGap] = useState(0);
   const [printPaperFormat, setPrintPaperFormat] = useState<CardTemplate['pageFormat']>('A4');
   const [printPaperType, setPrintPaperType] = useState<NonNullable<CardTemplate['paperType']>>('hvs');
@@ -914,7 +916,10 @@ export function QrCodesPage() {
     setPrintLayoutMode(template.cardsPerPageAuto ? 'auto' : 'manual');
     setPrintCols(Math.max(1, Math.min(8, g.columns)));
     setPrintRows(Math.max(1, Math.min(12, g.rows)));
-    setPrintMargin(template.pageMarginMm);
+    {
+      const m = printMargins(template);
+      setPrintMarginsState({ top: m.topMm, right: m.rightMm, bottom: m.bottomMm, left: m.leftMm, header: m.headerMm, footer: m.footerMm, corner: m.cornerRadiusMm });
+    }
     setPrintGap(template.gapMm);
     setPrintPaperFormat(template.pageFormat);
     setPrintPaperType(template.paperType ?? 'hvs');
@@ -922,20 +927,31 @@ export function QrCodesPage() {
   };
 
   const applyPrintLayout = (action: 'print' | 'pdf') => {
-    const pageMarginMm = Math.max(0, Math.min(25, Math.round(printMargin * 2) / 2));
+    const clampSide = (v: number) => Math.max(0, Math.min(60, Math.round(v * 2) / 2));
+    const clampBand = (v: number) => Math.max(0, Math.min(100, Math.round(v * 2) / 2));
+    const marginsPatch = {
+      pageMarginTopMm: clampSide(printMarginsState.top),
+      pageMarginRightMm: clampSide(printMarginsState.right),
+      pageMarginBottomMm: clampSide(printMarginsState.bottom),
+      pageMarginLeftMm: clampSide(printMarginsState.left),
+      pageHeaderMm: clampBand(printMarginsState.header),
+      pageFooterMm: clampBand(printMarginsState.footer),
+      pageCornerRadiusMm: Math.max(0, Math.min(40, Math.round(printMarginsState.corner * 2) / 2)),
+      pageMarginMm: clampSide(printMarginsState.left)
+    };
     const gapMm = Math.max(0, Math.min(20, Math.round(printGap * 2) / 2));
     if (printLayoutMode === 'auto') {
-      update({ cardsPerPageAuto: true, pageMarginMm, gapMm, pageFormat: printPaperFormat, paperType: printPaperType });
+      update({ cardsPerPageAuto: true, gapMm, pageFormat: printPaperFormat, paperType: printPaperType, ...marginsPatch });
     } else {
       update({
         cardsPerPageAuto: false,
         gridColumns: printCols,
         gridRows: printRows,
         cardsPerPage: printCols * printRows,
-        pageMarginMm,
         gapMm,
         pageFormat: printPaperFormat,
-        paperType: printPaperType
+        paperType: printPaperType,
+        ...marginsPatch
       });
     }
     setPrintDialogOpen(false);
@@ -1728,18 +1744,26 @@ export function QrCodesPage() {
     const pageDims = pageDimensions(template);
     const gridDims = effectiveGrid(template);
     const cardDims = cardDimensions(template);
-    const usableW = Math.max(10, pageDims.widthMm - 2 * template.pageMarginMm);
-    const usableH = Math.max(10, pageDims.heightMm - 2 * template.pageMarginMm);
+    const usable = printUsableSize(template);
+    const usableW = usable.widthMm;
+    const usableH = usable.heightMm;
     const gridW = gridDims.columns * cardDims.widthMm + (gridDims.columns - 1) * template.gapMm;
     const gridH = gridDims.rows * cardDims.heightMm + (gridDims.rows - 1) * template.gapMm;
     const scale = Math.min(1, usableW / gridW, usableH / gridH);
-    return { pageDims, gridDims, cardDims, scale, slotW: cardDims.widthMm * scale, slotH: cardDims.heightMm * scale };
+    return { pageDims, gridDims, cardDims, scale, margins: printMargins(template), slotW: cardDims.widthMm * scale, slotH: cardDims.heightMm * scale };
   })();
 
   const dialogTemplate: CardTemplate = {
     ...template,
     pageFormat: printPaperFormat,
-    pageMarginMm: printMargin,
+    pageMarginMm: printMarginsState.left,
+    pageMarginTopMm: printMarginsState.top,
+    pageMarginRightMm: printMarginsState.right,
+    pageMarginBottomMm: printMarginsState.bottom,
+    pageMarginLeftMm: printMarginsState.left,
+    pageHeaderMm: printMarginsState.header,
+    pageFooterMm: printMarginsState.footer,
+    pageCornerRadiusMm: printMarginsState.corner,
     gapMm: printGap
   };
   const dialogPageDims = pageDimensions(dialogTemplate);
@@ -1748,8 +1772,11 @@ export function QrCodesPage() {
       ? effectiveGrid(dialogTemplate)
       : { columns: printCols, rows: printRows, count: printCols * printRows };
   const dialogScale = (() => {
-    const usableW = Math.max(10, dialogPageDims.widthMm - 2 * printMargin);
-    const usableH = Math.max(10, dialogPageDims.heightMm - 2 * printMargin);
+    const usableW = Math.max(10, dialogPageDims.widthMm - printMarginsState.left - printMarginsState.right);
+    const usableH = Math.max(
+      10,
+      dialogPageDims.heightMm - printMarginsState.top - printMarginsState.bottom - printMarginsState.header - printMarginsState.footer
+    );
     const gw = dialogGrid.columns * printPreview.cardDims.widthMm + (dialogGrid.columns - 1) * printGap;
     const gh = dialogGrid.rows * printPreview.cardDims.heightMm + (dialogGrid.rows - 1) * printGap;
     return Math.min(1, usableW / gw, usableH / gh);
@@ -1849,13 +1876,67 @@ export function QrCodesPage() {
                     </SelectInput>
                   </Field>
                   <NumberField
-                    label="Margin halaman"
+                    label="Margin atas"
                     unit="mm"
                     min={0}
-                    max={25}
+                    max={60}
                     step={0.5}
-                    value={template.pageMarginMm}
-                    onChange={(pageMarginMm) => update({ pageMarginMm })}
+                    value={template.pageMarginTopMm ?? template.pageMarginMm}
+                    onChange={(pageMarginTopMm) => update({ pageMarginTopMm })}
+                  />
+                  <NumberField
+                    label="Margin kanan"
+                    unit="mm"
+                    min={0}
+                    max={60}
+                    step={0.5}
+                    value={template.pageMarginRightMm ?? template.pageMarginMm}
+                    onChange={(pageMarginRightMm) => update({ pageMarginRightMm })}
+                  />
+                  <NumberField
+                    label="Margin bawah"
+                    unit="mm"
+                    min={0}
+                    max={60}
+                    step={0.5}
+                    value={template.pageMarginBottomMm ?? template.pageMarginMm}
+                    onChange={(pageMarginBottomMm) => update({ pageMarginBottomMm })}
+                  />
+                  <NumberField
+                    label="Margin kiri"
+                    unit="mm"
+                    min={0}
+                    max={60}
+                    step={0.5}
+                    value={template.pageMarginLeftMm ?? template.pageMarginMm}
+                    onChange={(pageMarginLeftMm) => update({ pageMarginLeftMm })}
+                  />
+                  <NumberField
+                    label="Header halaman"
+                    unit="mm"
+                    min={0}
+                    max={100}
+                    step={0.5}
+                    value={template.pageHeaderMm ?? 0}
+                    onChange={(pageHeaderMm) => update({ pageHeaderMm })}
+                  />
+                  <NumberField
+                    label="Footer halaman"
+                    unit="mm"
+                    min={0}
+                    max={100}
+                    step={0.5}
+                    value={template.pageFooterMm ?? 0}
+                    onChange={(pageFooterMm) => update({ pageFooterMm })}
+                  />
+                  <NumberField
+                    label="Sudut halaman"
+                    unit="mm"
+                    min={0}
+                    max={40}
+                    step={0.5}
+                    value={template.pageCornerRadiusMm ?? 0}
+                    onChange={(pageCornerRadiusMm) => update({ pageCornerRadiusMm })}
                   />
                   <NumberField
                     label="Bleed (tambahan tepi PDF)"
@@ -1891,7 +1972,7 @@ export function QrCodesPage() {
                   />
                 </div>
                 <div className="mt-3">
-                  <Button variant="secondary" onClick={() => update({ pageMarginMm: 0, gapMm: 0 })}>
+                  <Button variant="secondary" onClick={() => update({ pageMarginMm: 0, pageMarginTopMm: 0, pageMarginRightMm: 0, pageMarginBottomMm: 0, pageMarginLeftMm: 0, pageHeaderMm: 0, pageFooterMm: 0, pageCornerRadiusMm: 0, gapMm: 0 })}>
                     Maksimalkan halaman (margin &amp; jarak 0)
                   </Button>
                   <p className="mt-1 text-xs text-slate-500">
@@ -1923,7 +2004,14 @@ export function QrCodesPage() {
           </p>
           <div
             className="relative w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-300"
-            style={{ aspectRatio: `${printPreview.pageDims.widthMm} / ${printPreview.pageDims.heightMm}`, containerType: 'inline-size' }}
+            style={{
+                aspectRatio: `${printPreview.pageDims.widthMm} / ${printPreview.pageDims.heightMm}`,
+                containerType: 'inline-size',
+                borderRadius:
+                  printPreview.margins.cornerRadiusMm > 0
+                    ? `${(printPreview.margins.cornerRadiusMm / printPreview.pageDims.widthMm) * 100}cqw`
+                    : undefined
+              }}
           >
             <div
               style={{
@@ -1933,7 +2021,10 @@ export function QrCodesPage() {
                 gap: `${(template.gapMm * printPreview.scale / printPreview.pageDims.widthMm) * 100}cqw`,
                 justifyContent: 'center',
                 alignContent: 'start',
-                padding: `${(template.pageMarginMm / printPreview.pageDims.widthMm) * 100}cqw`
+                paddingTop: `${((printPreview.margins.topMm + printPreview.margins.headerMm) / printPreview.pageDims.widthMm) * 100}cqw`,
+                paddingRight: `${(printPreview.margins.rightMm / printPreview.pageDims.widthMm) * 100}cqw`,
+                paddingBottom: `${((printPreview.margins.bottomMm + printPreview.margins.footerMm) / printPreview.pageDims.widthMm) * 100}cqw`,
+                paddingLeft: `${(printPreview.margins.leftMm / printPreview.pageDims.widthMm) * 100}cqw`
               }}
             >
               {printItems.slice(0, printPreview.gridDims.count).map((item) => (
@@ -3875,14 +3966,74 @@ export function QrCodesPage() {
                   ))}
                 </SelectInput>
               </Field>
-              <Field label="Margin halaman (mm)" hint="0 = penuh sampai tepi kertas (cetak gambar).">
+              <Field label="Margin atas (mm)" hint="Atas; 0 = penuh sampai tepi kertas.">
                 <TextInput
                   type="number"
                   min={0}
-                  max={25}
+                  max={60}
                   step={0.5}
-                  value={String(printMargin)}
-                  onChange={(event) => setPrintMargin(Number(event.target.value) || 0)}
+                  value={String(printMarginsState.top)}
+                  onChange={(event) => setPrintMarginsState((prev) => ({ ...prev, top: Number(event.target.value) || 0 }))}
+                />
+              </Field>
+              <Field label="Margin kanan (mm)">
+                <TextInput
+                  type="number"
+                  min={0}
+                  max={60}
+                  step={0.5}
+                  value={String(printMarginsState.right)}
+                  onChange={(event) => setPrintMarginsState((prev) => ({ ...prev, right: Number(event.target.value) || 0 }))}
+                />
+              </Field>
+              <Field label="Margin bawah (mm)">
+                <TextInput
+                  type="number"
+                  min={0}
+                  max={60}
+                  step={0.5}
+                  value={String(printMarginsState.bottom)}
+                  onChange={(event) => setPrintMarginsState((prev) => ({ ...prev, bottom: Number(event.target.value) || 0 }))}
+                />
+              </Field>
+              <Field label="Margin kiri (mm)">
+                <TextInput
+                  type="number"
+                  min={0}
+                  max={60}
+                  step={0.5}
+                  value={String(printMarginsState.left)}
+                  onChange={(event) => setPrintMarginsState((prev) => ({ ...prev, left: Number(event.target.value) || 0 }))}
+                />
+              </Field>
+              <Field label="Header halaman (mm)" hint="Ruang kosong di atas kartu.">
+                <TextInput
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  value={String(printMarginsState.header)}
+                  onChange={(event) => setPrintMarginsState((prev) => ({ ...prev, header: Number(event.target.value) || 0 }))}
+                />
+              </Field>
+              <Field label="Footer halaman (mm)" hint="Ruang kosong di bawah kartu.">
+                <TextInput
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  value={String(printMarginsState.footer)}
+                  onChange={(event) => setPrintMarginsState((prev) => ({ ...prev, footer: Number(event.target.value) || 0 }))}
+                />
+              </Field>
+              <Field label="Sudut halaman (mm)" hint="Lengkung sudut area cetak.">
+                <TextInput
+                  type="number"
+                  min={0}
+                  max={40}
+                  step={0.5}
+                  value={String(printMarginsState.corner)}
+                  onChange={(event) => setPrintMarginsState((prev) => ({ ...prev, corner: Number(event.target.value) || 0 }))}
                 />
               </Field>
               <Field label="Jarak antar kartu (mm)" hint="0 = kartu rapat tanpa sela.">
@@ -3897,7 +4048,7 @@ export function QrCodesPage() {
               </Field>
             </div>
             <div className="mb-3">
-              <Button variant="secondary" onClick={() => { setPrintMargin(0); setPrintGap(0); }}>
+              <Button variant="secondary" onClick={() => { setPrintMarginsState({ top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0, corner: 0 }); setPrintGap(0); }}>
                 Maksimalkan halaman (margin &amp; jarak 0)
               </Button>
             </div>
@@ -3909,7 +4060,8 @@ export function QrCodesPage() {
               className="relative w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-300"
               style={{
                 aspectRatio: `${dialogPageDims.widthMm} / ${dialogPageDims.heightMm}`,
-                containerType: 'inline-size'
+                containerType: 'inline-size',
+                borderRadius: printMarginsState.corner > 0 ? `${(printMarginsState.corner / dialogPageDims.widthMm) * 100}cqw` : undefined
               }}
             >
               <div
@@ -3920,7 +4072,10 @@ export function QrCodesPage() {
                   gap: `${(printGap * dialogScale / dialogPageDims.widthMm) * 100}cqw`,
                   justifyContent: 'center',
                   alignContent: 'start',
-                  padding: `${(printMargin / dialogPageDims.widthMm) * 100}cqw`
+                  paddingTop: `${((printMarginsState.top + printMarginsState.header) / dialogPageDims.widthMm) * 100}cqw`,
+                  paddingRight: `${(printMarginsState.right / dialogPageDims.widthMm) * 100}cqw`,
+                  paddingBottom: `${((printMarginsState.bottom + printMarginsState.footer) / dialogPageDims.widthMm) * 100}cqw`,
+                  paddingLeft: `${(printMarginsState.left / dialogPageDims.widthMm) * 100}cqw`
                 }}
               >
                 {printItems.slice(0, dialogGrid.count).map((item) => (
@@ -3983,6 +4138,19 @@ export function QrCodesPage() {
           schoolName={schoolName}
           logoUrl={logoUrl}
           onPhotoUploaded={reload}
+          studentGroups={(data?.groups ?? []).map((group) => ({
+            id: group.id,
+            name: group.name,
+            description: group.description,
+            members: (data?.members ?? [])
+              .filter((member) => member.group_id === group.id)
+              .map((member) => data?.students.find((student) => student.id === member.student_id)?.full_name ?? member.student_id)
+          }))}
+          activeStudentGroupId={activeGroupId}
+          onApplyStudentGroup={(groupId) => {
+            if (groupId) applyGroup(groupId);
+            else clearGroup();
+          }}
           workspace={{
             template: templatePanelSlot,
             models: modelLibrarySlot,

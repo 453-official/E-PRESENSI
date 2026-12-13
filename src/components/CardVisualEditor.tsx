@@ -53,7 +53,11 @@ import {
   Square,
   Trash2,
   Type,
-  Undo2
+  Undo2,
+  Users,
+  AlignLeft,
+  AlignCenter,
+  AlignRight
 } from 'lucide-react';
 import {
   imageFileToDataUrl,
@@ -106,8 +110,7 @@ import {
   type CardStroke,
   type CardTemplate,
   type CardTextElement,
-  type CustomTextItem,
-  type TextAlign
+  type CustomTextItem
 } from '../lib/cardTemplate';
 
 const BASE = 3.7795; // px per mm pada 96dpi
@@ -204,6 +207,10 @@ interface CardVisualEditorProps {
   onPhotoUploaded?: () => void;
   /** Buka dialog pratinjau & tata letak cetak di halaman (bila tidak diisi, cetak langsung). */
   onPrintRequest?: () => void;
+  /** Kelompok siswa (dunia nyata) yang ditampilkan di dalam panel Layer. */
+  studentGroups?: Array<{ id: string; name: string; description?: string; members: string[] }>;
+  activeStudentGroupId?: string | null;
+  onApplyStudentGroup?: (groupId: string | null) => void;
   /** Panel aset desain yang dipindahkan dari halaman ke dalam editor. */
   workspace?: {
     template?: ReactNode;
@@ -301,6 +308,9 @@ export function CardVisualEditor({
   logoUrl,
   onPhotoUploaded,
   onPrintRequest,
+  studentGroups,
+  activeStudentGroupId,
+  onApplyStudentGroup,
   workspace
 }: CardVisualEditorProps) {
   const dims = cardDimensions(template);
@@ -317,6 +327,10 @@ export function CardVisualEditor({
   const [layerQuery, setLayerQuery] = useState('');
   const [layerGroupView, setLayerGroupView] = useState(true);
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const [studentGroupsOpen, setStudentGroupsOpen] = useState(true);
+  const [expandedStudentGroups, setExpandedStudentGroups] = useState<string[]>([]);
+  const [fontPickerOpen, setFontPickerOpen] = useState<string | null>(null);
+  const [fontQuery, setFontQuery] = useState('');
   const [marquee, setMarquee] = useState<null | { startX: number; startY: number; currentX: number; currentY: number }>(null);
   const [labKeyColor, setLabKeyColor] = useState('#ffffff');
   const [labTolerance, setLabTolerance] = useState(30);
@@ -1873,38 +1887,95 @@ export function CardVisualEditor({
     family: CardFont,
     customStack: string,
     onFamily: (family: CardFont) => void,
-    onCustom: (stack: string) => void
-  ) => (
-    <>
-      <Field label="Font">
-        <SelectInput value={family} onChange={(event) => onFamily(event.target.value as CardFont)}>
-          {FONT_GROUPS.map((group) => (
-            <optgroup key={group} label={group}>
-              {Object.entries(CARD_FONTS)
-                .filter(([, font]) => font.group === group)
-                .map(([key, font]) => (
-                  <option key={key} value={key}>
-                    {font.label}
-                  </option>
+    onCustom: (stack: string) => void,
+    pickerKey = 'global'
+  ) => {
+    const open = fontPickerOpen === pickerKey;
+    const query = fontQuery.trim().toLowerCase();
+    const visibleGroups = FONT_GROUPS.map((group) => ({
+      group,
+      fonts: Object.entries(CARD_FONTS).filter(
+        ([, font]) => font.group === group && (!query || font.label.toLowerCase().includes(query))
+      )
+    })).filter((entry) => entry.fonts.length > 0);
+    return (
+      <>
+        <div>
+          <p className="mb-1.5 text-xs font-semibold text-slate-700">Font</p>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => {
+              setFontPickerOpen(open ? null : pickerKey);
+              setFontQuery('');
+            }}
+            className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-left shadow-sm transition hover:border-brand-300"
+          >
+            <span
+              style={{ fontFamily: family === 'custom' ? customStack : CARD_FONTS[family].stack }}
+              className="min-w-0 truncate text-[15px] text-slate-800"
+            >
+              {CARD_FONTS[family].label}
+            </span>
+            <ChevronDown className={`h-4 w-4 shrink-0 text-slate-500 transition ${open ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
+          {open && (
+            <div className="mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b border-slate-100 p-2">
+                <TextInput value={fontQuery} onChange={(event) => setFontQuery(event.target.value)} placeholder="Cari font…" aria-label="Cari font" />
+              </div>
+              <div className="max-h-56 overflow-y-auto p-1">
+                {visibleGroups.map(({ group, fonts }) => (
+                  <div key={group}>
+                    <p className="px-2 pb-0.5 pt-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">{group}</p>
+                    {fonts.map(([key, font]) => {
+                      const selected = key === family;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => {
+                            onFamily(key as CardFont);
+                            setFontPickerOpen(null);
+                            setFontQuery('');
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition ${
+                            selected ? 'bg-brand-50 ring-1 ring-brand-200' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <span
+                            style={{ fontFamily: key === 'custom' ? customStack : font.stack }}
+                            className="truncate text-[15px] text-slate-800"
+                          >
+                            {font.label}
+                          </span>
+                          {selected && <Check className="h-4 w-4 shrink-0 text-brand-700" aria-hidden />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 ))}
-            </optgroup>
-          ))}
-        </SelectInput>
-      </Field>
-      {family === 'custom' && (
-        <Field label="Stack font sendiri">
-          <TextInput
-            value={customStack}
-            onFocus={anchorHistory}
-            onBlur={commitAnchored}
-            onChange={(event) => onCustom(event.target.value)}
-            placeholder="Verdana, Geneva, sans-serif"
-            maxLength={200}
-          />
-        </Field>
-      )}
-    </>
-  );
+                {visibleGroups.length === 0 && <p className="px-2 py-2 text-xs text-slate-500">Font tidak ditemukan.</p>}
+              </div>
+            </div>
+          )}
+        </div>
+        {family === 'custom' && (
+          <Field label="Stack font sendiri">
+            <TextInput
+              value={customStack}
+              onFocus={anchorHistory}
+              onBlur={commitAnchored}
+              onChange={(event) => onCustom(event.target.value)}
+              placeholder="Verdana, Geneva, sans-serif"
+              maxLength={200}
+            />
+          </Field>
+        )}
+      </>
+    );
+  };
 
   const numberRow = (
     label: string,
@@ -1952,7 +2023,8 @@ export function CardVisualEditor({
           template.textCustomFonts[id] ?? template.customFontStack,
           (family) => commitUpdate({ textFonts: { ...template.textFonts, [id]: family } }),
           (stack) =>
-            update({ textCustomFonts: { ...template.textCustomFonts, [id]: stack } } as Partial<CardTemplate>)
+            update({ textCustomFonts: { ...template.textCustomFonts, [id]: stack } } as Partial<CardTemplate>),
+          `text:${id}`
         )}
         <div className="grid grid-cols-2 gap-2">
           {numberRow('Ukuran font (0=auto)', st.fontSize, (v) => commitUpdate(patchTextStyle(id, { fontSize: clamp(v, 0, 72) })), 0, 72)}
@@ -1967,14 +2039,27 @@ export function CardVisualEditor({
         </p>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Perataan">
-            <SelectInput
-              value={st.align}
-              onChange={(event) => commitUpdate(patchTextStyle(id, { align: event.target.value as TextAlign }))}
-            >
-              <option value="left">Kiri</option>
-              <option value="center">Tengah</option>
-              <option value="right">Kanan</option>
-            </SelectInput>
+            <div className="flex gap-1" role="group" aria-label="Perataan teks">
+              {([
+                ['left', AlignLeft, 'Kiri'],
+                ['center', AlignCenter, 'Tengah'],
+                ['right', AlignRight, 'Kanan']
+              ] as const).map(([align, Icon, label]) => (
+                <button
+                  key={align}
+                  type="button"
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={st.align === align}
+                  onClick={() => commitUpdate(patchTextStyle(id, { align }))}
+                  className={`flex-1 rounded-lg px-2 py-2 ring-1 transition ${
+                    st.align === align ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-600 ring-slate-200 hover:bg-brand-50'
+                  }`}
+                >
+                  <Icon className="mx-auto h-4 w-4" aria-hidden />
+                </button>
+              ))}
+            </div>
           </Field>
           <Field label="Warna">
             <div className="flex items-center gap-2">
@@ -2004,43 +2089,42 @@ export function CardVisualEditor({
           {numberRow('Letter spacing (em)', st.letterSpacing, (v) => commitUpdate(patchTextStyle(id, { letterSpacing: clamp(v, 0, 0.5) })), 0, 0.5, 0.01)}
           {numberRow('Line height', st.lineHeight, (v) => commitUpdate(patchTextStyle(id, { lineHeight: clamp(v, 0.8, 2.5) })), 0.8, 2.5, 0.05)}
         </div>
-        <div className="flex flex-wrap gap-4 text-sm text-slate-700">
-          <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={st.bold}
-              onChange={(event) => commitUpdate(patchTextStyle(id, { bold: event.target.checked }))}
-              className="h-4 w-4 accent-brand-700"
-            />{' '}
-            Tebal
-          </label>
-          <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={st.italic}
-              onChange={(event) => commitUpdate(patchTextStyle(id, { italic: event.target.checked }))}
-              className="h-4 w-4 accent-brand-700"
-            />{' '}
-            Miring
-          </label>
-          <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={st.uppercase}
-              onChange={(event) => commitUpdate(patchTextStyle(id, { uppercase: event.target.checked }))}
-              className="h-4 w-4 accent-brand-700"
-            />{' '}
-            Huruf besar
-          </label>
-          <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={st.underline}
-              onChange={(event) => commitUpdate(patchTextStyle(id, { underline: event.target.checked }))}
-              className="h-4 w-4 accent-brand-700"
-            />{' '}
-            Garis bawah
-          </label>
+        <Field label={`Ukuran font geser ${st.fontSize > 0 ? `(${st.fontSize}px)` : '(otomatis)'}`}>
+          <input
+            type="range"
+            min={0}
+            max={72}
+            step={1}
+            value={st.fontSize}
+            aria-label="Ukuran font"
+            onPointerDown={anchorHistory}
+            onPointerUp={commitAnchored}
+            onChange={(event) => update(patchTextStyle(id, { fontSize: clamp(Number(event.target.value), 0, 72) }))}
+            className="w-full accent-brand-600"
+          />
+        </Field>
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Format teks">
+          {([
+            { label: 'B', title: 'Tebal', pressed: st.bold, cls: 'font-bold', apply: (v: boolean) => commitUpdate(patchTextStyle(id, { bold: v })) },
+            { label: 'I', title: 'Miring', pressed: st.italic, cls: 'italic', apply: (v: boolean) => commitUpdate(patchTextStyle(id, { italic: v })) },
+            { label: 'U', title: 'Garis bawah', pressed: st.underline, cls: 'underline', apply: (v: boolean) => commitUpdate(patchTextStyle(id, { underline: v })) },
+            { label: 'AA', title: 'Huruf besar', pressed: st.uppercase, cls: '', apply: (v: boolean) => commitUpdate(patchTextStyle(id, { uppercase: v })) }
+          ]).map((btn) => (
+            <button
+              key={btn.title}
+              type="button"
+              title={btn.title}
+              aria-label={btn.title}
+              aria-pressed={btn.pressed}
+              onClick={() => btn.apply(!btn.pressed)}
+              className={`min-w-9 rounded-lg px-2 py-1.5 text-sm ring-1 transition ${btn.cls} ${
+                btn.pressed ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-700 ring-slate-200 hover:bg-brand-50'
+              }`}
+            >
+              {btn.label}
+            </button>
+          ))}
+          <span className="ml-1 text-[11px] text-slate-500">Tebal · Miring · Garis bawah · Huruf besar</span>
         </div>
         <p className="text-xs text-slate-500">Geser objek langsung di kanvas untuk mengubah posisi. Seret kotak pojok untuk ukuran huruf, lingkaran atas untuk rotasi.</p>
       </div>
@@ -2062,7 +2146,8 @@ export function CardVisualEditor({
         ct.font,
         ct.customFont,
         (family) => commitUpdate(patchCustom(ct.id, { font: family })),
-        (stack) => update(patchCustom(ct.id, { customFont: stack }))
+        (stack) => update(patchCustom(ct.id, { customFont: stack })),
+        `custom:${ct.id}`
       )}
       <div className="grid grid-cols-2 gap-2">
         {numberRow('Ukuran (px)', ct.fontSize, (v) => commitUpdate(patchCustom(ct.id, { fontSize: clamp(Math.round(v), 6, 72) })), 6, 72)}
@@ -2072,16 +2157,43 @@ export function CardVisualEditor({
         {numberRow('Lebar kotak (mm, 0=auto)', ct.widthMm ?? 0, (v) => commitUpdate(patchCustom(ct.id, { widthMm: clamp(v, 0, 180) })), 0, 180, 0.5)}
         {numberRow('Tinggi kotak (mm, 0=auto)', ct.heightMm ?? 0, (v) => commitUpdate(patchCustom(ct.id, { heightMm: clamp(v, 0, 180) })), 0, 180, 0.5)}
       </div>
+      <Field label={`Ukuran font geser (${ct.fontSize}px)`}>
+        <input
+          type="range"
+          min={6}
+          max={72}
+          step={1}
+          value={ct.fontSize}
+          aria-label="Ukuran font teks bebas"
+          onPointerDown={anchorHistory}
+          onPointerUp={commitAnchored}
+          onChange={(event) => update(patchCustom(ct.id, { fontSize: clamp(Math.round(Number(event.target.value)), 6, 72) }))}
+          className="w-full accent-brand-600"
+        />
+      </Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Perataan">
-          <SelectInput
-            value={ct.align}
-            onChange={(event) => commitUpdate(patchCustom(ct.id, { align: event.target.value as TextAlign }))}
-          >
-            <option value="left">Kiri</option>
-            <option value="center">Tengah</option>
-            <option value="right">Kanan</option>
-          </SelectInput>
+          <div className="flex gap-1" role="group" aria-label="Perataan teks bebas">
+            {([
+              ['left', AlignLeft, 'Kiri'],
+              ['center', AlignCenter, 'Tengah'],
+              ['right', AlignRight, 'Kanan']
+            ] as const).map(([align, Icon, label]) => (
+              <button
+                key={align}
+                type="button"
+                title={label}
+                aria-label={label}
+                aria-pressed={ct.align === align}
+                onClick={() => commitUpdate(patchCustom(ct.id, { align }))}
+                className={`flex-1 rounded-lg px-2 py-2 ring-1 transition ${
+                  ct.align === align ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-600 ring-slate-200 hover:bg-brand-50'
+                }`}
+              >
+                <Icon className="mx-auto h-4 w-4" aria-hidden />
+              </button>
+            ))}
+          </div>
         </Field>
         <Field label="Warna">
           <input
@@ -2093,20 +2205,28 @@ export function CardVisualEditor({
           />
         </Field>
       </div>
-      <div className="flex gap-4 text-sm text-slate-700">
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={ct.bold} onChange={(e) => commitUpdate(patchCustom(ct.id, { bold: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Tebal
-        </label>
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={ct.italic} onChange={(e) => commitUpdate(patchCustom(ct.id, { italic: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Miring
-        </label>
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={!!ct.strike} onChange={(e) => commitUpdate(patchCustom(ct.id, { strike: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Coret
-        </label>
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={!!ct.vertical} onChange={(e) => commitUpdate(patchCustom(ct.id, { vertical: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Vertikal
-        </label>
-        <label className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Format teks bebas">
+        {([
+          { label: 'B', title: 'Tebal', pressed: ct.bold, cls: 'font-bold', apply: (v: boolean) => commitUpdate(patchCustom(ct.id, { bold: v })) },
+          { label: 'I', title: 'Miring', pressed: ct.italic, cls: 'italic', apply: (v: boolean) => commitUpdate(patchCustom(ct.id, { italic: v })) },
+          { label: 'S', title: 'Coret', pressed: !!ct.strike, cls: 'line-through', apply: (v: boolean) => commitUpdate(patchCustom(ct.id, { strike: v })) },
+          { label: 'V', title: 'Vertikal', pressed: !!ct.vertical, cls: '', apply: (v: boolean) => commitUpdate(patchCustom(ct.id, { vertical: v })) }
+        ]).map((btn) => (
+          <button
+            key={btn.title}
+            type="button"
+            title={btn.title}
+            aria-label={btn.title}
+            aria-pressed={btn.pressed}
+            onClick={() => btn.apply(!btn.pressed)}
+            className={`min-w-9 rounded-lg px-2 py-1.5 text-sm ring-1 transition ${btn.cls} ${
+              btn.pressed ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-700 ring-slate-200 hover:bg-brand-50'
+            }`}
+          >
+            {btn.label}
+          </button>
+        ))}
+        <label className="ml-1 flex items-center gap-1.5 text-sm text-slate-700">
           <input type="checkbox" checked={ct.visible} onChange={(e) => commitUpdate(patchCustom(ct.id, { visible: e.target.checked }))} className="h-4 w-4 accent-brand-700" /> Tampil
         </label>
       </div>
@@ -4624,6 +4744,89 @@ export function CardVisualEditor({
       >
         {layerGroupView ? 'Tampilan kelompok: aktif' : 'Tampilan kelompok: mati'}
       </button>
+      {studentGroups && (
+        <div className="rounded-xl border border-slate-200 bg-white/70">
+          <button
+            type="button"
+            onClick={() => setStudentGroupsOpen((value) => !value)}
+            aria-expanded={studentGroupsOpen}
+            className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left text-xs font-bold text-slate-700"
+          >
+            <Users className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            Kelompok Siswa · {studentGroups.length}
+            <ChevronDown className={`ml-auto h-3.5 w-3.5 shrink-0 transition ${studentGroupsOpen ? '' : '-rotate-90'}`} aria-hidden />
+          </button>
+          {studentGroupsOpen && (
+            <div className="space-y-1 px-2 pb-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-500">
+                  {activeStudentGroupId ? 'Kelompok ini yang dicetak.' : 'Semua siswa yang dicetak.'}
+                </span>
+                <button
+                  type="button"
+                  disabled={!onApplyStudentGroup}
+                  onClick={() => onApplyStudentGroup?.(null)}
+                  className="rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-slate-200 transition hover:bg-brand-50 disabled:opacity-40"
+                >
+                  Semua siswa
+                </button>
+              </div>
+              {studentGroups.length === 0 && (
+                <p className="text-[11px] text-slate-500">Belum ada kelompok siswa. Buat di tab Kelompok.</p>
+              )}
+              {studentGroups.map((group) => {
+                const expanded = expandedStudentGroups.includes(group.id);
+                const active = activeStudentGroupId === group.id;
+                return (
+                  <div key={group.id} className={`rounded-lg px-2 py-1 ${active ? 'bg-brand-50 ring-1 ring-brand-200' : 'bg-slate-50'}`}>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedStudentGroups((prev) =>
+                            prev.includes(group.id) ? prev.filter((id) => id !== group.id) : [...prev, group.id]
+                          )
+                        }
+                        aria-expanded={expanded}
+                        className="flex min-w-0 flex-1 items-center gap-1 text-left"
+                      >
+                        <ChevronDown className={`h-3 w-3 shrink-0 text-slate-500 transition ${expanded ? '' : '-rotate-90'}`} aria-hidden />
+                        <span className="truncate text-[11px] font-semibold text-slate-700">
+                          {group.name} · {group.members.length} siswa
+                        </span>
+                      </button>
+                      {active ? (
+                        <span className="shrink-0 rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Dipakai</span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!onApplyStudentGroup || group.members.length === 0}
+                          onClick={() => onApplyStudentGroup?.(group.id)}
+                          className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-slate-200 transition hover:bg-brand-50 disabled:opacity-40"
+                        >
+                          Pakai
+                        </button>
+                      )}
+                    </div>
+                    {expanded &&
+                      (group.members.length > 0 ? (
+                        <ul className="mt-1 max-h-36 space-y-0.5 overflow-y-auto pl-4 text-[11px] text-slate-600">
+                          {group.members.map((name, index) => (
+                            <li key={`${name}-${index}`} className="truncate">
+                              {name}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-1 pl-4 text-[11px] text-slate-400">Belum ada anggota.</p>
+                      ))}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
       {visibleLayerDefs.map((def) => {
         const gid = groupIdOf(def.id);
         const groupMembers = gid ? visibleLayerDefs.filter((item) => groupIdOf(item.id) === gid) : [];

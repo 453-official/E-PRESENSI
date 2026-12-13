@@ -4,6 +4,8 @@ import {
   chunkCards,
   effectiveGrid,
   pageDimensions,
+  printMargins,
+  printUsableSize,
   type CardTemplate
 } from '../lib/cardTemplate';
 import { StudentCard, type CardPrintItem } from './StudentCard';
@@ -26,8 +28,10 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
   const card = cardDimensions(template);
   const page = pageDimensions(template);
   const grid = effectiveGrid(template);
-  const usableWidth = Math.max(10, page.widthMm - 2 * template.pageMarginMm);
-  const usableHeight = Math.max(10, page.heightMm - 2 * template.pageMarginMm);
+  const usable = printUsableSize(template);
+  const margins = printMargins(template);
+  const usableWidth = usable.widthMm;
+  const usableHeight = usable.heightMm;
   const gridWidth = grid.columns * card.widthMm + (grid.columns - 1) * template.gapMm;
   const gridHeight = grid.rows * card.heightMm + (grid.rows - 1) * template.gapMm;
   const scale = Math.min(1, usableWidth / gridWidth, usableHeight / gridHeight);
@@ -58,7 +62,8 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
             boxSizing: 'border-box',
             width: `${page.widthMm}mm`,
             height: `${page.heightMm}mm`,
-            padding: `${template.pageMarginMm}mm`,
+            padding: `${margins.topMm + margins.headerMm}mm ${margins.rightMm}mm ${margins.bottomMm + margins.footerMm}mm ${margins.leftMm}mm`,
+            borderRadius: margins.cornerRadiusMm > 0 ? `${margins.cornerRadiusMm}mm` : undefined,
             display: 'grid',
             gridTemplateColumns: `repeat(${grid.columns}, ${slotWidth}mm)`,
             gridAutoRows: `${slotHeight}mm`,
