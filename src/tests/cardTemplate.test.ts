@@ -3,6 +3,7 @@ import {
   CARD_DATE_FORMATS,
   CARD_FONTS,
   CARD_SIZE_PRESETS,
+  CARD_TEMPLATE_PRESETS,
   CARD_TEXT_ELEMENTS,
   DEFAULT_CARD_TEMPLATE,
   MAX_BACKGROUND_DATA_URL,
@@ -1457,5 +1458,21 @@ describe('perbaikan huruf terpotong: tinggi area minimum satu baris', () => {
     });
     // 16px * 1.2 / 3.7795 = 5,08 mm
     expect(tpl.customTexts[0].heightMm).toBeGreaterThanOrEqual(5);
+  });
+});
+
+
+describe('preset potret kartu ID 85,6 × 54 mm', () => {
+  it('tersedia banyak preset potret ukuran kartu ID dengan dimensi benar', () => {
+    const portraitId = CARD_TEMPLATE_PRESETS.filter(
+      (preset) => preset.patch.sizePreset === 'id-card' && preset.patch.orientation === 'portrait'
+    );
+    expect(portraitId.length).toBeGreaterThanOrEqual(10);
+    for (const preset of portraitId) {
+      const normalized = normalizeCardTemplate(preset.patch);
+      expect(cardDimensions(normalized)).toEqual({ widthMm: 54, heightMm: 85.6 });
+    }
+    const ids = CARD_TEMPLATE_PRESETS.map((preset) => preset.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
