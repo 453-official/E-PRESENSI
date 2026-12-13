@@ -142,7 +142,8 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
     !horizontal && showCode ? codeHeightPx : 0
   );
 
-  const detailCount = [template.showNis, template.showNisn && !!student.nisn, template.showClass].filter(
+  const showGroupLine = template.showGroup && !!groupName?.trim();
+  const detailCount = [template.showNis, template.showNisn && !!student.nisn, template.showClass, showGroupLine].filter(
     Boolean
   ).length;
   const nameHeight = template.showName
@@ -462,6 +463,25 @@ export function StudentCard({ student, qr, classNameLabel, groupName, groupDescr
                 offsetYmm={s.offsetY}
                 sizeOverride={s.fontSize}
               lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
+              />
+            ); })()}
+            {showGroupLine && (() => { const s = styleOf('group'); return (
+              <FittingText
+                text={`Kelompok: ${groupName}`}
+                dataObj="group" wrap={false}
+                boxWidthMm={s.widthMm} boxHeightMm={s.heightMm}
+                baseSize={template.detailFontSize}
+                fontFamily={font('group')}
+                color={textColor('group')}
+                fontWeight={s.bold ? 700 : 600}
+                italic={s.italic}
+                maxHeight={detailHeight}
+                textAlign={s.align}
+                rotation={s.rotation}
+                offsetXmm={s.offsetX}
+                offsetYmm={s.offsetY}
+                sizeOverride={s.fontSize}
+                lineHeight={s.lineHeight} textTransform={s.uppercase ? 'uppercase' : undefined} textDecoration={s.underline ? 'underline' : undefined} letterSpacing={s.letterSpacing ? `${s.letterSpacing}em` : undefined}
               />
             ); })()}
           </div>

@@ -296,6 +296,7 @@ export interface CardTemplate {
   showNis: boolean;
   showNisn: boolean;
   showClass: boolean;
+  showGroup: boolean;
   showQrLabel: boolean;
   showPayload: boolean;
   showCode: boolean;
@@ -477,6 +478,7 @@ export type CardTextElement =
   | 'nis'
   | 'nisn'
   | 'className'
+  | 'group'
   | 'codeLabel'
   | 'payload'
   | 'footer'
@@ -545,6 +547,7 @@ export const CARD_TEXT_ELEMENTS: { key: CardTextElement; label: string }[] = [
   { key: 'nis', label: 'NIS' },
   { key: 'nisn', label: 'NISN' },
   { key: 'className', label: 'Kelas' },
+  { key: 'group', label: 'Kelompok siswa' },
   { key: 'codeLabel', label: 'Label kode' },
   { key: 'payload', label: 'Isi payload / kode' },
   { key: 'footer', label: 'Teks bawah' },
@@ -610,6 +613,7 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
     nis: 'sans',
     nisn: 'sans',
     className: 'sans',
+    group: 'sans',
     codeLabel: 'sans',
     payload: 'mono',
     footer: 'sans',
@@ -624,6 +628,7 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
     nis: DEFAULT_CUSTOM_FONT_STACK,
     nisn: DEFAULT_CUSTOM_FONT_STACK,
     className: DEFAULT_CUSTOM_FONT_STACK,
+    group: DEFAULT_CUSTOM_FONT_STACK,
     codeLabel: DEFAULT_CUSTOM_FONT_STACK,
     payload: DEFAULT_CUSTOM_FONT_STACK,
     footer: DEFAULT_CUSTOM_FONT_STACK,
@@ -638,6 +643,7 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
     nis: '#475569',
     nisn: '#475569',
     className: '#1e4fd6',
+    group: '#475569',
     codeLabel: '#475569',
     payload: '#475569',
     footer: '#475569',
@@ -652,6 +658,7 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
     nis: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
     nisn: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
     className: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
+    group: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
     codeLabel: { fontSize: 0, rotation: 0, align: 'center', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
     payload: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
     footer: { fontSize: 0, rotation: 0, align: 'left', offsetX: 0, offsetY: 0, bold: false, italic: false, letterSpacing: 0, lineHeight: 1.2, uppercase: false, underline: false },
@@ -674,6 +681,7 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   showNis: true,
   showNisn: false,
   showClass: true,
+  showGroup: true,
   showQrLabel: true,
   showPayload: false,
   showCode: true,
@@ -773,6 +781,7 @@ function presetTextColors(title: string, name: string, muted: string): Record<Ca
     nis: muted,
     nisn: muted,
     className: title,
+    group: muted,
     codeLabel: muted,
     payload: muted,
     footer: muted,
@@ -2443,6 +2452,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
       nis: baseDetail,
       nisn: baseDetail,
       className: baseDetail,
+      group: baseDetail,
       codeLabel: Math.max(7, baseDetail - 1),
       payload: Math.max(6, baseDetail - 3),
       footer: Math.max(7, baseDetail - 1),
@@ -2546,6 +2556,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     showNis: boolOr(value.showNis, DEFAULT_CARD_TEMPLATE.showNis),
     showNisn: boolOr(value.showNisn, DEFAULT_CARD_TEMPLATE.showNisn),
     showClass: boolOr(value.showClass, DEFAULT_CARD_TEMPLATE.showClass),
+    showGroup: boolOr(value.showGroup, DEFAULT_CARD_TEMPLATE.showGroup),
     showQrLabel: boolOr(value.showQrLabel, DEFAULT_CARD_TEMPLATE.showQrLabel),
     showPayload: boolOr(value.showPayload, DEFAULT_CARD_TEMPLATE.showPayload),
     showCode: boolOr(value.showCode, DEFAULT_CARD_TEMPLATE.showCode),
@@ -3637,7 +3648,7 @@ export function calculateCodeBox(template: CardTemplate): CodeBox {
   const extraCount = [template.showExtra1, template.showExtra2, template.showExtra3].filter(Boolean).length;
   reservedHeight += extraCount * Math.max(7, template.detailFontSize - 1) * 1.25;
 
-  const hasText = template.showName || template.showNis || template.showNisn || template.showClass;
+  const hasText = template.showName || template.showNis || template.showNisn || template.showClass || template.showGroup;
   const textWidth = horizontal && hasText ? Math.min(innerWidth * 0.42, 110) + gapPx : 0;
   const heightLimit = horizontal ? innerHeight - reservedHeight : Math.min(innerHeight - reservedHeight, innerHeight * 0.55);
 

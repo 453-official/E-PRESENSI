@@ -257,6 +257,8 @@ function elementVisible(template: CardTemplate, id: CardTextElement): boolean {
       return template.showNisn;
     case 'className':
       return template.showClass;
+    case 'group':
+      return template.showGroup;
     case 'codeLabel':
       return template.showQrLabel;
     case 'payload':
@@ -292,6 +294,8 @@ function visibilityPatch(id: string, visible: boolean): Partial<CardTemplate> {
       return { showNisn: visible };
     case 'className':
       return { showClass: visible };
+    case 'group':
+      return { showGroup: visible };
     case 'codeLabel':
       return { showQrLabel: visible };
     case 'payload':

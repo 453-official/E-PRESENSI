@@ -203,6 +203,11 @@ export function StudentCardBack({ student, qr, classNameLabel, groupName, groupD
               {student.nis && classNameLabel ? ' · ' : ''}
               {classNameLabel}
             </div>
+            {template.showGroup && groupName?.trim() && (
+              <div style={{ fontSize: `${Math.max(7, template.detailFontSize - 1)}px`, color: template.mutedTextColor }}>
+                Kelompok: {groupName}
+              </div>
+            )}
             <div
               style={{
                 fontFamily: "'Courier New', monospace",

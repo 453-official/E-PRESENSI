@@ -2449,6 +2449,11 @@ export function QrCodesPage() {
                     onChange={(showClass) => update({ showClass })}
                   />
                   <ToggleField
+                    label="Tampilkan kelompok (bila siswa berkelompok)"
+                    checked={template.showGroup}
+                    onChange={(showGroup) => update({ showGroup })}
+                  />
+                  <ToggleField
                     label="Tampilkan label kode"
                     checked={template.showQrLabel}
                     onChange={(showQrLabel) => update({ showQrLabel })}

@@ -1614,3 +1614,13 @@ describe('variabel teks kelompok pada kartu', () => {
     expect(vars.groupCount).toBe('0');
   });
 });
+
+
+describe('elemen teks kelompok bawaan', () => {
+  it('elemen group terdaftar dan tampil secara bawaan, bisa dimatikan', () => {
+    expect(CARD_TEXT_ELEMENTS.some((e) => e.key === 'group')).toBe(true);
+    expect(normalizeCardTemplate({}).showGroup).toBe(true);
+    expect(normalizeCardTemplate({ showGroup: false }).showGroup).toBe(false);
+    expect(normalizeCardTemplate({}).textStyles.group).toBeDefined();
+  });
+});
