@@ -1187,6 +1187,37 @@ export function QrCodesPage() {
     setPrintDialogOpen(true);
   };
 
+  // Cetak lewat tombol aplikasi MAUPUN Ctrl/Cmd+P: lembar cetak berisi semua
+  // kartu dimount lebih dulu, ditunggu satu render, baru dialog cetak dibuka.
+  const printPendingRef = useRef(false);
+  const printAllCards = () => {
+    if (printPendingRef.current) return;
+    printPendingRef.current = true;
+    setPrintSheetActive(true);
+    const release = () => {
+      printPendingRef.current = false;
+      window.removeEventListener('afterprint', release);
+      setPrintSheetActive(false);
+    };
+    window.addEventListener('afterprint', release);
+    window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(() => window.setTimeout(() => window.print(), 120))
+    );
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'p') return;
+      if (printItems.length === 0) return;
+      event.preventDefault();
+      printAllCards();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // printAllCards hanya memakai setter/ref yang stabil.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [printItems.length]);
+
   const applyPrintLayout = (action: 'print' | 'pdf') => {
     const clampSide = (v: number) => Math.max(0, Math.min(60, Math.round(v * 2) / 2));
     const clampBand = (v: number) => Math.max(0, Math.min(100, Math.round(v * 2) / 2));
@@ -1220,22 +1251,13 @@ export function QrCodesPage() {
     }
     setPrintDialogOpen(false);
     if (action === 'print') {
-      setPrintSheetActive(true);
-      const release = () => {
-        window.removeEventListener('afterprint', release);
-        setPrintSheetActive(false);
-      };
-      window.addEventListener('afterprint', release);
+      printAllCards();
+      return;
     }
     // Tunggu lembar cetak selesai di-render ulang dengan pengaturan baru
-    // (dua frame), baru cetak/ekspor agar tidak memakai tata letak lama.
+    // (dua frame), baru ekspor agar tidak memakai tata letak lama.
     window.requestAnimationFrame(() =>
-      window.requestAnimationFrame(() =>
-        window.setTimeout(() => {
-          if (action === 'print') window.print();
-          else void exportCardsPdf();
-        }, 120)
-      )
+      window.requestAnimationFrame(() => window.setTimeout(() => void exportCardsPdf(), 120))
     );
   };
 
