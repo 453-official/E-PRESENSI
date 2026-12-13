@@ -382,10 +382,11 @@ export function CardVisualEditor({
     }
   });
   const [displaySettings, updateDisplay] = useDisplaySettings();
+  const [narrowView, setNarrowView] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches
+  );
   const [panelAutoHidden, setPanelAutoHidden] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      (window.matchMedia('(max-width: 1023px)').matches || window.matchMedia('(pointer: coarse)').matches)
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches
   );
   const panelLastActivityRef = useRef(Date.now());
   const [showSafeArea, setShowSafeArea] = useState(false);
@@ -393,14 +394,22 @@ export function CardVisualEditor({
   // Panel bawah (mobile) otomatis bersembunyi setelah 3 detik tanpa interaksi
   // agar kanvas tampil penuh; interaksi apa pun memunculkannya kembali. Dicek
   // berkala dari stempel aktivitas terakhir agar tidak bergantung pada timer.
+  // Di desktop (>=1024px) panel SELALU tampil — auto-hide hanya untuk layar sempit.
   useEffect(() => {
     const markActivity = () => {
       panelLastActivityRef.current = Date.now();
     };
+    const narrowQuery = window.matchMedia('(max-width: 1023px)');
+    const onNarrowChange = () => {
+      setNarrowView(narrowQuery.matches);
+      if (!narrowQuery.matches) setPanelAutoHidden(false);
+    };
+    onNarrowChange();
+    narrowQuery.addEventListener('change', onNarrowChange);
     const interval = window.setInterval(() => {
-      const coarseOrNarrow =
-        window.matchMedia('(max-width: 1023px)').matches || window.matchMedia('(pointer: coarse)').matches;
-      if (coarseOrNarrow && Date.now() - panelLastActivityRef.current > 3000) setPanelAutoHidden(true);
+      if (window.matchMedia('(max-width: 1023px)').matches && Date.now() - panelLastActivityRef.current > 3000) {
+        setPanelAutoHidden(true);
+      }
     }, 500);
     panelLastActivityRef.current = Date.now();
     window.addEventListener('pointerdown', markActivity, { passive: true });
@@ -410,6 +419,7 @@ export function CardVisualEditor({
     window.addEventListener('scroll', markActivity, true);
     return () => {
       window.clearInterval(interval);
+      narrowQuery.removeEventListener('change', onNarrowChange);
       window.removeEventListener('pointerdown', markActivity);
       window.removeEventListener('keydown', markActivity);
       window.removeEventListener('touchstart', markActivity);
@@ -6002,7 +6012,7 @@ export function CardVisualEditor({
           </div>
         </>
       )}
-      {panelAutoHidden && !focusMode && (
+      {panelAutoHidden && narrowView && !focusMode && (
         <button
           type="button"
           onClick={() => setPanelAutoHidden(false)}
@@ -6556,7 +6566,7 @@ export function CardVisualEditor({
           className={`order-3 h-[38vh] shrink-0 flex-col gap-2 overflow-y-auto border-t border-slate-200 bg-white p-3 text-slate-800 lg:order-1 lg:h-auto lg:border-r lg:border-t-0 ${
             tab === 'layer' || tab === 'aset' || tab === 'riwayat' ? 'flex' : 'hidden'
           } lg:flex`}
-          style={{ display: focusMode || panelAutoHidden ? 'none' : undefined }}
+          style={{ display: focusMode || (panelAutoHidden && narrowView) ? 'none' : undefined }}
           aria-label={tab === 'aset' ? 'Aset desain' : tab === 'riwayat' ? 'Riwayat' : 'Layers'}
         >
           <div className="hidden gap-1 lg:flex">
@@ -6621,7 +6631,7 @@ export function CardVisualEditor({
           className={`order-3 h-[38vh] shrink-0 flex-col overflow-y-auto border-t border-slate-200 bg-white lg:order-3 lg:h-auto lg:border-l lg:border-t-0 ${
             tab === 'layer' || tab === 'aset' || tab === 'riwayat' ? 'hidden' : 'flex'
           } lg:flex`}
-          style={{ display: focusMode || panelAutoHidden ? 'none' : undefined }}
+          style={{ display: focusMode || (panelAutoHidden && narrowView) ? 'none' : undefined }}
           aria-label="Properti"
         >
           <div className="hidden gap-1 border-b border-slate-100 px-3 py-2 lg:flex">

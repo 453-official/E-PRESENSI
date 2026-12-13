@@ -93,10 +93,11 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
   const [tab, setTab] = useState<'properti' | 'blok'>('properti');
   const [showGrid, setShowGrid] = useState(true);
   const [snapOn, setSnapOn] = useState(true);
+  const [narrowView, setNarrowView] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches
+  );
   const [panelAutoHidden, setPanelAutoHidden] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      (window.matchMedia('(max-width: 1023px)').matches || window.matchMedia('(pointer: coarse)').matches)
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches
   );
   const panelLastActivityRef = useRef(Date.now());
   const [displaySettings, updateDisplay] = useDisplaySettings();
@@ -110,10 +111,17 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
     const markActivity = () => {
       panelLastActivityRef.current = Date.now();
     };
+    const narrowQuery = window.matchMedia('(max-width: 1023px)');
+    const onNarrowChange = () => {
+      setNarrowView(narrowQuery.matches);
+      if (!narrowQuery.matches) setPanelAutoHidden(false);
+    };
+    onNarrowChange();
+    narrowQuery.addEventListener('change', onNarrowChange);
     const interval = window.setInterval(() => {
-      const coarseOrNarrow =
-        window.matchMedia('(max-width: 1023px)').matches || window.matchMedia('(pointer: coarse)').matches;
-      if (coarseOrNarrow && Date.now() - panelLastActivityRef.current > 3000) setPanelAutoHidden(true);
+      if (window.matchMedia('(max-width: 1023px)').matches && Date.now() - panelLastActivityRef.current > 3000) {
+        setPanelAutoHidden(true);
+      }
     }, 500);
     panelLastActivityRef.current = Date.now();
     window.addEventListener('pointerdown', markActivity, { passive: true });
@@ -123,6 +131,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
     window.addEventListener('scroll', markActivity, true);
     return () => {
       window.clearInterval(interval);
+      narrowQuery.removeEventListener('change', onNarrowChange);
       window.removeEventListener('pointerdown', markActivity);
       window.removeEventListener('keydown', markActivity);
       window.removeEventListener('touchstart', markActivity);
@@ -1058,7 +1067,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           </div>
         </section>
 
-        {!panelAutoHidden ? null : (
+        {!panelAutoHidden || !narrowView ? null : (
           <button
             type="button"
             onClick={() => setPanelAutoHidden(false)}
@@ -1076,7 +1085,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           className={`order-3 h-[38vh] shrink-0 flex-col gap-2 overflow-y-auto border-t border-slate-200 bg-white p-3 text-slate-800 lg:order-1 lg:h-auto lg:border-r lg:border-t-0 ${
             tab === 'blok' ? 'flex' : 'hidden'
           } lg:flex`}
-          style={{ display: panelAutoHidden ? 'none' : undefined }}
+          style={{ display: panelAutoHidden && narrowView ? 'none' : undefined }}
           aria-label="Blok piagam"
         >
           <p className="font-heading text-sm font-bold">Blok Piagam</p>
@@ -1087,7 +1096,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           className={`order-3 h-[38vh] shrink-0 flex-col overflow-y-auto border-t border-slate-200 bg-white lg:order-3 lg:h-auto lg:border-l lg:border-t-0 ${
             tab === 'blok' ? 'hidden' : 'flex'
           } lg:flex`}
-          style={{ display: panelAutoHidden ? 'none' : undefined }}
+          style={{ display: panelAutoHidden && narrowView ? 'none' : undefined }}
           aria-label="Properti blok"
         >
           <div className="p-3">
