@@ -1017,7 +1017,7 @@ export function QrCodesPage() {
   const finishWizard = () => {
     setExcluded(activeCodes.filter((code) => !wizardSelected.has(code.student_id)).map((code) => code.id));
     setWizardOpen(false);
-    openPrintDialog();
+    openPrintDialog(previewSide === 'belakang' ? 'back' : 'front');
   };
 
   const copyShareLink = async () => {
@@ -3239,7 +3239,7 @@ export function QrCodesPage() {
             <Button variant="secondary" onClick={() => void exportCardsPdf()} loading={pdfBusy} disabled={!printItems.length}>
               Unduh PDF
             </Button>
-            <Button onClick={() => openPrintDialog()} disabled={!printItems.length}>
+            <Button onClick={() => openPrintDialog(previewSide === 'belakang' ? 'back' : 'front')} disabled={!printItems.length}>
               Cetak {printItems.length} kartu
             </Button>
           </div>

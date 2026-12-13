@@ -1337,7 +1337,7 @@ export function CardVisualEditor({
       }
     }
     const target = event.target as HTMLElement;
-    const isBackground = target === viewportRef.current || target.dataset.canvasBg !== undefined;
+    const isBackground = target === viewportRef.current || target.dataset.canvasBg !== undefined || target.closest?.('[data-canvas-bg]') !== null;
     if (isBackground && !dragRef.current) {
       panDragRef.current = { startX: event.clientX, startY: event.clientY, origX: pan.x, origY: pan.y };
     }
@@ -1667,9 +1667,11 @@ export function CardVisualEditor({
     let strokes = template.strokes ?? [];
     let textStyles = template.textStyles;
     const patch: Partial<CardTemplate> = {};
+    let changed = false;
     for (const id of ids) {
       const kind = kindOf(id);
       if (kind === 'text') {
+        changed = true;
         const eid = id as CardTextElement;
         const st = textStyles[eid];
         textStyles = {
@@ -1677,17 +1679,21 @@ export function CardVisualEditor({
           [eid]: { ...st, offsetX: clamp(st.offsetX + dxMm, -80, 80), offsetY: clamp(st.offsetY + dyMm, -80, 80) }
         };
       } else if (kind === 'custom') {
+        changed = true;
         const cid = id.slice('custom:'.length);
         customs = customs.map((ct) =>
           ct.id === cid ? { ...ct, x: clamp(ct.x + dxMm, 0, 150), y: clamp(ct.y + dyMm, 0, 120) } : ct
         );
       } else if (kind === 'shape') {
+        changed = true;
         const sid = id.slice('shape:'.length);
         shapes = shapes.map((s) => (s.id === sid ? { ...s, x: clamp(s.x + dxMm, 0, 300), y: clamp(s.y + dyMm, 0, 300) } : s));
       } else if (kind === 'image') {
         const iid = id.slice('image:'.length);
+        changed = true;
         images = images.map((im) => (im.id === iid ? { ...im, x: clamp(im.x + dxMm, 0, 300), y: clamp(im.y + dyMm, 0, 300) } : im));
       } else if (kind === 'path') {
+        changed = true;
         const pid = id.slice('path:'.length);
         paths = paths.map((item) =>
           item.id === pid
@@ -1706,6 +1712,7 @@ export function CardVisualEditor({
             : item
         );
       } else if (kind === 'stroke') {
+        changed = true;
         const sid = id.slice('stroke:'.length);
         strokes = strokes.map((item) =>
           item.id === sid
@@ -1713,13 +1720,16 @@ export function CardVisualEditor({
             : item
         );
       } else if (kind === 'photo') {
+        changed = true;
         patch.photoOffsetXmm = clamp(template.photoOffsetXmm - dxMm, 0, 80);
         patch.photoOffsetYmm = clamp(template.photoOffsetYmm + dyMm, 0, 80);
       } else if (kind === 'logo') {
+        changed = true;
         patch.logoOffsetXmm = clamp(template.logoOffsetXmm + dxMm, -15, 15);
         patch.logoOffsetYmm = clamp(template.logoOffsetYmm + dyMm, -15, 15);
       }
     }
+    if (!changed) return;
     commitUpdate({ customTexts: customs, shapes, images, paths, strokes, textStyles, ...patch });
   };
 
@@ -2822,6 +2832,17 @@ export function CardVisualEditor({
             size: axis === 'x' ? image.widthMm : image.heightMm
           });
         }
+      } else if (kind === 'photo') {
+        const pw = template.photoWidthMm;
+        const ph = (pw * 4) / 3;
+        const left = dims.widthMm - template.photoOffsetXmm - pw;
+        items.push({
+          key: id,
+          kind,
+          refId: 'photo',
+          center: axis === 'x' ? left + pw / 2 : template.photoOffsetYmm + ph / 2,
+          size: axis === 'x' ? pw : ph
+        });
       }
     }
     if (items.length < 3) return;
@@ -2851,7 +2872,12 @@ export function CardVisualEditor({
         return axis === 'x'
           ? { ...image, x: clamp(snapMm(pos), 0, 300) }
           : { ...image, y: clamp(snapMm(pos), 0, 300) };
-      })
+      }),
+      ...(positions.get('photo') !== undefined
+        ? axis === 'x'
+          ? { photoOffsetXmm: clamp(snapMm(dims.widthMm - (positions.get('photo') as number) - template.photoWidthMm), 0, 80) }
+          : { photoOffsetYmm: clamp(snapMm(positions.get('photo') as number), 0, 80) }
+        : {})
     });
   };
 
@@ -4986,8 +5012,9 @@ export function CardVisualEditor({
     const colors = ['#1e4fd6', '#22c55e', '#f59e0b'];
     const startX = Math.max(2, Math.round((dims.widthMm / 2 - 16) * 10) / 10);
     const baselineY = Math.min(dims.heightMm - 12, Math.max(16, Math.round((dims.heightMm / 2 + 12) * 10) / 10));
+    const chartBarHeight = (value: number) => Math.min(Math.round(value * 0.24 * 10) / 10, Math.max(4, baselineY - 6));
     const newShapes: CardShapeItem[] = values.map((value, i) => {
-      const h = Math.round(value * 0.24 * 10) / 10;
+      const h = chartBarHeight(value);
       return {
         id: `shape-chart-${stamp}-${i}`,
         type: 'rect',
@@ -5039,7 +5066,7 @@ export function CardVisualEditor({
       z: 50
     });
     const newTexts: CustomTextItem[] = values.flatMap((value, i) => {
-      const h = Math.round(value * 0.24 * 10) / 10;
+      const h = chartBarHeight(value);
       return [
         makeLabel(`v${i}`, `${value}%`, startX + i * 10, Math.round((baselineY - h - 4.5) * 10) / 10),
         makeLabel(`l${i}`, labels[i], startX + i * 10 + 2.5, baselineY + 1)
@@ -6153,8 +6180,9 @@ export function CardVisualEditor({
               ['back', 'Belakang']
             ] as const
           ).map(([page, label]) => {
-            const thumbH = 34;
-            const thumbW = Math.max(16, Math.round((thumbH * cardW) / cardH));
+            const thumbScale = Math.min(58 / cardW, 34 / cardH);
+            const thumbW = Math.max(10, Math.round(cardW * thumbScale));
+            const thumbH = Math.max(10, Math.round(cardH * thumbScale));
             return (
               <button
                 key={page}
@@ -6175,7 +6203,7 @@ export function CardVisualEditor({
                 >
                   <span
                     className="absolute left-0 top-0 origin-top-left"
-                    style={{ width: cardW, height: cardH, transform: `scale(${thumbW / cardW})`, pointerEvents: 'none' }}
+                    style={{ width: cardW, height: cardH, transform: `scale(${thumbScale})`, pointerEvents: 'none' }}
                   >
                     {page === 'back' ? (
                       <StudentCardBack {...sample} template={template} schoolName={schoolName} logoUrl={logoUrl} />
