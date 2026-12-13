@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -295,6 +295,24 @@ function TemplateSection({
   return <div className="rounded-2xl border border-slate-200 bg-white/70 px-4 py-4">{children}</div>;
 }
 
+/** Mengukur lebar elemen (px) secara reaktif untuk menyamakan skala pratinjau berbasis mm. */
+export function useMeasuredWidth() {
+  const [width, setWidth] = useState(0);
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: HTMLElement | null) => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+    if (el) {
+      observerRef.current = new ResizeObserver(() => setWidth(el.clientWidth));
+      observerRef.current.observe(el);
+      setWidth(el.clientWidth);
+    } else {
+      setWidth(0);
+    }
+  }, []);
+  return [ref, width] as const;
+}
+
 export function QrCodesPage() {
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [students, codes, classes, teachers] = await Promise.all([
@@ -377,6 +395,8 @@ export function QrCodesPage() {
   const [printMarginsState, setPrintMarginsState] = useState({ top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0, corner: 0 });
   const [printScaleState, setPrintScaleState] = useState(100);
   const [printSideState, setPrintSideState] = useState<'front' | 'back' | 'both'>('front');
+  const [settingsPreviewRef, settingsPreviewW] = useMeasuredWidth();
+  const [dialogPreviewRef, dialogPreviewW] = useMeasuredWidth();
   const [printGap, setPrintGap] = useState(0);
   const [printPaperFormat, setPrintPaperFormat] = useState<CardTemplate['pageFormat']>('A4');
   const [printPaperType, setPrintPaperType] = useState<NonNullable<CardTemplate['paperType']>>('hvs');
@@ -1799,6 +1819,8 @@ export function QrCodesPage() {
     return { pageDims, gridDims, cardDims, scaledDims, userScale, scale, margins: printMargins(template), slotW: scaledDims.widthMm * scale, slotH: scaledDims.heightMm * scale };
   })();
 
+  const settingsPixelScale =
+    settingsPreviewW > 0 ? settingsPreviewW / (printPreview.pageDims.widthMm * 3.779527559) : 1;
   const dialogTemplate: CardTemplate = {
     ...template,
     pageFormat: printPaperFormat,
@@ -1814,6 +1836,8 @@ export function QrCodesPage() {
     gapMm: printGap
   };
   const dialogPageDims = pageDimensions(dialogTemplate);
+  const dialogPixelScale =
+    dialogPreviewW > 0 ? dialogPreviewW / (dialogPageDims.widthMm * 3.779527559) : 1;
   const dialogGrid =
     printLayoutMode === 'auto'
       ? effectiveGrid(dialogTemplate)
@@ -2065,6 +2089,7 @@ export function QrCodesPage() {
             {template.printMode === 'back' ? ' · belakang saja' : template.printMode === 'front-back' ? ' · bolak-balik' : ''}
           </p>
           <div
+            ref={settingsPreviewRef}
             className="relative w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-300"
             style={{
                 aspectRatio: `${printPreview.pageDims.widthMm} / ${printPreview.pageDims.heightMm}`,
@@ -2102,7 +2127,7 @@ export function QrCodesPage() {
                     style={{
                       width: `${(printPreview.cardDims.widthMm / printPreview.pageDims.widthMm) * 100}cqw`,
                       height: `${(printPreview.cardDims.heightMm / printPreview.pageDims.widthMm) * 100}cqw`,
-                      transform: `scale(${printPreview.scale * printPreview.userScale})`,
+                      transform: `scale(${printPreview.scale * printPreview.userScale * settingsPixelScale})`,
                       transformOrigin: 'top left'
                     }}
                   >
@@ -4189,6 +4214,7 @@ export function QrCodesPage() {
               {dialogGrid.rows}) · {Math.max(1, Math.ceil(printItems.length / Math.max(1, dialogGrid.count)))} halaman
             </p>
             <div
+              ref={dialogPreviewRef}
               className="relative mx-auto w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-300"
               style={{
                 aspectRatio: `${dialogPageDims.widthMm} / ${dialogPageDims.heightMm}`,
@@ -4224,7 +4250,7 @@ export function QrCodesPage() {
                       style={{
                         width: `${(printPreview.cardDims.widthMm / dialogPageDims.widthMm) * 100}cqw`,
                         height: `${(printPreview.cardDims.heightMm / dialogPageDims.widthMm) * 100}cqw`,
-                        transform: `scale(${dialogUserScale * dialogScale})`,
+                        transform: `scale(${dialogUserScale * dialogScale * dialogPixelScale})`,
                         transformOrigin: 'top left'
                       }}
                     >
