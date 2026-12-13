@@ -579,7 +579,11 @@ export function CardVisualEditor({
     setSavedAt(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
   }, [template]);
 
+  const measureRafRef = useRef<number | null>(null);
   const measure = useCallback(() => {
+    if (measureRafRef.current !== null) return;
+    measureRafRef.current = window.requestAnimationFrame(() => {
+      measureRafRef.current = null;
     const wrap = measureRef.current;
     if (!wrap) return;
     const base = wrap.getBoundingClientRect();
@@ -618,11 +622,19 @@ export function CardVisualEditor({
       next[id] = { x, y, w, h };
     });
     setRects(next);
+    });
   }, [zoom, cardW, cardH]);
 
   useLayoutEffect(() => {
     measure();
   }, [measure, template, sample, dims.widthMm, dims.heightMm]);
+
+  useEffect(
+    () => () => {
+      if (measureRafRef.current !== null) window.cancelAnimationFrame(measureRafRef.current);
+    },
+    []
+  );
 
   const fitView = useCallback(() => {
     const vp = viewportRef.current;
@@ -5326,13 +5338,13 @@ export function CardVisualEditor({
             </button>
             {ct && (
               <>
-                <button type="button" aria-label="Naikkan layer" title="Naikkan layer" onClick={() => moveFreeObject(`custom:${ct.id}`, 1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Naikkan layer" title="Naikkan layer" onClick={() => moveFreeObject(`custom:${ct.id}`, 1)} className="rounded-lg p-2 hover:bg-white/15">
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" aria-label="Turunkan layer" title="Turkan layer" onClick={() => moveFreeObject(`custom:${ct.id}`, -1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Turunkan layer" title="Turkan layer" onClick={() => moveFreeObject(`custom:${ct.id}`, -1)} className="rounded-lg p-2 hover:bg-white/15">
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" aria-label="Duplikat teks" title="Duplikat" onClick={() => duplicateCustom(ct)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Duplikat teks" title="Duplikat" onClick={() => duplicateCustom(ct)} className="rounded-lg p-2 hover:bg-white/15">
                   <Copy className="h-3.5 w-3.5" />
                 </button>
                 <button
@@ -5343,7 +5355,7 @@ export function CardVisualEditor({
                     commitUpdate({ customTexts: (template.customTexts ?? []).filter((item) => item.id !== ct.id) });
                     setSelectedIds([]);
                   }}
-                  className="rounded p-1 hover:bg-white/15"
+                  className="rounded-lg p-2 hover:bg-white/15"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -5351,13 +5363,13 @@ export function CardVisualEditor({
             )}
             {shape && (
               <>
-                <button type="button" aria-label="Naikkan layer bentuk" title="Naikkan layer" onClick={() => moveFreeObject(`shape:${shape.id}`, 1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Naikkan layer bentuk" title="Naikkan layer" onClick={() => moveFreeObject(`shape:${shape.id}`, 1)} className="rounded-lg p-2 hover:bg-white/15">
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" aria-label="Turunkan layer bentuk" title="Turunkan layer" onClick={() => moveFreeObject(`shape:${shape.id}`, -1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Turunkan layer bentuk" title="Turunkan layer" onClick={() => moveFreeObject(`shape:${shape.id}`, -1)} className="rounded-lg p-2 hover:bg-white/15">
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" aria-label="Duplikat bentuk" title="Duplikat" onClick={() => duplicateShape(shape)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Duplikat bentuk" title="Duplikat" onClick={() => duplicateShape(shape)} className="rounded-lg p-2 hover:bg-white/15">
                   <Copy className="h-3.5 w-3.5" />
                 </button>
                 <button
@@ -5368,7 +5380,7 @@ export function CardVisualEditor({
                     commitUpdate({ shapes: (template.shapes ?? []).filter((item) => item.id !== shape.id) });
                     setSelectedIds([]);
                   }}
-                  className="rounded p-1 hover:bg-white/15"
+                  className="rounded-lg p-2 hover:bg-white/15"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -5376,13 +5388,13 @@ export function CardVisualEditor({
             )}
             {image && (
               <>
-                <button type="button" aria-label="Naikkan layer gambar" title="Naikkan layer" onClick={() => moveFreeObject(`image:${image.id}`, 1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Naikkan layer gambar" title="Naikkan layer" onClick={() => moveFreeObject(`image:${image.id}`, 1)} className="rounded-lg p-2 hover:bg-white/15">
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" aria-label="Turunkan layer gambar" title="Turunkan layer" onClick={() => moveFreeObject(`image:${image.id}`, -1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Turunkan layer gambar" title="Turunkan layer" onClick={() => moveFreeObject(`image:${image.id}`, -1)} className="rounded-lg p-2 hover:bg-white/15">
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" aria-label="Duplikat gambar" title="Duplikat" onClick={() => duplicateImage(image)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Duplikat gambar" title="Duplikat" onClick={() => duplicateImage(image)} className="rounded-lg p-2 hover:bg-white/15">
                   <Copy className="h-3.5 w-3.5" />
                 </button>
                 <button
@@ -5393,7 +5405,7 @@ export function CardVisualEditor({
                     commitUpdate({ images: (template.images ?? []).filter((item) => item.id !== image.id) });
                     setSelectedIds([]);
                   }}
-                  className="rounded p-1 hover:bg-white/15"
+                  className="rounded-lg p-2 hover:bg-white/15"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -5401,10 +5413,10 @@ export function CardVisualEditor({
             )}
             {pathItem && (
               <>
-                <button type="button" aria-label="Naikkan layer jalur" title="Naikkan layer" onClick={() => moveFreeObject(`path:${pathItem.id}`, 1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Naikkan layer jalur" title="Naikkan layer" onClick={() => moveFreeObject(`path:${pathItem.id}`, 1)} className="rounded-lg p-2 hover:bg-white/15">
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" aria-label="Turunkan layer jalur" title="Turunkan layer" onClick={() => moveFreeObject(`path:${pathItem.id}`, -1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Turunkan layer jalur" title="Turunkan layer" onClick={() => moveFreeObject(`path:${pathItem.id}`, -1)} className="rounded-lg p-2 hover:bg-white/15">
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
                 <button
@@ -5415,7 +5427,7 @@ export function CardVisualEditor({
                     commitUpdate({ paths: (template.paths ?? []).filter((item) => item.id !== pathItem.id) });
                     setSelectedIds([]);
                   }}
-                  className="rounded p-1 hover:bg-white/15"
+                  className="rounded-lg p-2 hover:bg-white/15"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -5423,10 +5435,10 @@ export function CardVisualEditor({
             )}
             {stroke && (
               <>
-                <button type="button" aria-label="Naikkan layer goresan" title="Naikkan layer" onClick={() => moveFreeObject(`stroke:${stroke.id}`, 1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Naikkan layer goresan" title="Naikkan layer" onClick={() => moveFreeObject(`stroke:${stroke.id}`, 1)} className="rounded-lg p-2 hover:bg-white/15">
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" aria-label="Turunkan layer goresan" title="Turunkan layer" onClick={() => moveFreeObject(`stroke:${stroke.id}`, -1)} className="rounded p-1 hover:bg-white/15">
+                <button type="button" aria-label="Turunkan layer goresan" title="Turunkan layer" onClick={() => moveFreeObject(`stroke:${stroke.id}`, -1)} className="rounded-lg p-2 hover:bg-white/15">
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
                 <button
@@ -5437,7 +5449,7 @@ export function CardVisualEditor({
                   commitUpdate({ strokes: (template.strokes ?? []).filter((item) => item.id !== stroke.id) });
                     setSelectedIds([]);
                   }}
-                  className="rounded p-1 hover:bg-white/15"
+                  className="rounded-lg p-2 hover:bg-white/15"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -5448,7 +5460,7 @@ export function CardVisualEditor({
               aria-label={isLocked ? 'Buka kunci' : 'Kunci'}
               title={isLocked ? 'Buka kunci' : 'Kunci'}
               onClick={() => setLocked((prev) => (isLocked ? prev.filter((id) => id !== def.id) : [...prev, def.id]))}
-              className="rounded p-1 hover:bg-white/15"
+              className="rounded-lg p-2 hover:bg-white/15"
             >
               {isLocked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
             </button>
@@ -5458,7 +5470,7 @@ export function CardVisualEditor({
                 aria-label={def.visible ? 'Sembunyikan' : 'Tampilkan'}
                 title={def.visible ? 'Sembunyikan' : 'Tampilkan'}
                 onClick={() => setObjectVisible(def, !def.visible)}
-                className="rounded p-1 hover:bg-white/15"
+                className="rounded-lg p-2 hover:bg-white/15"
               >
                 {def.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
               </button>
@@ -5727,7 +5739,7 @@ export function CardVisualEditor({
       role="tab"
       aria-selected={tab === id}
       onClick={() => { setTab(id); setPanelAutoHidden(false); }}
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+      className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
         tab === id ? 'bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/30' : 'text-slate-600 hover:bg-brand-50 hover:text-brand-800'
       }`}
     >
@@ -6843,6 +6855,9 @@ export function CardVisualEditor({
                       top: rect.y,
                       width: Math.max(10, rect.w),
                       height: Math.max(8, rect.h),
+                      padding: 6,
+                      margin: -6,
+                      boxSizing: 'border-box',
                       outline: isSelected ? '2px solid #5cc8f2' : '1px dashed rgba(92,200,242,0.35)',
                       outlineOffset: 1,
                       cursor: isLocked ? 'not-allowed' : 'move',
@@ -6863,7 +6878,7 @@ export function CardVisualEditor({
                               aria-label={`Putar ${def.label}`}
                               title="Putar (seret)"
                               onPointerDown={(event) => startDrag(event, def.id, 'rotate')}
-                              className="absolute -top-9 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-white text-brand-700 shadow-md ring-1 ring-cyan-soft"
+                              className="absolute -top-11 left-1/2 flex h-9 w-9 -translate-x-1/2 touch-none items-center justify-center rounded-full bg-white text-brand-700 shadow-md ring-1 ring-cyan-soft"
                             >
                               <RotateCw className="h-4 w-4" />
                             </button>
@@ -6883,7 +6898,7 @@ export function CardVisualEditor({
                           aria-label={`Ubah ukuran ${def.label}`}
                           title="Ubah ukuran (seret)"
                           onPointerDown={(event) => startDrag(event, def.id, 'resize')}
-                          className="absolute -right-2.5 -bottom-2.5 h-5 w-5 cursor-nwse-resize rounded-sm border-2 border-cyan-soft bg-white shadow"
+                          className="absolute -right-3.5 -bottom-3.5 h-7 w-7 touch-none cursor-nwse-resize rounded-md border-2 border-cyan-soft bg-white shadow"
                         />
                       </>
                     )}
