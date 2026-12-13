@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { adminPathsFor, canAccessAdminPath, hasAdminAccess, homeFor, toStaffCategory } from '../lib/access';
+
+describe('akses berdasarkan kategori akun', () => {
+  it('guru biasa hanya mendapat area guru (tanpa halaman admin)', () => {
+    const guru = { role: 'teacher', staff_category: 'guru', extra_duties: [] };
+    expect(hasAdminAccess(guru)).toBe(false);
+    expect(homeFor(guru)).toBe('/teacher');
+    expect(canAccessAdminPath(guru, '/admin')).toBe(false);
+  });
+
+  it('administrator selalu mendapat semua halaman', () => {
+    const admin = { role: 'administrator', staff_category: null };
+    expect(canAccessAdminPath(admin, '/admin/settings')).toBe(true);
+    expect(canAccessAdminPath(admin, '/admin/sias')).toBe(true);
+    expect(canAccessAdminPath(admin, '/admin/presensi/kelas')).toBe(true);
+  });
+
+  it('waka kurikulum membuka akademik & ujian, bukan SIAS/pengaturan', () => {
+    const waka = { role: 'teacher', staff_category: 'waka_kurikulum', extra_duties: [] };
+    expect(canAccessAdminPath(waka, '/admin/academic')).toBe(true);
+    expect(canAccessAdminPath(waka, '/admin/kegiatan-ujian')).toBe(true);
+    expect(canAccessAdminPath(waka, '/admin/recap')).toBe(true);
+    expect(canAccessAdminPath(waka, '/admin/sias')).toBe(false);
+    expect(canAccessAdminPath(waka, '/admin/settings')).toBe(false);
+  });
+
+  it('studio desain tidak pernah disembunyikan dari staf yang punya akses admin', () => {
+    for (const category of ['wali_kelas', 'tendik', 'kepala_tu', 'operator'] as const) {
+      expect(canAccessAdminPath({ role: 'teacher', staff_category: category }, '/admin/studio')).toBe(true);
+      expect(canAccessAdminPath({ role: 'teacher', staff_category: category }, '/admin/studio/kartu')).toBe(true);
+    }
+  });
+
+  it('tugas tambahan menambah akses di atas kategori utama', () => {
+    const base = { role: 'teacher', staff_category: 'guru', extra_duties: [] };
+    const waka = { ...base, extra_duties: ['waka_kurikulum'] };
+    expect(canAccessAdminPath(base, '/admin/academic')).toBe(false);
+    expect(canAccessAdminPath(waka, '/admin/academic')).toBe(true);
+    expect(adminPathsFor(waka)).toContain('/admin/academic');
+  });
+
+  it('dashboard hanya cocok persis, bukan seluruh area admin', () => {
+    const tendik = { role: 'teacher', staff_category: 'tendik', extra_duties: [] };
+    expect(canAccessAdminPath(tendik, '/admin')).toBe(true);
+    expect(canAccessAdminPath(tendik, '/admin/settings')).toBe(false);
+    expect(canAccessAdminPath(tendik, '/admin/sias')).toBe(true);
+  });
+
+  it('kategori tak dikenal jatuh ke guru', () => {
+    expect(toStaffCategory('waka_misterius')).toBe('guru');
+    expect(toStaffCategory(undefined)).toBe('guru');
+    expect(toStaffCategory('kepala_sekolah')).toBe('kepala_sekolah');
+  });
+});

@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminLayout } from './components/AdminLayout';
+import { homeFor } from './lib/access';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { TeacherLayout } from './components/TeacherLayout';
 import { LoadingState } from './components/ui';
@@ -65,7 +66,7 @@ function RootRedirect() {
     const search = typeof window !== 'undefined' ? window.location.search : '';
     return <Navigate to={`/login${search}`} replace />;
   }
-  return <Navigate to={profile.role === 'administrator' ? '/admin' : '/teacher'} replace />;
+  return <Navigate to={homeFor(profile)} replace />;
 }
 
 export default function App() {
@@ -82,7 +83,7 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/widget" element={<WidgetPage />} />
 
-            <Route element={<ProtectedRoute roles={['administrator']} />}>
+            <Route element={<ProtectedRoute roles={['administrator', 'teacher']} staffAccess />}>
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<DashboardPage />} />
                 <Route path="data" element={<DataIndukLayout />}>

@@ -96,6 +96,8 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'sias-inventaris', phase: 6, title: 'SIAS: Inventaris sarpras', status: 'tested', note: 'Aset, jumlah, kondisi, lokasi' },
   { id: 'sias-agenda', phase: 6, title: 'SIAS: Agenda & kalender akademik', status: 'tested' },
   { id: 'sias-pengumuman', phase: 6, title: 'SIAS: Pengumuman internal', status: 'tested' },
+  { id: 'staff-categories-access', phase: 8, title: 'Kategori akun guru/tendik & menu per akses', status: 'tested', note: 'profiles.staff_category + extra_duties; Studio selalu tampil untuk staf berakses admin' },
+  { id: 'portal-auto-session', phase: 8, title: 'Masuk otomatis dari portal (SSO tanpa login ulang)', status: 'implemented', note: 'Fungsi portal-session + klien; aktif setelah fungsi ter-deploy' },
   { id: 'haptic-feedback', phase: 8, title: 'Umpan balik getar (haptic) scan', status: 'tested', note: 'Pola sukses/duplikat/geofence/galat/antrean' },
   { id: 'offline-queue-badge', phase: 6, title: 'Badge antrean offline di navigasi guru', status: 'tested', note: 'Sinkronisasi menampilkan jumlah menunggu' },
   { id: 'dynamic-fields', phase: 6, title: 'Field dinamis pada kartu & sertifikat', status: 'passed' },

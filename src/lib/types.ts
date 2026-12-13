@@ -10,6 +10,8 @@ export interface Profile {
   role: Role;
   is_active: boolean;
   phone: string | null;
+  staff_category: string | null;
+  extra_duties: string[];
   created_at: string;
   updated_at: string;
 }

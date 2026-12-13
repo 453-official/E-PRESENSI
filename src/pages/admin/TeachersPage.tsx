@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { Plus, UserRoundCheck, UserRoundX } from 'lucide-react';
+import { Plus, ShieldCheck, UserRoundCheck, UserRoundX } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -10,12 +10,20 @@ import {
   LoadingState,
   Modal,
   PageHeader,
+  SelectInput,
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { createTeacherAccount, getTeachers } from '../../lib/api';
 import { parseDelimited, parseStudentImportFile, STUDENT_IMPORT_MAX_BYTES } from '../../lib/studentImport';
 import { recordActivity } from '../../lib/audit';
+import {
+  STAFF_CATEGORIES,
+  STAFF_CATEGORY_LABELS,
+  toStaffCategory,
+  type StaffCategory
+} from '../../lib/access';
+import type { Profile } from '../../lib/types';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { emailError, nameError, passwordError } from '../../lib/validation';
 
@@ -31,6 +39,10 @@ export function TeachersPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkRows, setBulkRows] = useState<Array<{ name: string; email: string; password: string }>>([]);
   const [bulkResults, setBulkResults] = useState<Array<{ email: string; ok: boolean; message: string }> | null>(null);
+  const [accessTeacher, setAccessTeacher] = useState<Profile | null>(null);
+  const [accessCategory, setAccessCategory] = useState<StaffCategory>('guru');
+  const [accessDuties, setAccessDuties] = useState<StaffCategory[]>([]);
+  const [accessBusy, setAccessBusy] = useState(false);
 
   const generateTempPassword = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
@@ -111,6 +123,35 @@ export function TeachersPage() {
     setBulkBusy(false);
   };
 
+  const openAccess = (teacher: Profile) => {
+    setAccessTeacher(teacher);
+    setAccessCategory(toStaffCategory(teacher.staff_category));
+    setAccessDuties((teacher.extra_duties ?? []).map(toStaffCategory).filter((item) => item !== 'guru'));
+  };
+
+  const saveAccess = async () => {
+    if (!accessTeacher || accessBusy) return;
+    setAccessBusy(true);
+    setFormError(null);
+    try {
+      const { error: updateError } = await requireSupabase()
+        .from('profiles')
+        .update({
+          staff_category: accessCategory,
+          extra_duties: accessDuties.filter((item) => item !== accessCategory)
+        })
+        .eq('id', accessTeacher.id);
+      if (updateError) throw new Error(updateError.message);
+      void recordActivity('akses-guru', `${accessTeacher.email ?? accessTeacher.full_name}: ${STAFF_CATEGORY_LABELS[accessCategory]}`);
+      setAccessTeacher(null);
+      reload();
+    } catch (caught) {
+      setFormError(errorMessage(caught));
+    } finally {
+      setAccessBusy(false);
+    }
+  };
+
   const createTeacher = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const invalid = emailError(email) ?? nameError(fullName) ?? passwordError(password);
@@ -182,6 +223,7 @@ export function TeachersPage() {
                   <tr>
                     <th className="py-2">Nama</th>
                     <th className="py-2">Email</th>
+                    <th className="py-2">Kategori</th>
                     <th className="py-2">Status</th>
                     <th className="py-2 text-right">Aksi</th>
                   </tr>
@@ -192,19 +234,32 @@ export function TeachersPage() {
                       <td className="py-2 font-medium">{teacher.full_name}</td>
                       <td className="py-2 text-slate-600">{teacher.email ?? '-'}</td>
                       <td className="py-2">
+                        <Badge tone="info">{STAFF_CATEGORY_LABELS[toStaffCategory(teacher.staff_category)]}</Badge>
+                        {(teacher.extra_duties ?? []).length > 0 && (
+                          <span className="block text-[11px] text-slate-500">
+                            +{(teacher.extra_duties ?? []).length} tugas tambahan
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2">
                         <Badge tone={teacher.is_active ? 'success' : 'neutral'}>
                           {teacher.is_active ? 'Aktif' : 'Nonaktif'}
                         </Badge>
                       </td>
                       <td className="py-2 text-right">
-                        <Button
-                          variant={teacher.is_active ? 'secondary' : 'primary'}
+                        <div className="flex justify-end gap-1.5">
+                          <Button variant="secondary" onClick={() => openAccess(teacher)} aria-label={`Atur akses ${teacher.full_name}`} title="Atur kategori & tugas tambahan">
+                            <ShieldCheck className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant={teacher.is_active ? 'secondary' : 'primary'}
                           onClick={() => toggleActive(teacher.id, teacher.is_active)}
                           aria-label={teacher.is_active ? `Nonaktifkan ${teacher.full_name}` : `Aktifkan ${teacher.full_name}`}
                           title={teacher.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                         >
-                          {teacher.is_active ? <UserRoundX className="h-4 w-4" /> : <UserRoundCheck className="h-4 w-4" />}
-                        </Button>
+                            {teacher.is_active ? <UserRoundX className="h-4 w-4" /> : <UserRoundCheck className="h-4 w-4" />}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -275,6 +330,63 @@ export function TeachersPage() {
             <Button type="submit" loading={busy}>Buat akun</Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={accessTeacher !== null}
+        title={`Akses ${accessTeacher?.full_name ?? ''}`.trim()}
+        onClose={() => setAccessTeacher(null)}
+      >
+        {accessTeacher && (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">
+              {accessTeacher.email ?? '-'} · Kategori menentukan menu yang tampil di aplikasi. Studio Desain selalu tersedia.
+            </p>
+            <Field label="Kategori utama">
+              <SelectInput
+                value={accessCategory}
+                onChange={(event) => setAccessCategory(event.target.value as StaffCategory)}
+              >
+                {STAFF_CATEGORIES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <p className="text-xs leading-relaxed text-slate-500">
+              {STAFF_CATEGORIES.find((item) => item.id === accessCategory)?.description}
+            </p>
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-slate-700">Tugas tambahan (menambah akses)</p>
+              <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto rounded-xl border border-slate-200 p-2 sm:grid-cols-2">
+                {STAFF_CATEGORIES.filter((item) => item.id !== accessCategory).map((item) => (
+                  <label key={item.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-sm hover:bg-brand-50">
+                    <input
+                      type="checkbox"
+                      checked={accessDuties.includes(item.id)}
+                      onChange={(event) =>
+                        setAccessDuties((prev) =>
+                          event.target.checked ? [...prev, item.id] : prev.filter((entry) => entry !== item.id)
+                        )
+                      }
+                      className="h-4 w-4 accent-brand-700"
+                    />
+                    <span className="min-w-0 truncate">{item.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setAccessTeacher(null)}>
+                Batal
+              </Button>
+              <Button loading={accessBusy} onClick={() => void saveAccess()}>
+                Simpan akses
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </>
   );

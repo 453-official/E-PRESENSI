@@ -21,6 +21,9 @@ export const PORTAL_SSO = {
 
 const KEY = 'epresensi.portal_sso';
 
+// Token akses portal hanya disimpan di memori selama halaman ini hidup.
+let portalAccessToken: string | null = null;
+
 function b64url(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
   let bin = '';
@@ -95,6 +98,7 @@ export async function selesaikanSsoCallback(): Promise<PortalProfile | null> {
   const uiRes = await fetch(PORTAL_SSO.userinfo, {
     headers: { Authorization: `Bearer ${tokenJson.access_token}` },
   });
+  portalAccessToken = tokenJson.access_token;
   const profile = (await uiRes.json().catch(() => ({}))) as PortalProfile & { error?: string };
   if (!uiRes.ok || !profile.sub) {
     throw new Error((profile as { error?: string }).error || 'Gagal mengambil profil portal.');
@@ -109,4 +113,35 @@ export async function selesaikanSsoCallback(): Promise<PortalProfile | null> {
 export function isSsoCallback(): boolean {
   const p = new URLSearchParams(window.location.search);
   return Boolean(p.get('code') && p.get('state'));
+}
+
+/**
+ * Tukar identitas portal yang baru diverifikasi menjadi sesi Supabase E-PRESENSI
+ * (fungsi server `portal-session`). Mengembalikan true bila sesi berhasil dibuat,
+ * sehingga pengguna masuk tanpa mengetik kata sandi lagi.
+ */
+export async function tukarSesiPortal(): Promise<boolean> {
+  if (!portalAccessToken) return false;
+  try {
+    const { supabaseConfig } = await import('./env');
+    const { requireSupabase } = await import('./supabase');
+    const response = await fetch(`${supabaseConfig.url}/functions/v1/portal-session`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: supabaseConfig.anonKey,
+        Authorization: `Bearer ${supabaseConfig.anonKey}`
+      },
+      body: JSON.stringify({ portalToken: portalAccessToken })
+    });
+    if (!response.ok) return false;
+    const data = (await response.json().catch(() => ({}))) as { token_hash?: string };
+    if (!data.token_hash) return false;
+    const { error } = await requireSupabase().auth.verifyOtp({ type: 'magiclink', token_hash: data.token_hash });
+    return !error;
+  } catch {
+    return false;
+  } finally {
+    portalAccessToken = null;
+  }
 }

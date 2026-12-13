@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
   Bell,
@@ -27,6 +27,7 @@ import { useAutoSync } from '../hooks/useAutoSync';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { errorMessage } from '../lib/supabase';
 import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib/displayMode';
+import { adminPathsFor, canAccessAdminPath, type AccessSubject } from '../lib/access';
 import { readText, writeText, STORAGE_KEYS } from '../lib/storage';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -68,10 +69,23 @@ export function AdminLayout() {
   const forcedDisplay = displaySettings.device !== 'auto' || displaySettings.orientation !== 'auto';
   useRedetectOnRoute(location.pathname, displaySettings.device);
 
+  // Akses berbasis kategori akun: menu disaring dan rute lain ditolak.
+  const subject: AccessSubject = {
+    role: profile?.role,
+    staff_category: profile?.staff_category,
+    extra_duties: profile?.extra_duties
+  };
+  const visibleNav = nav.filter((item) => canAccessAdminPath(subject, item.to));
+  const visibleBottomNav = bottomNav.filter((item) => canAccessAdminPath(subject, item.to));
+
+  if (profile && !canAccessAdminPath(subject, location.pathname)) {
+    return <Navigate to={adminPathsFor(subject)[0] ?? '/teacher'} replace />;
+  }
+
   const current =
-    nav.find((item) => item.end === true && location.pathname === item.to) ??
-    nav.find((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)) ??
-    nav[0];
+    visibleNav.find((item) => item.end === true && location.pathname === item.to) ??
+    visibleNav.find((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)) ??
+    visibleNav[0];
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -104,7 +118,7 @@ export function AdminLayout() {
       className={variant === 'drawer' ? 'grid grid-cols-3 gap-2' : 'flex flex-col gap-1'}
       aria-label={variant === 'drawer' ? 'Menu lengkap' : 'Navigasi administrator'}
     >
-      {nav.map(({ to, label, icon: Icon, end }) => (
+      {visibleNav.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
           to={to}
@@ -435,7 +449,7 @@ export function AdminLayout() {
         className={`fixed inset-x-0 bottom-0 z-30 ${isMobileMode ? 'grid' : 'hidden'} grid-cols-5 border-t border-brand-950/10 bg-white/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_-12px_rgb(16_24_70/0.25)] backdrop-blur-xl`}
         aria-label="Navigasi bawah"
       >
-        {bottomNav.map(({ to, label, icon: Icon, end }) => (
+        {visibleBottomNav.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}

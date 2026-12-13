@@ -17,7 +17,8 @@ import { useAuth } from '../hooks/useAuth';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { emailError } from '../lib/validation';
-import { isSsoCallback, mulaiSsoPortal, selesaikanSsoCallback } from '../lib/portalSso';
+import { homeFor } from '../lib/access';
+import { isSsoCallback, mulaiSsoPortal, selesaikanSsoCallback, tukarSesiPortal } from '../lib/portalSso';
 
 const features = [
   {
@@ -84,15 +85,20 @@ export function LoginPage() {
     setSsoBusy(true);
     setError(null);
     selesaikanSsoCallback()
-      .then((p) => {
+      .then(async (p) => {
         if (!active || !p) return;
         if (p.email) setEmail(p.email);
-        setSsoInfo(
-          `Identitas portal terverifikasi${p.name ? ` sebagai ${p.name}` : ''}. ` +
-            (p.email
-              ? 'Masukkan kata sandi E-PRESENSI untuk akun email ini guna menyelesaikan masuk (akun portal dan E-PRESENSI adalah sistem terpisah).'
-              : 'Email portal tidak tersedia; masuk dengan akun E-PRESENSI Anda.')
-        );
+        setSsoInfo('Identitas portal terverifikasi. Membuka sesi E-PRESENSI…');
+        const auto = await tukarSesiPortal();
+        if (!active) return;
+        if (!auto) {
+          setSsoInfo(
+            `Identitas portal terverifikasi${p.name ? ` sebagai ${p.name}` : ''}. ` +
+              (p.email
+                ? 'Masuk otomatis belum tersedia di perangkat ini; masukkan kata sandi E-PRESENSI untuk akun email tersebut sekali saja.'
+                : 'Email portal tidak tersedia; masuk dengan akun E-PRESENSI Anda.')
+          );
+        }
       })
       .catch((e) => {
         if (active) setError(e instanceof Error ? e.message : 'Gagal memproses SSO portal.');
@@ -106,7 +112,7 @@ export function LoginPage() {
   }, []);
 
   if (!loading && profile) {
-    return <Navigate to={profile.role === 'administrator' ? '/admin' : '/teacher'} replace />;
+    return <Navigate to={homeFor(profile)} replace />;
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
