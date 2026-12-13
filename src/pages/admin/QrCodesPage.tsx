@@ -86,6 +86,7 @@ import {
   printMargins,
   printUsableSize,
   printScaleOf,
+  previewPixelScale,
   scaledCardDimensions,
   resolveCodePosition,
   rotateCardTemplate,
@@ -1819,8 +1820,7 @@ export function QrCodesPage() {
     return { pageDims, gridDims, cardDims, scaledDims, userScale, scale, margins: printMargins(template), slotW: scaledDims.widthMm * scale, slotH: scaledDims.heightMm * scale };
   })();
 
-  const settingsPixelScale =
-    settingsPreviewW > 0 ? settingsPreviewW / (printPreview.pageDims.widthMm * 3.779527559) : 1;
+  const settingsPixelScale = previewPixelScale(settingsPreviewW, printPreview.pageDims.widthMm);
   const dialogTemplate: CardTemplate = {
     ...template,
     pageFormat: printPaperFormat,
@@ -1836,8 +1836,7 @@ export function QrCodesPage() {
     gapMm: printGap
   };
   const dialogPageDims = pageDimensions(dialogTemplate);
-  const dialogPixelScale =
-    dialogPreviewW > 0 ? dialogPreviewW / (dialogPageDims.widthMm * 3.779527559) : 1;
+  const dialogPixelScale = previewPixelScale(dialogPreviewW, dialogPageDims.widthMm);
   const dialogGrid =
     printLayoutMode === 'auto'
       ? effectiveGrid(dialogTemplate)
@@ -3450,7 +3449,7 @@ export function QrCodesPage() {
               <span aria-hidden>·</span>
               <span>Halaman 1/1</span>
               <span aria-hidden>·</span>
-              <span>{Math.round(effectiveZoom * 100)}%</span>
+              <span>Zoom kanvas {Math.round(effectiveZoom * 100)}%</span>
               <span aria-hidden>·</span>
               <span className="inline-flex items-center gap-1 text-emerald-700">
                 <Check className="h-3 w-3" aria-hidden /> {savedAt ? `Tersimpan otomatis ${savedAt}` : 'Tersimpan otomatis'}

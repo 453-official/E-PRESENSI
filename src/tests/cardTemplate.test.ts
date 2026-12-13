@@ -23,6 +23,7 @@ import {
   printUsableSize,
   printScaleOf,
   scaledCardDimensions,
+  previewPixelScale,
   gradientStopsOr,
   linearGradientCss,
   frontGradientStops,
@@ -1572,5 +1573,21 @@ describe('cetak sisi belakang mandiri & mode campuran', () => {
       ] as never
     });
     expect(custom.customTexts[0].blendMode).toBe('screen');
+  });
+});
+
+
+describe('skala piksel pratinjau cetak (zoom kanvas tidak bocor)', () => {
+  it('kartu tampil persis selebar slotnya pada container berapa pun', () => {
+    // Slot selebar cardW/pageW dari lebar container; kartu layout selebar
+    // cardW*MM_TO_PX piksel, dikali previewPixelScale harus sama dengan slot.
+    for (const containerW of [231, 360, 640, 794, 1200]) {
+      const pageW = 210;
+      const cardW = 54;
+      const visual = cardW * 3.779527559 * previewPixelScale(containerW, pageW);
+      expect(visual).toBeCloseTo((cardW / pageW) * containerW, 6);
+    }
+    expect(previewPixelScale(210 * 3.779527559, 210)).toBeCloseTo(1);
+    expect(previewPixelScale(0, 210)).toBe(1);
   });
 });

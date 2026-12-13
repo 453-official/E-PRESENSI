@@ -3573,6 +3573,17 @@ export function printUsableSize(template: CardTemplate): { widthMm: number; heig
 }
 
 /** Skala cetak efektif (rasio): 100% = 1. */
+/**
+ * Faktor piksel pratinjau cetak: kartu digambar pada lebar mm asli (96dpi),
+ * sedangkan slot pratinjau mengikuti lebar container dalam piksel. Transform
+ * kartu dikali faktor ini agar tampil persis selebar slotnya pada container
+ * sebesar apa pun — zoom kanvas tidak ikut ke sini.
+ */
+export function previewPixelScale(containerWidthPx: number, pageWidthMm: number): number {
+  if (!Number.isFinite(containerWidthPx) || containerWidthPx <= 0 || pageWidthMm <= 0) return 1;
+  return containerWidthPx / (pageWidthMm * MM_TO_PX);
+}
+
 export function printScaleOf(template: CardTemplate): number {
   const percent = Math.min(200, Math.max(50, template.printScale ?? 100));
   return percent / 100;
