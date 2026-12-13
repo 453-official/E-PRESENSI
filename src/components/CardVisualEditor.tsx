@@ -550,16 +550,38 @@ export function CardVisualEditor({
     wrap.querySelectorAll<HTMLElement>('[data-obj]').forEach((el) => {
       const id = el.getAttribute('data-obj');
       if (!id) return;
-      const r = el.getBoundingClientRect();
-      next[id] = {
-        x: (r.left - base.left) / zoom,
-        y: (r.top - base.top) / zoom,
-        w: r.width / zoom,
-        h: r.height / zoom
-      };
+      const isTextElement =
+        id.startsWith('custom:') || CARD_TEXT_ELEMENTS.some((entry) => entry.key === id);
+      let r = el.getBoundingClientRect();
+      if (isTextElement) {
+        // Kotak teks mengikuti lebar/tinggi hurufnya sendiri (seperti Canva),
+        // bukan selebar blok induk yang penuh area kosong berlebih.
+        try {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const tight = range.getBoundingClientRect();
+          if (tight.width > 0 && tight.height > 0) r = tight;
+        } catch {
+          // biarkan memakai kotak elemen
+        }
+      }
+      let x = (r.left - base.left) / zoom;
+      let y = (r.top - base.top) / zoom;
+      let w = r.width / zoom;
+      let h = r.height / zoom;
+      if (isTextElement) {
+        // Area teks tidak pernah digambar melewati batas kartu.
+        const right = Math.min(x + w, cardW);
+        const bottom = Math.min(y + h, cardH);
+        x = Math.max(0, x);
+        y = Math.max(0, y);
+        w = Math.max(10, right - x);
+        h = Math.max(8, bottom - y);
+      }
+      next[id] = { x, y, w, h };
     });
     setRects(next);
-  }, [zoom]);
+  }, [zoom, cardW, cardH]);
 
   useLayoutEffect(() => {
     measure();
@@ -1005,7 +1027,21 @@ export function CardVisualEditor({
       } else if (drag.kind === 'logo') {
         update({ logoWidthMm: clamp(snapMm(drag.origPhotoW + dxMm), 3, 25) });
       } else if (drag.kind === 'custom') {
-        update(patchCustom(id.slice('custom:'.length), { fontSize: clamp(Math.round(drag.origFontSize + dxPx), 6, 72) }));
+        const rect = drag.origRect;
+        const scale = rect && rect.w > 10 && rect.h > 4
+          ? clamp(Math.max((rect.w + dxPx) / rect.w, (rect.h + dyPx) / rect.h), 0.2, 4)
+          : 1;
+        update(
+          patchCustom(id.slice('custom:'.length), {
+            fontSize: clamp(Math.round(drag.origFontSize * scale), 6, 72),
+            ...(rect
+              ? {
+                  widthMm: clamp(snapMm((rect.w / BASE) * scale), 2, 180),
+                  heightMm: clamp(snapMm((rect.h / BASE) * scale), 1, 180)
+                }
+              : {})
+          })
+        );
       } else if (drag.kind === 'code') {
         update({
           codeSizing: 'fixed',
@@ -1036,9 +1072,19 @@ export function CardVisualEditor({
           })
         );
       } else {
+        const rect = drag.origRect;
+        const scale = rect && rect.w > 10 && rect.h > 4
+          ? clamp(Math.max((rect.w + dxPx) / rect.w, (rect.h + dyPx) / rect.h), 0.2, 4)
+          : 1;
         update(
           patchTextStyle(id as CardTextElement, {
-            fontSize: clamp(Math.round(drag.origFontSize + dyPx), 5, 72)
+            fontSize: clamp(Math.round(drag.origFontSize * scale), 5, 72),
+            ...(rect
+              ? {
+                  widthMm: clamp(snapMm((rect.w / BASE) * scale), 2, 180),
+                  heightMm: clamp(snapMm((rect.h / BASE) * scale), 1, 180)
+                }
+              : {})
           })
         );
       }
@@ -6392,6 +6438,14 @@ export function CardVisualEditor({
                             </button>
                             <span aria-hidden className="absolute -top-2 left-1/2 h-2 w-px -translate-x-1/2 bg-cyan-soft" />
                           </>
+                        )}
+                        {(def.kind === 'text' || def.kind === 'custom') && (
+                          <span
+                            aria-hidden
+                            className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900/85 px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                          >
+                            {Math.round((rect.w / BASE) * 10) / 10} × {Math.round((rect.h / BASE) * 10) / 10} mm
+                          </span>
                         )}
                         <button
                           type="button"
