@@ -1454,7 +1454,10 @@ export function CardVisualEditor({
       }
     }
     const target = event.target as HTMLElement;
-    const isBackground = target === viewportRef.current || target.dataset.canvasBg !== undefined || target.closest?.('[data-canvas-bg]') !== null;
+    const onInteractive = target.closest?.('button, input, textarea, select, a, label') !== null;
+    const isBackground =
+      !onInteractive &&
+      (target === viewportRef.current || target.dataset.canvasBg !== undefined || target.closest?.('[data-canvas-bg]') !== null);
     if (isBackground && !dragRef.current) {
       captureViewport(event);
       panDragRef.current = { startX: event.clientX, startY: event.clientY, origX: pan.x, origY: pan.y };

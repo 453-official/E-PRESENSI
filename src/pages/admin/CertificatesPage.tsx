@@ -132,6 +132,8 @@ export function CertificatesPage() {
   const { schoolName, logoUrl } = useSchoolSettings();
 
   const [template, setTemplate] = useState<CertificateTemplate>(loadCertificateTemplate);
+  const templateRef = useRef(template);
+  templateRef.current = template;
   const update = useCallback((patch: Partial<CertificateTemplate>) => {
     setTemplate((current) => saveCertificateTemplate({ ...current, ...patch }));
   }, []);
@@ -178,7 +180,7 @@ export function CertificatesPage() {
         })
       );
       if (logosChanged) patch.extraLogos = nextLogos;
-      if (alive && Object.keys(patch).length > 0) update(patch);
+      if (alive && templateRef.current === base && Object.keys(patch).length > 0) update(patch);
     })();
     return () => {
       alive = false;

@@ -18,6 +18,8 @@ const SAVE_DEBOUNCE_MS = 300;
  */
 export function useCardTemplate() {
   const [template, setTemplate] = useState<CardTemplate>(loadCardTemplate);
+  const templateRef = useRef(template);
+  templateRef.current = template;
   const pendingRef = useRef<CardTemplate | null>(null);
   const timerRef = useRef<number | null>(null);
 
@@ -116,7 +118,7 @@ export function useCardTemplate() {
         })
       );
       if (assetsChanged) patch.linkedAssets = nextAssets;
-      if (alive && Object.keys(patch).length > 0) update(patch);
+      if (alive && templateRef.current === base && Object.keys(patch).length > 0) update(patch);
     })();
     return () => {
       alive = false;
