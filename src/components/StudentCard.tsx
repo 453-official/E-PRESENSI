@@ -557,6 +557,7 @@ export function StudentCard({ student, qr, classNameLabel, template, schoolName,
             alignItems: 'center',
             justifyContent: 'center',
             background: 'linear-gradient(160deg, #dbe7fd, #5cc8f2)',
+            mixBlendMode: template.photoBlendMode && template.photoBlendMode !== 'normal' ? template.photoBlendMode : undefined,
             zIndex: 40
           }}
         >

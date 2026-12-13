@@ -49,7 +49,7 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
           { items: chunk, side: 'front' as const },
           { items: chunk, side: 'back' as const }
         ])
-      : chunks.map((chunk) => ({ items: chunk, side: 'front' as const }));
+      : chunks.map((chunk) => ({ items: chunk, side: template.printMode === 'back' ? ('back' as const) : ('front' as const) }));
   const fontFaceCss = template.customFontFace
     ? `@font-face{font-family:'KartuCustom';src:url("${template.customFontFace.dataUrl}") format("${template.customFontFace.format}");font-weight:400;font-style:normal;}`
     : '';

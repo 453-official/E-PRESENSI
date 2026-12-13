@@ -1542,3 +1542,35 @@ describe('kontrol skala cetak', () => {
     expect(effectiveGrid(double).count).toBeLessThan(effectiveGrid(normalizeCardTemplate({})).count);
   });
 });
+
+
+describe('cetak sisi belakang mandiri & mode campuran', () => {
+  it('printMode back dipertahankan normalizer', () => {
+    expect(normalizeCardTemplate({ printMode: 'back' }).printMode).toBe('back');
+    expect(normalizeCardTemplate({ printMode: 'front-back' }).printMode).toBe('front-back');
+    expect(normalizeCardTemplate({ printMode: 'bolak-balik' as never }).printMode).toBe('front');
+  });
+
+  it('blend mode dinormalisasi aman pada foto, teks bebas, dan bentuk', () => {
+    expect(normalizeCardTemplate({ photoBlendMode: 'multiply' }).photoBlendMode).toBe('multiply');
+    expect(normalizeCardTemplate({ photoBlendMode: 'aneh' as never }).photoBlendMode).toBe('normal');
+    const shape = normalizeCardTemplate({
+      shapes: [
+        {
+          id: 's1', type: 'rect', x: 1, y: 1, widthMm: 10, heightMm: 10, rotation: 0,
+          fill: '#111111', stroke: '#222222', strokeWidth: 1, opacity: 1, visible: true, blendMode: 'overlay'
+        }
+      ] as never
+    });
+    expect(shape.shapes[0].blendMode).toBe('overlay');
+    const custom = normalizeCardTemplate({
+      customTexts: [
+        {
+          id: 'c1', text: 'Halo', font: 'sans', customFont: '', color: '#111111', fontSize: 10,
+          rotation: 0, align: 'left', x: 1, y: 1, bold: false, italic: false, visible: true, blendMode: 'screen'
+        }
+      ] as never
+    });
+    expect(custom.customTexts[0].blendMode).toBe('screen');
+  });
+});

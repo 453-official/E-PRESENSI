@@ -102,7 +102,7 @@ export const PAPER_TYPES: Record<PaperType, string> = {
 export type PageOrientation = 'portrait' | 'landscape';
 export type QrErrorCorrection = 'L' | 'M' | 'Q' | 'H';
 export type PhotoShape = 'rounded' | 'circle' | 'square' | 'arch' | 'hexagon' | 'diamond';
-export type PrintMode = 'front' | 'front-back';
+export type PrintMode = 'front' | 'back' | 'front-back';
 
 export type CardShapeType = 'rect' | 'circle' | 'ellipse' | 'line' | 'arrow' | 'triangle' | 'diamond' | 'heart' | 'hexagon' | 'octagon' | 'polygon' | 'star' | 'callout';
 
@@ -114,7 +114,39 @@ export interface ObjectFxFields {
   fxShadowOffsetY?: number;
   fxGlowBlur?: number;
   fxGlowColor?: string;
+  blendMode?: BlendMode;
 }
+
+/** Mode campuran (blend) objek ala Photopea/Figma: bagaimana objek menyatu dengan latar di bawahnya. */
+export type BlendMode =
+  | 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten'
+  | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light'
+  | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity';
+
+export const BLEND_MODES: Record<BlendMode, string> = {
+  normal: 'Normal',
+  multiply: 'Multiply (gelapkan)',
+  screen: 'Screen (terangkan)',
+  overlay: 'Overlay',
+  darken: 'Darken',
+  lighten: 'Lighten',
+  'color-dodge': 'Color Dodge',
+  'color-burn': 'Color Burn',
+  'hard-light': 'Hard Light',
+  'soft-light': 'Soft Light',
+  difference: 'Difference',
+  exclusion: 'Exclusion',
+  hue: 'Hue',
+  saturation: 'Saturation',
+  color: 'Color',
+  luminosity: 'Luminosity'
+};
+
+const BLEND_MODE_VALUES: BlendMode[] = [
+  'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten',
+  'color-dodge', 'color-burn', 'hard-light', 'soft-light',
+  'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'
+];
 
 /** Objek bentuk bebas yang bisa digeser, diubah ukuran, dan diputar di editor visual. */
 export type BarcodeFormat = 'CODE128' | 'CODE39' | 'EAN13' | 'EAN8' | 'UPC' | 'CODE93' | 'CODABAR';
@@ -326,6 +358,7 @@ export interface CardTemplate {
   photoBorder: boolean;
   photoRotation: number;
   photoFlipX?: boolean;
+  photoBlendMode?: BlendMode;
   photoFlipY?: boolean;
   printMode: PrintMode;
   backBackgroundStyle: CardBackgroundStyle;
@@ -497,6 +530,7 @@ export interface CustomTextItem {
   shadowOffsetY?: number;
   outlineWidth?: number;
   outlineColor?: string;
+  blendMode?: BlendMode;
   bgColor?: string;
   /** Lebar kotak teks bebas (mm); 0/tidak ada = sampai tepi kanan kartu. */
   widthMm?: number;
@@ -2451,6 +2485,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     shadowOffsetY: numberIn(c?.shadowOffsetY, -20, 20, 2),
     outlineWidth: numberIn(c?.outlineWidth, 0, 6, 0),
     outlineColor: colorOr(c?.outlineColor, '#000000'),
+    blendMode: oneOf(c?.blendMode, BLEND_MODE_VALUES, 'normal'),
     bgColor: typeof c?.bgColor === 'string' && /^#[0-9a-f]{6}$/i.test(c.bgColor) ? c.bgColor : undefined,
     widthMm: numberIn(c?.widthMm, 0, 180, 0),
     heightMm: numberIn(c?.heightMm, 0, 180, 0),
@@ -2578,8 +2613,9 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     photoBorder: boolOr(value.photoBorder, DEFAULT_CARD_TEMPLATE.photoBorder),
     photoRotation: numberIn(value.photoRotation, -180, 180, DEFAULT_CARD_TEMPLATE.photoRotation),
     photoFlipX: boolOr(value.photoFlipX, false),
+    photoBlendMode: oneOf(value.photoBlendMode, BLEND_MODE_VALUES, 'normal'),
     photoFlipY: boolOr(value.photoFlipY, false),
-    printMode: oneOf(value.printMode, ['front', 'front-back'] as const, DEFAULT_CARD_TEMPLATE.printMode),
+    printMode: oneOf(value.printMode, ['front', 'back', 'front-back'] as const, DEFAULT_CARD_TEMPLATE.printMode),
     backBackgroundStyle: oneOf(
       value.backBackgroundStyle,
       ['solid', 'gradient', 'image'] as const,
@@ -2633,6 +2669,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
         flipX: boolOr(shape?.flipX, false),
         flipY: boolOr(shape?.flipY, false),
         fxShadowBlur: numberIn(shape?.fxShadowBlur, 0, 10, 0),
+        blendMode: oneOf(shape?.blendMode, BLEND_MODE_VALUES, 'normal'),
         fxShadowColor: colorOr(shape?.fxShadowColor, '#000000'),
         fxShadowOffsetX: numberIn(shape?.fxShadowOffsetX, -10, 10, 0),
         fxShadowOffsetY: numberIn(shape?.fxShadowOffsetY, -10, 10, 0),
@@ -2691,6 +2728,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
           flipX: boolOr(image?.flipX, false),
           flipY: boolOr(image?.flipY, false),
           fxShadowBlur: numberIn(image?.fxShadowBlur, 0, 10, 0),
+          blendMode: oneOf(image?.blendMode, BLEND_MODE_VALUES, 'normal'),
           fxShadowColor: colorOr(image?.fxShadowColor, '#000000'),
           fxShadowOffsetX: numberIn(image?.fxShadowOffsetX, -10, 10, 0),
           fxShadowOffsetY: numberIn(image?.fxShadowOffsetY, -10, 10, 0),
@@ -2758,6 +2796,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
             z: numberIn(path?.z, -1000, 1000, 60),
             groupId: typeof path?.groupId === 'string' && path.groupId ? path.groupId.slice(0, 60) : undefined,
             fxShadowBlur: numberIn(path?.fxShadowBlur, 0, 10, 0),
+            blendMode: oneOf(path?.blendMode, BLEND_MODE_VALUES, 'normal'),
             fxShadowColor: colorOr(path?.fxShadowColor, '#000000'),
             fxShadowOffsetX: numberIn(path?.fxShadowOffsetX, -10, 10, 0),
             fxShadowOffsetY: numberIn(path?.fxShadowOffsetY, -10, 10, 0),
@@ -2958,11 +2997,12 @@ export function customTextEffectsStyle(item: CustomTextItem): Record<string, str
   }
   if (item.strike) style.textDecoration = 'line-through';
   if (item.vertical) style.writingMode = 'vertical-rl';
+  if (item.blendMode && item.blendMode !== 'normal') style.mixBlendMode = item.blendMode;
   return style;
 }
 
 /** Gaya efek objek (drop-shadow mengikuti bentuk asli) — kosong bila semua efek mati. */
-export function objectEffectsStyle(item: ObjectFxFields): { filter?: string } {
+export function objectEffectsStyle(item: ObjectFxFields): { filter?: string; mixBlendMode?: BlendMode } {
   const parts: string[] = [];
   const shadowBlur = item.fxShadowBlur ?? 0;
   if (shadowBlur > 0) {
@@ -2974,7 +3014,8 @@ export function objectEffectsStyle(item: ObjectFxFields): { filter?: string } {
   if (glowBlur > 0) {
     parts.push(`drop-shadow(0mm 0mm ${glowBlur}mm ${item.fxGlowColor ?? '#2563eb'})`);
   }
-  return parts.length > 0 ? { filter: parts.join(' ') } : {};
+  const blend = item.blendMode && item.blendMode !== 'normal' ? { mixBlendMode: item.blendMode } : {};
+  return parts.length > 0 ? { filter: parts.join(' '), ...blend } : { ...blend };
 }
 
 export interface CardGradientPreset {

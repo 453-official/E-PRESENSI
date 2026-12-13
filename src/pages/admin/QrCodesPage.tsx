@@ -376,6 +376,7 @@ export function QrCodesPage() {
   const [printRows, setPrintRows] = useState(4);
   const [printMarginsState, setPrintMarginsState] = useState({ top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0, corner: 0 });
   const [printScaleState, setPrintScaleState] = useState(100);
+  const [printSideState, setPrintSideState] = useState<'front' | 'back' | 'both'>('front');
   const [printGap, setPrintGap] = useState(0);
   const [printPaperFormat, setPrintPaperFormat] = useState<CardTemplate['pageFormat']>('A4');
   const [printPaperType, setPrintPaperType] = useState<NonNullable<CardTemplate['paperType']>>('hvs');
@@ -941,7 +942,7 @@ export function QrCodesPage() {
     printMode: 'front'
   };
 
-  const openPrintDialog = () => {
+  const openPrintDialog = (preferredSide?: 'front' | 'back') => {
     const g = effectiveGrid(template);
     setPrintLayoutMode(template.cardsPerPageAuto ? 'auto' : 'manual');
     setPrintCols(Math.max(1, Math.min(8, g.columns)));
@@ -954,6 +955,9 @@ export function QrCodesPage() {
     setPrintPaperFormat(template.pageFormat);
     setPrintPaperType(template.paperType ?? 'hvs');
     setPrintScaleState(template.printScale ?? 100);
+    setPrintSideState(
+      preferredSide ?? (template.printMode === 'back' ? 'back' : template.printMode === 'front-back' ? 'both' : 'front')
+    );
     setPrintDialogOpen(true);
   };
 
@@ -972,8 +976,9 @@ export function QrCodesPage() {
       printScale: Math.max(50, Math.min(200, Math.round(printScaleState)))
     };
     const gapMm = Math.max(0, Math.min(20, Math.round(printGap * 2) / 2));
+    const printMode: CardTemplate['printMode'] = printSideState === 'both' ? 'front-back' : printSideState;
     if (printLayoutMode === 'auto') {
-      update({ cardsPerPageAuto: true, gapMm, pageFormat: printPaperFormat, paperType: printPaperType, ...marginsPatch });
+      update({ cardsPerPageAuto: true, gapMm, pageFormat: printPaperFormat, paperType: printPaperType, printMode, ...marginsPatch });
     } else {
       update({
         cardsPerPageAuto: false,
@@ -983,6 +988,7 @@ export function QrCodesPage() {
         gapMm,
         pageFormat: printPaperFormat,
         paperType: printPaperType,
+        printMode,
         ...marginsPatch
       });
     }
@@ -1856,6 +1862,7 @@ export function QrCodesPage() {
                       onChange={(event) => update({ printMode: event.target.value as typeof template.printMode })}
                     >
                       <option value="front">Satu sisi (depan saja)</option>
+                      <option value="back">Satu sisi (belakang saja)</option>
                       <option value="front-back">Bolak-balik (depan + belakang)</option>
                     </SelectInput>
                   </Field>
@@ -2055,7 +2062,7 @@ export function QrCodesPage() {
           <p className="mb-1.5 text-xs font-semibold text-slate-700">
             Pratinjau cetak — halaman 1 dari {Math.max(1, Math.ceil(printItems.length / printPreview.gridDims.count))} ·{' '}
             {printPreview.gridDims.count} kartu per halaman ({printPreview.gridDims.columns} × {printPreview.gridDims.rows})
-            {template.printMode === 'front-back' ? ' · bolak-balik' : ''}
+            {template.printMode === 'back' ? ' · belakang saja' : template.printMode === 'front-back' ? ' · bolak-balik' : ''}
           </p>
           <div
             className="relative w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-300"
@@ -2099,7 +2106,11 @@ export function QrCodesPage() {
                       transformOrigin: 'top left'
                     }}
                   >
-                    <StudentCard {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                    {template.printMode === 'back' ? (
+                      <StudentCardBack {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                    ) : (
+                      <StudentCard {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                    )}
                   </div>
                 </div>
               ))}
@@ -3228,7 +3239,7 @@ export function QrCodesPage() {
             <Button variant="secondary" onClick={() => void exportCardsPdf()} loading={pdfBusy} disabled={!printItems.length}>
               Unduh PDF
             </Button>
-            <Button onClick={openPrintDialog} disabled={!printItems.length}>
+            <Button onClick={() => openPrintDialog()} disabled={!printItems.length}>
               Cetak {printItems.length} kartu
             </Button>
           </div>
@@ -3933,6 +3944,30 @@ export function QrCodesPage() {
                 Manual (pilih grid)
               </button>
             </div>
+            <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Sisi yang dicetak">
+              {(
+                [
+                  ['front', 'Depan'],
+                  ['back', 'Belakang'],
+                  ['both', 'Bolak-balik']
+                ] as const
+              ).map(([side, label]) => (
+                <button
+                  key={side}
+                  type="button"
+                  role="tab"
+                  aria-selected={printSideState === side}
+                  onClick={() => setPrintSideState(side)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    printSideState === side
+                      ? 'bg-brand-600 text-white shadow'
+                      : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-brand-800'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {printLayoutMode === 'manual' && (
               <div className="mb-3 space-y-2">
                 <div className="flex flex-wrap gap-1.5">
@@ -4140,6 +4175,7 @@ export function QrCodesPage() {
                   setPrintMarginsState({ top: 10, right: 10, bottom: 10, left: 10, header: 0, footer: 0, corner: 0 });
                   setPrintGap(5);
                   setPrintLayoutMode('auto');
+                  setPrintSideState('front');
                   setPrintScaleState(100);
                   setPrintCols(2);
                   setPrintRows(4);
@@ -4192,7 +4228,11 @@ export function QrCodesPage() {
                         transformOrigin: 'top left'
                       }}
                     >
-                      <StudentCard {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                      {printSideState === 'back' ? (
+                        <StudentCardBack {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                      ) : (
+                        <StudentCard {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                      )}
                     </div>
                   </div>
                 ))}
@@ -4203,7 +4243,7 @@ export function QrCodesPage() {
               {(printPreview.cardDims.heightMm * dialogUserScale * dialogScale).toFixed(1)} mm
               {printScaleState !== 100 ? ` (skala cetak ${printScaleState}%)` : ''}
               {dialogScale < 1 ? ` (disesuaikan ${Math.round(dialogScale * 100)}% agar muat dalam grid terpilih)` : printScaleState === 100 ? ' (ukuran asli)' : ''}
-              {template.printMode === 'front-back' ? ' · sisi belakang menyusul tiap halaman depan' : ''}.
+              {printSideState === 'both' ? ' · sisi belakang menyusul tiap halaman depan' : printSideState === 'back' ? ' · hanya sisi belakang' : ' · hanya sisi depan'}.
             </p>
             {printWarnings.length > 0 && (
               <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
@@ -4234,7 +4274,7 @@ export function QrCodesPage() {
           template={template}
           update={update}
           onClose={() => setEditorOpen(false)}
-          onPrintRequest={() => openPrintDialog()}
+          onPrintRequest={(side) => openPrintDialog(side)}
           sample={sampleItem}
           schoolName={schoolName}
           logoUrl={logoUrl}

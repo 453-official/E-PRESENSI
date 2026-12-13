@@ -91,6 +91,8 @@ import {
   CARD_IMAGE_FILTER_PRESETS,
   CARD_GRADIENT_PRESETS,
   CARD_BACKGROUND_PATTERNS,
+  BLEND_MODES,
+  type BlendMode,
   frontGradientStops,
   backGradientStops,
   linearGradientCss,
@@ -212,7 +214,7 @@ interface CardVisualEditorProps {
   /** Dipanggil setelah pas foto siswa diunggah/diganti di editor. */
   onPhotoUploaded?: () => void;
   /** Buka dialog pratinjau & tata letak cetak di halaman (bila tidak diisi, cetak langsung). */
-  onPrintRequest?: () => void;
+  onPrintRequest?: (side: 'front' | 'back') => void;
   /** Kelompok siswa (dunia nyata) yang ditampilkan di dalam panel Layer. */
   studentGroups?: Array<{ id: string; name: string; description?: string; members: string[] }>;
   activeStudentGroupId?: string | null;
@@ -2397,6 +2399,18 @@ export function CardVisualEditor({
             />
           </label>
         ))}
+        <Field label="Mode campuran teks (blend)">
+          <SelectInput
+            value={ct.blendMode ?? 'normal'}
+            onChange={(event) => commitUpdate(patchCustom(ct.id, { blendMode: event.target.value as BlendMode }))}
+          >
+            {Object.entries(BLEND_MODES).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Warna bayangan">
             <input
@@ -2505,6 +2519,18 @@ export function CardVisualEditor({
       <label className="flex items-center gap-2 text-sm text-slate-700">
         <input type="checkbox" checked={template.photoBorder} onChange={(e) => commitUpdate({ photoBorder: e.target.checked })} className="h-4 w-4 accent-brand-700" /> Tampilkan bingkai foto
       </label>
+      <Field label="Mode campuran foto (blend)">
+        <SelectInput
+          value={template.photoBlendMode ?? 'normal'}
+          onChange={(event) => commitUpdate({ photoBlendMode: event.target.value as BlendMode })}
+        >
+          {Object.entries(BLEND_MODES).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </SelectInput>
+      </Field>
       <Field
         label={`Input foto siswa${sample.student.full_name ? ` — ${sample.student.full_name}` : ''}`}
         hint="Unggah/ganti pas foto langsung dari sini (otomatis dikompres & tersimpan ke data siswa)."
@@ -2938,6 +2964,18 @@ export function CardVisualEditor({
           />
         </Field>
       </div>
+      <Field label="Mode campuran (blend)">
+        <SelectInput
+          value={item.blendMode ?? 'normal'}
+          onChange={(event) => onField('blendMode', event.target.value, true)}
+        >
+          {Object.entries(BLEND_MODES).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </SelectInput>
+      </Field>
     </div>
   );
 
@@ -4939,6 +4977,82 @@ export function CardVisualEditor({
     setTab('properti');
   };
 
+  /** Sisipkan diagram batang sederhana (ala Visme/Piktochart) sebagai kelompok bentuk + label. */
+  const addBarChart = () => {
+    const stamp = Date.now();
+    const gid = `grp-chart-${stamp}`;
+    const values = [42, 68, 95];
+    const labels = ['A', 'B', 'C'];
+    const colors = ['#1e4fd6', '#22c55e', '#f59e0b'];
+    const startX = Math.max(2, Math.round((dims.widthMm / 2 - 16) * 10) / 10);
+    const baselineY = Math.min(dims.heightMm - 12, Math.max(16, Math.round((dims.heightMm / 2 + 12) * 10) / 10));
+    const newShapes: CardShapeItem[] = values.map((value, i) => {
+      const h = Math.round(value * 0.24 * 10) / 10;
+      return {
+        id: `shape-chart-${stamp}-${i}`,
+        type: 'rect',
+        x: startX + i * 10,
+        y: Math.round((baselineY - h) * 10) / 10,
+        widthMm: 7,
+        heightMm: h,
+        rotation: 0,
+        fill: colors[i],
+        stroke: colors[i],
+        strokeWidth: 0,
+        opacity: 1,
+        visible: true,
+        groupId: gid,
+        z: 30
+      };
+    });
+    newShapes.push({
+      id: `shape-chart-${stamp}-axis`,
+      type: 'line',
+      x: Math.max(0, startX - 1.5),
+      y: baselineY,
+      widthMm: 33,
+      heightMm: 2,
+      rotation: 0,
+      fill: '#64748b',
+      stroke: '#64748b',
+      strokeWidth: 1,
+      opacity: 1,
+      visible: true,
+      groupId: gid,
+      z: 30
+    });
+    const makeLabel = (suffix: string, text: string, x: number, y: number): CustomTextItem => ({
+      id: `ct-chart-${stamp}-${suffix}`,
+      text,
+      font: 'sans',
+      customFont: template.customFontStack,
+      color: template.textColor,
+      fontSize: 8,
+      rotation: 0,
+      align: 'left',
+      x,
+      y,
+      bold: true,
+      italic: false,
+      visible: true,
+      groupId: gid,
+      z: 50
+    });
+    const newTexts: CustomTextItem[] = values.flatMap((value, i) => {
+      const h = Math.round(value * 0.24 * 10) / 10;
+      return [
+        makeLabel(`v${i}`, `${value}%`, startX + i * 10, Math.round((baselineY - h - 4.5) * 10) / 10),
+        makeLabel(`l${i}`, labels[i], startX + i * 10 + 2.5, baselineY + 1)
+      ];
+    });
+    commitUpdate({
+      shapes: [...(template.shapes ?? []), ...newShapes],
+      customTexts: [...(template.customTexts ?? []), ...newTexts]
+    });
+    setSelectedIds([...newShapes.map((s) => `shape:${s.id}`), ...newTexts.map((ct) => `custom:${ct.id}`)]);
+    setTab('properti');
+  };
+
   const addCustomText = () => {
     const item: CustomTextItem = {
       id: `ct-${Date.now()}`,
@@ -5480,6 +5594,13 @@ export function CardVisualEditor({
             <MessageSquare className="h-4 w-4" aria-hidden /> Balon teks
           </Button>
         </div>
+      </div>
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-slate-700">Diagram</p>
+        <Button variant="secondary" className="w-full" onClick={addBarChart}>
+          <LayoutGrid className="h-4 w-4" aria-hidden /> Tambah diagram batang
+        </Button>
+        <p className="mt-1 text-[11px] text-slate-500">Batang, sumbu, dan labelnya terpilih sebagai satu kelompok — ubah warnanya di Properti.</p>
       </div>
       <div>
         <p className="mb-1.5 text-xs font-semibold text-slate-700">Emoji &amp; stiker</p>
@@ -6026,28 +6147,47 @@ export function CardVisualEditor({
           role="tablist"
           aria-label="Sisi kartu"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={side === 'front'}
-            onClick={() => switchSide('front')}
-            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-              side === 'front' ? 'bg-white text-brand-800 shadow' : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            Depan
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={side === 'back'}
-            onClick={() => switchSide('back')}
-            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-              side === 'back' ? 'bg-white text-brand-800 shadow' : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            Belakang
-          </button>
+          {(
+            [
+              ['front', 'Depan'],
+              ['back', 'Belakang']
+            ] as const
+          ).map(([page, label]) => {
+            const thumbH = 34;
+            const thumbW = Math.max(16, Math.round((thumbH * cardW) / cardH));
+            return (
+              <button
+                key={page}
+                type="button"
+                role="tab"
+                aria-selected={side === page}
+                aria-label={`Halaman ${label}`}
+                title={`Halaman ${label}`}
+                onClick={() => switchSide(page)}
+                className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold transition ${
+                  side === page ? 'bg-white text-brand-800 shadow' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className="relative hidden shrink-0 overflow-hidden rounded-[3px] ring-1 ring-black/25 min-[480px]:block"
+                  style={{ width: thumbW, height: thumbH }}
+                >
+                  <span
+                    className="absolute left-0 top-0 origin-top-left"
+                    style={{ width: cardW, height: cardH, transform: `scale(${thumbW / cardW})`, pointerEvents: 'none' }}
+                  >
+                    {page === 'back' ? (
+                      <StudentCardBack {...sample} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                    ) : (
+                      <StudentCard {...sample} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                    )}
+                  </span>
+                </span>
+                {label}
+              </button>
+            );
+          })}
         </div>
         <button type="button" onClick={undo} disabled={past.length === 0} aria-label="Urungkan" title="Urungkan (Ctrl+Z)" className={toolBtn}>
           <Undo2 className="h-5 w-5" />
@@ -6139,7 +6279,7 @@ export function CardVisualEditor({
         >
           <MenuIcon className="h-5 w-5" />
         </button>
-        <Button onClick={() => (onPrintRequest ? onPrintRequest() : window.print())} className="ml-1 inline-flex">
+        <Button onClick={() => (onPrintRequest ? onPrintRequest(side) : window.print())} className="ml-1 inline-flex">
           <Printer className="h-4 w-4" aria-hidden /> Cetak
         </Button>
       </header>
