@@ -460,6 +460,12 @@ export function CardVisualEditor({
   const bgInputRef = useRef<HTMLInputElement>(null);
   const backBgInputRef = useRef<HTMLInputElement>(null);
   const [side, setSide] = useState<'front' | 'back'>('front');
+  useEffect(() => {
+    if (side === 'back') {
+      setSelectedIds([]);
+      setInlineEdit(null);
+    }
+  }, [side]);
   const [bgBusy, setBgBusy] = useState(false);
   const [dropActive, setDropActive] = useState(false);
   const [tab, setTab] = useState<'properti' | 'layer' | 'tambah' | 'aset' | 'riwayat'>(() => {
@@ -836,6 +842,8 @@ export function CardVisualEditor({
           : undefined;
     const pa =
       mkind === 'path' ? (template.paths ?? []).find((item) => item.id === mid.slice('path:'.length)) : undefined;
+    const strok =
+      mkind === 'stroke' ? (template.strokes ?? []).find((item) => item.id === mid.slice('stroke:'.length)) : undefined;
     return {
       id: mid,
       kind: mkind,
@@ -847,7 +855,7 @@ export function CardVisualEditor({
       origPhotoOffsetY: mkind === 'logo' ? template.logoOffsetYmm : template.photoOffsetYmm,
       origShapeX: sh?.x ?? 0,
       origShapeY: sh?.y ?? 0,
-      origPoints: pa ? pa.points.map((pt) => ({ ...pt })) : undefined
+      origPoints: pa ? pa.points.map((pt) => ({ ...pt })) : strok ? strok.points.map((pt) => ({ ...pt })) : undefined
     };
   };
 
@@ -934,6 +942,7 @@ export function CardVisualEditor({
     let shapes = template.shapes ?? [];
     let images = template.images ?? [];
     let paths = template.paths ?? [];
+    let strokes = template.strokes ?? [];
     let textStyles = template.textStyles;
     let photoX = template.photoOffsetXmm;
     let photoY = template.photoOffsetYmm;
@@ -979,6 +988,14 @@ export function CardVisualEditor({
             ? { ...item, points: orig.map((pt) => ({ x: clamp(snapMm(pt.x + dxMm), 0, 300), y: clamp(snapMm(pt.y + dyMm), 0, 300) })) }
             : item
         );
+      } else if (mover.kind === 'stroke' && mover.origPoints) {
+        const sid = mover.id.slice('stroke:'.length);
+        const orig = mover.origPoints;
+        strokes = strokes.map((item) =>
+          item.id === sid
+            ? { ...item, points: orig.map((pt) => ({ x: clamp(snapMm(pt.x + dxMm), 0, 300), y: clamp(snapMm(pt.y + dyMm), 0, 300) })) }
+            : item
+        );
       } else if (mover.kind === 'photo') {
         photoX = clamp(snapMm(mover.origPhotoOffsetX - dxMm), 0, 80);
         photoY = clamp(snapMm(mover.origPhotoOffsetY + dyMm), 0, 80);
@@ -987,7 +1004,7 @@ export function CardVisualEditor({
         logoY = clamp(snapMm(mover.origPhotoOffsetY + dyMm), -15, 15);
       }
     }
-    update({ customTexts: customs, shapes, images, paths, textStyles, photoOffsetXmm: photoX, photoOffsetYmm: photoY, logoOffsetXmm: logoX, logoOffsetYmm: logoY });
+    update({ customTexts: customs, shapes, images, paths, strokes, textStyles, photoOffsetXmm: photoX, photoOffsetYmm: photoY, logoOffsetXmm: logoX, logoOffsetYmm: logoY });
   };
 
   const applyDragMove = (event: ReactPointerEvent) => {
@@ -1044,9 +1061,10 @@ export function CardVisualEditor({
         update({ logoWidthMm: clamp(snapMm(drag.origPhotoW + dxMm), 3, 25) });
       } else if (drag.kind === 'custom') {
         const rect = drag.origRect;
-        // Skala mengikuti lebar kotak (seretan horizontal); gerakan vertikal
-        // jari tidak boleh mengecilkan tinggi hingga huruf terpotong.
-        const scale = rect && rect.w > 10 ? clamp((rect.w + dxPx) / rect.w, 0.2, 4) : 1;
+        // Skala mengikuti jarak diagonal sudut dari titik awal (ala Canva):
+        // seret keluar = membesar, seret masuk = mengecil secara proporsional.
+        const scale =
+          rect && rect.w > 10 ? clamp(Math.hypot(rect.w + dxPx, rect.h + dyPx) / Math.hypot(rect.w, rect.h), 0.2, 4) : 1;
         update(
           patchCustom(id.slice('custom:'.length), {
             fontSize: clamp(Math.round(drag.origFontSize * scale), 6, 72),
@@ -1089,7 +1107,8 @@ export function CardVisualEditor({
         );
       } else {
         const rect = drag.origRect;
-        const scale = rect && rect.w > 10 ? clamp((rect.w + dxPx) / rect.w, 0.2, 4) : 1;
+        const scale =
+          rect && rect.w > 10 ? clamp(Math.hypot(rect.w + dxPx, rect.h + dyPx) / Math.hypot(rect.w, rect.h), 0.2, 4) : 1;
         const lineHeightPx = drag.origFontSize * (template.textStyles[id as CardTextElement]?.lineHeight ?? 1.2);
         update(
           patchTextStyle(id as CardTextElement, {
@@ -1447,10 +1466,12 @@ export function CardVisualEditor({
       if (rect) {
         const toMmX = (px: number) => (px - pan.x) / zoom / BASE;
         const toMmY = (py: number) => (py - pan.y) / zoom / BASE;
-        const x1 = Math.min(toMmX(current.startX), toMmX(current.currentX));
-        const x2 = Math.max(toMmX(current.startX), toMmX(current.currentX));
-        const y1 = Math.min(toMmY(current.startY), toMmY(current.currentY));
-        const y2 = Math.max(toMmY(current.startY), toMmY(current.currentY));
+        const endX = event.clientX - rect.left;
+        const endY = event.clientY - rect.top;
+        const x1 = Math.min(toMmX(current.startX), toMmX(endX));
+        const x2 = Math.max(toMmX(current.startX), toMmX(endX));
+        const y1 = Math.min(toMmY(current.startY), toMmY(endY));
+        const y2 = Math.max(toMmY(current.startY), toMmY(endY));
         const hits = defs
           .filter((def) => def.visible && rects[def.id])
           .filter((def) => {
@@ -1509,6 +1530,13 @@ export function CardVisualEditor({
     nodeDragRef.current = null;
     strokeDragRef.current = null;
     endDrag();
+    if (
+      panDragRef.current &&
+      toolMode === 'select' &&
+      Math.hypot(event.clientX - panDragRef.current.startX, event.clientY - panDragRef.current.startY) < 5
+    ) {
+      setSelectedIds([]);
+    }
     panDragRef.current = null;
   };
 
@@ -1520,7 +1548,14 @@ export function CardVisualEditor({
 
   const handleDoubleClick = (id: string) => {
     const kind = kindOf(id);
-    if (kind === 'custom' || (kind === 'text' && ELEMENT_TEXT_FIELD[id as CardTextElement])) startInlineEdit(id);
+    const rotation =
+      kind === 'custom'
+        ? ((template.customTexts ?? []).find((item) => `custom:${item.id}` === id)?.rotation ?? 0)
+        : kind === 'text'
+          ? (template.textStyles[id as CardTextElement]?.rotation ?? 0)
+          : 0;
+    const upright = Math.abs(normalizeAngle(rotation)) <= 1;
+    if (upright && (kind === 'custom' || (kind === 'text' && ELEMENT_TEXT_FIELD[id as CardTextElement]))) startInlineEdit(id);
     else focusElementEditor(id);
   };
 
@@ -1620,34 +1655,70 @@ export function CardVisualEditor({
   };
 
   const nudgeSelected = (dxMm: number, dyMm: number) => {
-    if (!selected || locked.includes(selected)) return;
-    const kind = kindOf(selected);
-    if (kind === 'text') {
-      const id = selected as CardTextElement;
-      const st = template.textStyles[id];
-      commitUpdate(
-        patchTextStyle(id, {
-          offsetX: clamp(st.offsetX + dxMm, -80, 80),
-          offsetY: clamp(st.offsetY + dyMm, -80, 80)
-        })
-      );
-    } else if (kind === 'custom') {
-      const ct = (template.customTexts ?? []).find((item) => `custom:${item.id}` === selected);
-      if (!ct) return;
-      commitUpdate(
-        patchCustom(ct.id, { x: clamp(ct.x + dxMm, 0, 150), y: clamp(ct.y + dyMm, 0, 120) })
-      );
-    } else if (kind === 'photo') {
-      commitUpdate({
-        photoOffsetXmm: clamp(template.photoOffsetXmm - dxMm, 0, 80),
-        photoOffsetYmm: clamp(template.photoOffsetYmm + dyMm, 0, 80)
-      });
-    } else if (kind === 'logo') {
-      commitUpdate({
-        logoOffsetXmm: clamp(template.logoOffsetXmm + dxMm, -15, 15),
-        logoOffsetYmm: clamp(template.logoOffsetYmm + dyMm, -15, 15)
-      });
+    if (side === 'back') return;
+    const ids = (selectedIds.length > 0 ? selectedIds : selected ? [selected] : []).filter((id) => !locked.includes(id));
+    if (ids.length === 0) return;
+    let customs = template.customTexts ?? [];
+    let shapes = template.shapes ?? [];
+    let images = template.images ?? [];
+    let paths = template.paths ?? [];
+    let strokes = template.strokes ?? [];
+    let textStyles = template.textStyles;
+    const patch: Partial<CardTemplate> = {};
+    for (const id of ids) {
+      const kind = kindOf(id);
+      if (kind === 'text') {
+        const eid = id as CardTextElement;
+        const st = textStyles[eid];
+        textStyles = {
+          ...textStyles,
+          [eid]: { ...st, offsetX: clamp(st.offsetX + dxMm, -80, 80), offsetY: clamp(st.offsetY + dyMm, -80, 80) }
+        };
+      } else if (kind === 'custom') {
+        const cid = id.slice('custom:'.length);
+        customs = customs.map((ct) =>
+          ct.id === cid ? { ...ct, x: clamp(ct.x + dxMm, 0, 150), y: clamp(ct.y + dyMm, 0, 120) } : ct
+        );
+      } else if (kind === 'shape') {
+        const sid = id.slice('shape:'.length);
+        shapes = shapes.map((s) => (s.id === sid ? { ...s, x: clamp(s.x + dxMm, 0, 300), y: clamp(s.y + dyMm, 0, 300) } : s));
+      } else if (kind === 'image') {
+        const iid = id.slice('image:'.length);
+        images = images.map((im) => (im.id === iid ? { ...im, x: clamp(im.x + dxMm, 0, 300), y: clamp(im.y + dyMm, 0, 300) } : im));
+      } else if (kind === 'path') {
+        const pid = id.slice('path:'.length);
+        paths = paths.map((item) =>
+          item.id === pid
+            ? {
+                ...item,
+                points: item.points.map((pt) => ({
+                  ...pt,
+                  x: clamp(pt.x + dxMm, 0, 300),
+                  y: clamp(pt.y + dyMm, 0, 300),
+                  ...(pt.c1x !== undefined ? { c1x: clamp(pt.c1x + dxMm, -50, 350) } : {}),
+                  ...(pt.c1y !== undefined ? { c1y: clamp(pt.c1y + dyMm, -50, 350) } : {}),
+                  ...(pt.c2x !== undefined ? { c2x: clamp(pt.c2x + dxMm, -50, 350) } : {}),
+                  ...(pt.c2y !== undefined ? { c2y: clamp(pt.c2y + dyMm, -50, 350) } : {})
+                }))
+              }
+            : item
+        );
+      } else if (kind === 'stroke') {
+        const sid = id.slice('stroke:'.length);
+        strokes = strokes.map((item) =>
+          item.id === sid
+            ? { ...item, points: item.points.map((pt) => ({ x: clamp(pt.x + dxMm, 0, 300), y: clamp(pt.y + dyMm, 0, 300) })) }
+            : item
+        );
+      } else if (kind === 'photo') {
+        patch.photoOffsetXmm = clamp(template.photoOffsetXmm - dxMm, 0, 80);
+        patch.photoOffsetYmm = clamp(template.photoOffsetYmm + dyMm, 0, 80);
+      } else if (kind === 'logo') {
+        patch.logoOffsetXmm = clamp(template.logoOffsetXmm + dxMm, -15, 15);
+        patch.logoOffsetYmm = clamp(template.logoOffsetYmm + dyMm, -15, 15);
+      }
     }
+    commitUpdate({ customTexts: customs, shapes, images, paths, strokes, textStyles, ...patch });
   };
 
   /** Balik horizontal/vertikal satu objek (foto, teks bebas, bentuk, gambar). */
@@ -1802,6 +1873,7 @@ export function CardVisualEditor({
       if (event.key === 'Escape') {
         setMarquee(null);
         setDialog(null);
+        setSelectedIds([]);
         return;
       }
       if (event.ctrlKey || event.metaKey) {
@@ -1836,7 +1908,7 @@ export function CardVisualEditor({
         const keyName = event.key.toLowerCase();
         if (keyName === 'a') {
           event.preventDefault();
-          setSelectedIds(defs.filter((def) => def.visible).map((def) => def.id));
+          setSelectedIds(defs.filter((def) => def.visible && !locked.includes(def.id)).map((def) => def.id));
           return;
         }
         if (keyName === 'c') {
@@ -4618,7 +4690,8 @@ export function CardVisualEditor({
                   customTexts: (template.customTexts ?? []).filter((item) => !selectedIds.includes(`custom:${item.id}`)),
                   shapes: (template.shapes ?? []).filter((item) => !selectedIds.includes(`shape:${item.id}`)),
                   images: (template.images ?? []).filter((item) => !selectedIds.includes(`image:${item.id}`)),
-                  strokes: (template.strokes ?? []).filter((item) => !selectedIds.includes(`stroke:${item.id}`))
+                  strokes: (template.strokes ?? []).filter((item) => !selectedIds.includes(`stroke:${item.id}`)),
+                  paths: (template.paths ?? []).filter((item) => !selectedIds.includes(`path:${item.id}`))
                 });
                 setSelectedIds([]);
               }}
@@ -6639,7 +6712,7 @@ export function CardVisualEditor({
                           event.currentTarget.blur();
                         }
                       }}
-                      className="absolute z-40 resize-none overflow-hidden rounded bg-white/90 p-1 text-center outline outline-2 outline-cyan-soft"
+                      className="absolute z-40 resize-none overflow-hidden rounded bg-white/90 p-1 outline outline-2 outline-cyan-soft"
                       style={{
                         left: r.x,
                         top: r.y,
@@ -6647,6 +6720,7 @@ export function CardVisualEditor({
                         minHeight: Math.max(24, r.h),
                         fontSize: fontPx,
                         lineHeight: 1.2,
+                        textAlign: kind === 'custom' ? (ct?.align ?? 'left') : (template.textStyles[eid]?.align ?? 'left'),
                         fontFamily:
                           kind === 'custom' && ct ? customTextFontStack(ct) : cardTextFontStack(template, eid)
                       }}
