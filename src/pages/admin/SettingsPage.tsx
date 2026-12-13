@@ -71,7 +71,6 @@ export function SettingsPage() {
   const [pendingBackup, setPendingBackup] = useState<BackupData | null>(null);
   const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
   const [activity, setActivity] = useState<AdminActivityEntry[]>([]);
-  const [copiedEmbed, setCopiedEmbed] = useState(false);
   const [geoEnabled, setGeoEnabled] = useState(false);
   const [geoLat, setGeoLat] = useState('');
   const [geoLng, setGeoLng] = useState('');
@@ -142,19 +141,6 @@ export function SettingsPage() {
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
-  };
-
-  const widgetUrl = `${window.location.origin}${import.meta.env.BASE_URL}widget`;
-  const embedCode = `<iframe src="${widgetUrl}" width="100%" height="340" style="border:0" loading="lazy" title="Statistik kehadiran ${settings?.school_name ?? 'sekolah'}"></iframe>`;
-
-  const copyEmbed = async () => {
-    try {
-      await navigator.clipboard.writeText(embedCode);
-      setCopiedEmbed(true);
-      window.setTimeout(() => setCopiedEmbed(false), 2500);
-    } catch {
-      setError('Penyalinan otomatis tidak tersedia di browser ini.');
-    }
   };
 
   const downloadBackup = async () => {
@@ -537,25 +523,6 @@ export function SettingsPage() {
                 </p>
               </div>
             </dl>
-          </Card>
-
-          <Card>
-            <h2 className="font-semibold text-slate-900">Widget Website Sekolah</h2>
-            <p className="mt-1 text-sm leading-relaxed text-slate-500">
-              Tempelkan kode ini di website sekolah untuk menampilkan statistik kehadiran hari ini (hanya agregat,
-              tanpa data per siswa).
-            </p>
-            <pre className="mt-3 max-w-full overflow-x-auto rounded-xl bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-100">
-              {embedCode}
-            </pre>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => void copyEmbed()}>
-                {copiedEmbed ? 'Tersalin' : 'Salin kode embed'}
-              </Button>
-              <Button variant="secondary" onClick={() => window.open(widgetUrl, '_blank', 'noopener')}>
-                Buka widget
-              </Button>
-            </div>
           </Card>
 
           <Card>

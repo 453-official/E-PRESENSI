@@ -77,7 +77,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'schedule-conflicts', phase: 6, title: 'Deteksi bentrok jadwal ujian & penugasan mengajar', status: 'tested' },
   { id: 'production-wizard', phase: 6, title: 'Wizard produksi massal kartu', status: 'tested', note: 'Template → siswa → pratinjau cetak' },
   { id: 'template-share-link', phase: 4, title: 'Berbagi template lewat tautan', status: 'tested', note: 'Kode diff base64url dari bawaan; template besar diarahkan ke JSON' },
-  { id: 'public-widget', phase: 6, title: 'Widget statistik publik website sekolah', status: 'tested', note: 'View agregat anon + embed iframe' },
+  { id: 'public-widget', phase: 6, title: 'Widget statistik publik website sekolah', status: 'deferred', note: 'Dinonaktifkan: statistik kehadiran tidak untuk publik' },
   { id: 'admin-activity-log', phase: 8, title: 'Log aktivitas admin', status: 'tested', note: 'Identitas, logo, impor, guru, sertifikat, cadangan' },
   { id: 'bulk-teacher-import', phase: 6, title: 'Impor massal akun guru', status: 'tested', note: 'CSV/TSV/Excel via edge function per baris' },
   { id: 'backup-restore', phase: 8, title: 'Cadangan & pemulihan data', status: 'tested', note: 'JSON seluruh koleksi + template; berkas Storage tidak ikut' },
