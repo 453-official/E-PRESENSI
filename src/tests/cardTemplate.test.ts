@@ -786,7 +786,7 @@ describe('validasi pra-cetak', () => {
     expect(lowContrast).toContain('Kontras QR');
 
     const zeroMargin = cardPrintWarnings(normalizeCardTemplate({ pageMarginMm: 0 })).join(' ');
-    expect(zeroMargin).not.toContain('Margin halaman');
+    expect(zeroMargin).toContain('Margin halaman sangat kecil');
   });
 
   it('memperingatkan resolusi latar rendah berdasarkan ukuran asli gambar', () => {
@@ -923,14 +923,14 @@ describe('cetak otomatis (audit)', () => {
   });
 
   it('grid otomatis memaksimalkan isi halaman A4 untuk kartu ID', () => {
-    // Bawaan cetak gambar: margin 0, jarak 0 -> seluruh A4 terpakai (2 × 5).
+    // Bawaan sedia kala: margin 10 mm, jarak 5 mm -> 2 × 4 pada A4.
     const grid = effectiveGrid(normalizeCardTemplate({}));
-    expect(grid).toEqual({ columns: 2, rows: 5, count: 10 });
-    // Margin/jarak lama tetap dihitung bila pengguna memilihnya.
-    expect(effectiveGrid(normalizeCardTemplate({ pageMarginMm: 10, gapMm: 5 }))).toEqual({
+    expect(grid).toEqual({ columns: 2, rows: 4, count: 8 });
+    // Margin/jarak 0 tetap memberi halaman penuh bila pengguna memilihnya.
+    expect(effectiveGrid(normalizeCardTemplate({ pageMarginMm: 0, gapMm: 0 }))).toEqual({
       columns: 2,
-      rows: 4,
-      count: 8
+      rows: 5,
+      count: 10
     });
   });
 });
@@ -1357,13 +1357,13 @@ describe('cetak gambar penuh & area teks bebas', () => {
     expect(pageDimensions(normalizeCardTemplate({ pageFormat: 'A3', pageOrientation: 'landscape' }))).toEqual({ widthMm: 420, heightMm: 297 });
   });
 
-  it('margin dan jarak bawaan 0 sehingga halaman maksimal', () => {
-    const full = normalizeCardTemplate({});
-    expect(full.pageMarginMm).toBe(0);
-    expect(full.gapMm).toBe(0);
-    const padded = normalizeCardTemplate({ pageMarginMm: 10, gapMm: 5 });
-    expect(effectiveGrid(full).count).toBeGreaterThan(effectiveGrid(padded).count);
-    expect(effectiveGrid(full)).toMatchObject({ columns: 2, rows: 5, count: 10 });
+  it('margin dan jarak bawaan sedia kala (10 mm / 5 mm)', () => {
+    const standard = normalizeCardTemplate({});
+    expect(standard.pageMarginMm).toBe(10);
+    expect(standard.gapMm).toBe(5);
+    const zero = normalizeCardTemplate({ pageMarginMm: 0, gapMm: 0 });
+    expect(effectiveGrid(zero).count).toBeGreaterThan(effectiveGrid(standard).count);
+    expect(effectiveGrid(standard)).toMatchObject({ columns: 2, rows: 4, count: 8 });
   });
 
   it('area teks per elemen dan teks bebas dinormalisasi dan dibatasi', () => {
@@ -1410,14 +1410,14 @@ describe('margin cetak per sisi, header, footer, sudut', () => {
     const tpl = normalizeCardTemplate({
       pageMarginTopMm: 5,
       pageMarginRightMm: 0,
-      pageMarginBottomMm: 20,
+      pageMarginBottomMm: 80,
       pageMarginLeftMm: 2,
       pageHeaderMm: 8,
       pageFooterMm: 4,
       pageCornerRadiusMm: 3
     });
-    expect(printMargins(tpl)).toEqual({ topMm: 5, rightMm: 0, bottomMm: 20, leftMm: 2, headerMm: 8, footerMm: 4, cornerRadiusMm: 3 });
-    expect(printUsableSize(tpl)).toEqual({ widthMm: 208, heightMm: 260 });
+    expect(printMargins(tpl)).toEqual({ topMm: 5, rightMm: 0, bottomMm: 60, leftMm: 2, headerMm: 8, footerMm: 4, cornerRadiusMm: 3 });
+    expect(printUsableSize(tpl)).toEqual({ widthMm: 208, heightMm: 220 });
     expect(effectiveGrid(tpl).rows).toBeLessThan(effectiveGrid(normalizeCardTemplate({})).rows);
   });
 
@@ -1430,7 +1430,7 @@ describe('margin cetak per sisi, header, footer, sudut', () => {
     expect(tpl.pageMarginTopMm).toBe(60);
     expect(tpl.pageHeaderMm).toBe(100);
     expect(tpl.pageCornerRadiusMm).toBe(40);
-    expect(normalizeCardTemplate({}).pageMarginTopMm).toBe(0);
+    expect(normalizeCardTemplate({}).pageMarginTopMm).toBe(10);
   });
 });
 

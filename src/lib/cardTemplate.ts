@@ -670,17 +670,17 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   pageOrientation: 'portrait',
   cardsPerPage: 4,
   cardsPerPageAuto: true,
-  pageMarginMm: 0,
-  pageMarginTopMm: 0,
-  pageMarginRightMm: 0,
-  pageMarginBottomMm: 0,
-  pageMarginLeftMm: 0,
+  pageMarginMm: 10,
+  pageMarginTopMm: 10,
+  pageMarginRightMm: 10,
+  pageMarginBottomMm: 10,
+  pageMarginLeftMm: 10,
   pageHeaderMm: 0,
   pageFooterMm: 0,
   pageCornerRadiusMm: 0,
   bleedMm: 0,
   safeAreaMm: 0,
-  gapMm: 0,
+  gapMm: 5,
   cutMarks: true,
   showPhoto: false,
   photoShape: 'rounded',
@@ -3071,6 +3071,10 @@ export function cardPrintWarnings(
   }
   if (template.showCode && contrastRatio(template.qrColor, template.qrBackgroundColor) < 3) {
     warnings.push('Kontras QR terhadap latarnya rendah (di bawah 3:1) — berisiko tidak terbaca pemindai.');
+  }
+  const marginsNow = printMargins(template);
+  if (Math.min(marginsNow.topMm, marginsNow.rightMm, marginsNow.bottomMm, marginsNow.leftMm) < 4) {
+    warnings.push('Margin halaman sangat kecil (di bawah 4 mm) — berisiko terpotong printer.');
   }
   const neededWidth = (dims.widthMm / 25.4) * 150;
   if (template.backgroundStyle === 'image' && background?.front && background.front.width < neededWidth * 0.75) {

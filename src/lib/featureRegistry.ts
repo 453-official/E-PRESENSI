@@ -118,7 +118,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   { id: 'certificate-automation', phase: 6, title: 'Otomatisasi sertifikat/piagam massal', status: 'passed' },
 
   // Fase 7 — Print production
-  { id: 'print-imposition-basic', phase: 7, title: 'Imposition dasar (kartu per halaman, bolak-balik)', status: 'passed', note: 'Kertas A3–Legal/B4/B5; margin per sisi (atas/kanan/bawah/kiri), header, footer, sudut; jarak dapat 0' },
+  { id: 'print-imposition-basic', phase: 7, title: 'Imposition dasar (kartu per halaman, bolak-balik)', status: 'passed', note: 'Kertas A3–Legal/B4/B5; margin per sisi (atas/kanan/bawah/kiri), header, footer, sudut; bawaan sedia kala margin 10/jarak 5 + tombol reset cetak' },
   { id: 'pdf-export', phase: 7, title: 'Ekspor PDF siap cetak', status: 'tested', note: 'jsPDF dimuat malas; halaman cetak dirender JPEG 3x' },
   { id: 'print-validation', phase: 7, title: 'Validasi pra-cetak (resolusi, overflow, terbaca QR)', status: 'tested', note: 'Di pengaturan cetak: overflow, QR kecil/kontras, font, resolusi' },
   { id: 'full-page-image-print', phase: 7, title: 'Cetak gambar halaman penuh (margin/jarak 0, banyak ukuran & jenis kertas)', status: 'tested', note: 'Dialog cetak: ukuran, jenis, margin, jarak + Maksimalkan halaman' },

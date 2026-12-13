@@ -308,6 +308,8 @@ export function QrCodesPage() {
   }, []);
   const { schoolName, logoUrl } = useSchoolSettings();
   const { template, update, reset } = useCardTemplate();
+  const templateRef = useRef(template);
+  templateRef.current = template;
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -911,6 +913,30 @@ export function QrCodesPage() {
     }
   };
 
+  /** Pengaturan cetak bawaan sedia kala (sebelum perubahan margin halaman penuh). */
+  const printResetPatch: Partial<CardTemplate> = {
+    pageFormat: 'A4',
+    paperType: 'hvs',
+    pageOrientation: 'portrait',
+    cardsPerPageAuto: true,
+    cardsPerPage: 4,
+    gridColumns: undefined,
+    gridRows: undefined,
+    pageMarginMm: 10,
+    pageMarginTopMm: 10,
+    pageMarginRightMm: 10,
+    pageMarginBottomMm: 10,
+    pageMarginLeftMm: 10,
+    pageHeaderMm: 0,
+    pageFooterMm: 0,
+    pageCornerRadiusMm: 0,
+    gapMm: 5,
+    bleedMm: 0,
+    safeAreaMm: 0,
+    cutMarks: true,
+    printMode: 'front'
+  };
+
   const openPrintDialog = () => {
     const g = effectiveGrid(template);
     setPrintLayoutMode(template.cardsPerPageAuto ? 'auto' : 'manual');
@@ -955,10 +981,16 @@ export function QrCodesPage() {
       });
     }
     setPrintDialogOpen(false);
-    window.setTimeout(() => {
-      if (action === 'print') window.print();
-      else void exportCardsPdf();
-    }, 180);
+    // Tunggu lembar cetak selesai di-render ulang dengan pengaturan baru
+    // (dua frame), baru cetak/ekspor agar tidak memakai tata letak lama.
+    window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(() =>
+        window.setTimeout(() => {
+          if (action === 'print') window.print();
+          else void exportCardsPdf();
+        }, 120)
+      )
+    );
   };
 
   const openWizard = () => {
@@ -997,13 +1029,13 @@ export function QrCodesPage() {
     let addedClass = false;
     try {
       const { jsPDF } = await import('jspdf');
-      const pageSize = pageDimensions(template);
+      const pageSize = pageDimensions(templateRef.current);
       document.body.classList.add('pdf-exporting');
       addedClass = true;
       await new Promise((resolve) => setTimeout(resolve, 80));
       const pageEls = Array.from(document.querySelectorAll<HTMLElement>('.print-page'));
       if (pageEls.length === 0) throw new Error('Lembar cetak tidak ditemukan. Coba muat ulang halaman.');
-      const bleed = template.bleedMm ?? 0;
+      const bleed = templateRef.current.bleedMm ?? 0;
       const totalW = pageSize.widthMm + bleed * 2;
       const totalH = pageSize.heightMm + bleed * 2;
       const orientation = totalW >= totalH ? 'landscape' : 'portrait';
@@ -1971,14 +2003,18 @@ export function QrCodesPage() {
                     onChange={(cutMarks) => update({ cutMarks })}
                   />
                 </div>
-                <div className="mt-3">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={() => update({ pageMarginMm: 0, pageMarginTopMm: 0, pageMarginRightMm: 0, pageMarginBottomMm: 0, pageMarginLeftMm: 0, pageHeaderMm: 0, pageFooterMm: 0, pageCornerRadiusMm: 0, gapMm: 0 })}>
                     Maksimalkan halaman (margin &amp; jarak 0)
                   </Button>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Cetak gambar memakai seluruh luas kertas: margin 0 dan jarak 0. Naikkan bila printer fisik tidak bisa mencetak sampai tepi.
-                  </p>
+                  <Button variant="secondary" onClick={() => update(printResetPatch)}>
+                    Reset pengaturan cetak (seperti sedia kala)
+                  </Button>
                 </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Cetak gambar memakai seluruh luas kertas: margin 0 dan jarak 0. Naikkan bila printer fisik tidak bisa mencetak sampai tepi.
+                  Reset mengembalikan A4, margin 10 mm, jarak 5 mm, dan grid otomatis.
+                </p>
                 <InfoBanner>
                   Klik <strong>Cetak</strong> pada dialog browser dan pilih kertas sesuai template. Kartu yang tidak muat
                   otomatis diperkecil agar tetap berada dalam halaman. Nonaktifkan “Headers and footers” pada dialog cetak
@@ -4047,9 +4083,23 @@ export function QrCodesPage() {
                 />
               </Field>
             </div>
-            <div className="mb-3">
+            <div className="mb-3 flex flex-wrap gap-2">
               <Button variant="secondary" onClick={() => { setPrintMarginsState({ top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0, corner: 0 }); setPrintGap(0); }}>
                 Maksimalkan halaman (margin &amp; jarak 0)
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setPrintPaperFormat('A4');
+                  setPrintPaperType('hvs');
+                  setPrintMarginsState({ top: 10, right: 10, bottom: 10, left: 10, header: 0, footer: 0, corner: 0 });
+                  setPrintGap(5);
+                  setPrintLayoutMode('auto');
+                  setPrintCols(2);
+                  setPrintRows(4);
+                }}
+              >
+                Reset seperti sedia kala
               </Button>
             </div>
             <p className="mb-1.5 text-xs font-semibold text-slate-700">
