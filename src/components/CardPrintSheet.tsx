@@ -8,6 +8,7 @@ import {
   printScaleOf,
   printUsableSize,
   scaledCardDimensions,
+  withPrintFontSettings,
   type CardTemplate
 } from '../lib/cardTemplate';
 import { StudentCard, type CardPrintItem } from './StudentCard';
@@ -28,6 +29,7 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
   if (items.length === 0) return null;
 
   const card = cardDimensions(template);
+  const printTemplate = withPrintFontSettings(template);
   const userScale = printScaleOf(template);
   const scaledCard = scaledCardDimensions(template);
   const page = pageDimensions(template);
@@ -109,7 +111,7 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
                     groupName={item.groupName}
                     groupDescription={item.groupDescription}
                     groupMemberCount={item.groupMemberCount}
-                    template={template}
+                    template={printTemplate}
                     schoolName={schoolName}
                     logoUrl={logoUrl}
                   />
@@ -121,7 +123,7 @@ export function CardPrintSheet({ items, template, schoolName, logoUrl }: CardPri
                     groupName={item.groupName}
                     groupDescription={item.groupDescription}
                     groupMemberCount={item.groupMemberCount}
-                    template={template}
+                    template={printTemplate}
                     schoolName={schoolName}
                     logoUrl={logoUrl}
                   />

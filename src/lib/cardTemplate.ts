@@ -345,6 +345,11 @@ export interface CardTemplate {
   pageCornerRadiusMm?: number;
   /** Skala cetak dalam persen (50-200, bawaan 100 = ukuran asli kartu). */
   printScale?: number;
+  /** Skala font khusus cetak dalam persen (50-150, bawaan 100). Hanya dialog
+   * pratinjau cetak, lembar cetak, dan PDF; kanvas editor tidak ikut. */
+  printFontScale?: number;
+  /** Penyesuaian warna font khusus cetak: sesuai desain, semua putih, atau semua hitam. */
+  printFontColor?: 'design' | 'white' | 'black';
   bleedMm?: number;
   safeAreaMm?: number;
   gapMm: number;
@@ -723,6 +728,8 @@ export const DEFAULT_CARD_TEMPLATE: CardTemplate = {
   pageFooterMm: 0,
   pageCornerRadiusMm: 0,
   printScale: 100,
+  printFontScale: 100,
+  printFontColor: 'design',
   bleedMm: 0,
   safeAreaMm: 0,
   gapMm: 5,
@@ -2606,7 +2613,10 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     pageHeaderMm: numberIn(value.pageHeaderMm, 0, 100, 0),
     pageFooterMm: numberIn(value.pageFooterMm, 0, 100, 0),
     pageCornerRadiusMm: numberIn(value.pageCornerRadiusMm, 0, 40, 0),
-    printScale: numberIn(value.printScale, 50, 200, 100),    bleedMm: numberIn(value.bleedMm, 0, 10, 0),
+    printScale: numberIn(value.printScale, 50, 200, 100),
+    printFontScale: numberIn(value.printFontScale, 50, 150, 100),
+    printFontColor: oneOf(value.printFontColor, ['design', 'white', 'black'] as const, 'design'),
+    bleedMm: numberIn(value.bleedMm, 0, 10, 0),
     safeAreaMm: numberIn(value.safeAreaMm, 0, 15, 0),
     gapMm: numberIn(value.gapMm, 0, 20, DEFAULT_CARD_TEMPLATE.gapMm),
     cutMarks: boolOr(value.cutMarks, DEFAULT_CARD_TEMPLATE.cutMarks),
@@ -3605,6 +3615,46 @@ export function printUsableSize(template: CardTemplate): { widthMm: number; heig
 export function previewPixelScale(containerWidthPx: number, pageWidthMm: number): number {
   if (!Number.isFinite(containerWidthPx) || containerWidthPx <= 0 || pageWidthMm <= 0) return 1;
   return containerWidthPx / (pageWidthMm * MM_TO_PX);
+}
+
+export function printFontScaleOf(template: CardTemplate): number {
+  const percent = Math.min(150, Math.max(50, template.printFontScale ?? 100));
+  return percent / 100;
+}
+
+/**
+ * Template turunan khusus cetak: skala font dan/atau warna font ditimpa
+ * sesuai pengaturan dialog cetak. Dipakai pratinjau dialog, lembar cetak,
+ * dan PDF agar ketiganya selalu sama; template editor tidak diubah.
+ */
+export function withPrintFontSettings(template: CardTemplate): CardTemplate {
+  const scale = printFontScaleOf(template);
+  const colorMode = template.printFontColor ?? 'design';
+  if (scale === 1 && colorMode === 'design') return template;
+  const color = colorMode === 'white' ? '#ffffff' : colorMode === 'black' ? '#000000' : null;
+  const scaled = (n: number) => Math.round(n * scale * 10) / 10;
+  return {
+    ...template,
+    titleFontSize: scaled(template.titleFontSize),
+    nameFontSize: scaled(template.nameFontSize),
+    detailFontSize: scaled(template.detailFontSize),
+    textColor: color ?? template.textColor,
+    mutedTextColor: color ?? template.mutedTextColor,
+    textColors: color
+      ? (Object.fromEntries(Object.keys(template.textColors ?? {}).map((key) => [key, color])) as CardTemplate['textColors'])
+      : template.textColors,
+    textStyles: Object.fromEntries(
+      Object.entries(template.textStyles ?? {}).map(([key, style]) => [
+        key,
+        { ...style, fontSize: style.fontSize > 0 ? scaled(style.fontSize) : style.fontSize }
+      ])
+    ) as CardTemplate['textStyles'],
+    customTexts: (template.customTexts ?? []).map((item) => ({
+      ...item,
+      fontSize: scaled(item.fontSize),
+      color: color ?? item.color
+    }))
+  };
 }
 
 export function printScaleOf(template: CardTemplate): number {

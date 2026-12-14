@@ -84,6 +84,7 @@ import {
   printUsableSize,
   printScaleOf,
   previewPixelScale,
+  withPrintFontSettings,
   scaledCardDimensions,
   resolveCodePosition,
   rotateCardTemplate,
@@ -512,6 +513,8 @@ export function QrCodesPage() {
   const [printRows, setPrintRows] = useState(4);
   const [printMarginsState, setPrintMarginsState] = useState({ top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0, corner: 0 });
   const [printScaleState, setPrintScaleState] = useState(100);
+  const [printFontScaleState, setPrintFontScaleState] = useState(100);
+  const [printFontColorState, setPrintFontColorState] = useState<'design' | 'white' | 'black'>('design');
   const [printSideState, setPrintSideState] = useState<'front' | 'back' | 'both'>('front');
   const [dialogPreviewRef, dialogPreviewW] = useMeasuredWidth();
   const [printGap, setPrintGap] = useState(0);
@@ -1197,6 +1200,8 @@ export function QrCodesPage() {
     setPrintPaperFormat(template.pageFormat);
     setPrintPaperType(template.paperType ?? 'hvs');
     setPrintScaleState(template.printScale ?? 100);
+    setPrintFontScaleState(template.printFontScale ?? 100);
+    setPrintFontColorState(template.printFontColor ?? 'design');
     setPrintSideState(
       preferredSide ?? (template.printMode === 'back' ? 'back' : template.printMode === 'front-back' ? 'both' : 'front')
     );
@@ -1210,10 +1215,17 @@ export function QrCodesPage() {
   const printAllCards = () => {
     if (printPendingRef.current) return;
     printPendingRef.current = true;
+    // Tampilkan lembar cetak di luar layar SEBELUM dimount: teks kartu
+    // (FittingText) wajib diukur dengan lebar nyata. Bila dimount dalam
+    // keadaan display:none, pengukuran menganggap semua teks muat pada
+    // ukuran font dasar dan hasilnya meluber di kertas — berbeda dengan
+    // pratinjau dialog. CSS @media print menolkan posisi offscreen ini.
+    document.body.classList.add('pdf-exporting');
     setPrintSheetActive(true);
     const release = () => {
       printPendingRef.current = false;
       window.removeEventListener('afterprint', release);
+      document.body.classList.remove('pdf-exporting');
       setPrintSheetActive(false);
     };
     window.addEventListener('afterprint', release);
@@ -1247,7 +1259,9 @@ export function QrCodesPage() {
       pageFooterMm: clampBand(printMarginsState.footer),
       pageCornerRadiusMm: Math.max(0, Math.min(40, Math.round(printMarginsState.corner * 2) / 2)),
       pageMarginMm: clampSide(printMarginsState.left),
-      printScale: Math.max(50, Math.min(200, Math.round(printScaleState)))
+      printScale: Math.max(50, Math.min(200, Math.round(printScaleState))),
+      printFontScale: Math.max(50, Math.min(150, Math.round(printFontScaleState))),
+      printFontColor: printFontColorState
     };
     const gapMm = Math.max(0, Math.min(20, Math.round(printGap * 2) / 2));
     const printMode: CardTemplate['printMode'] = printSideState === 'both' ? 'front-back' : printSideState;
@@ -1311,16 +1325,17 @@ export function QrCodesPage() {
   const exportCardsPdf = async () => {
     if (pdfBusy || printItems.length === 0) return;
     setPdfBusy(true);
+    // Sama seperti jalur cetak: lembar harus terlihat (di luar layar) sejak
+    // dimount agar teksnya diukur dengan lebar nyata sebelum diabadikan.
+    document.body.classList.add('pdf-exporting');
+    const addedClass = true;
     setPrintSheetActive(true);
-    let addedClass = false;
     try {
       await new Promise<void>((resolve) =>
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => setTimeout(resolve, 40)))
       );
       const [{ jsPDF }, { toJpeg }] = await Promise.all([import('jspdf'), import('html-to-image')]);
       const pageSize = pageDimensions(templateRef.current);
-      document.body.classList.add('pdf-exporting');
-      addedClass = true;
       await new Promise((resolve) => setTimeout(resolve, 80));
       const pageEls = Array.from(document.querySelectorAll<HTMLElement>('.print-page'));
       if (pageEls.length === 0) throw new Error('Lembar cetak tidak ditemukan. Coba muat ulang halaman.');
@@ -2122,8 +2137,19 @@ export function QrCodesPage() {
     pageFooterMm: printMarginsState.footer,
     pageCornerRadiusMm: printMarginsState.corner,
     printScale: printScaleState,
+    printFontScale: printFontScaleState,
+    printFontColor: printFontColorState,
     gapMm: printGap
   };
+  const dialogPrintTemplate = useMemo(
+    () =>
+      withPrintFontSettings({
+        ...template,
+        printFontScale: printFontScaleState,
+        printFontColor: printFontColorState
+      }),
+    [template, printFontScaleState, printFontColorState]
+  );
   const dialogPageDims = pageDimensions(dialogTemplate);
   const dialogPixelScale = previewPixelScale(dialogPreviewW, dialogPageDims.widthMm);
   const dialogGrid =
@@ -4533,6 +4559,39 @@ export function QrCodesPage() {
                   />
                 </div>
               </Field>
+              <Field label="Skala font (%)" hint="Khusus cetak & PDF; 100% = mengikuti desain. Pratinjau di bawah langsung berubah.">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="range"
+                    min={50}
+                    max={150}
+                    step={5}
+                    value={printFontScaleState}
+                    aria-label="Skala font cetak"
+                    onChange={(event) => setPrintFontScaleState(Number(event.target.value))}
+                    className="min-w-2 flex-1 accent-brand-600"
+                  />
+                  <TextInput
+                    type="number"
+                    min={50}
+                    max={150}
+                    step={5}
+                    value={String(printFontScaleState)}
+                    onChange={(event) => setPrintFontScaleState(Number(event.target.value) || 100)}
+                    className="max-w-24"
+                  />
+                </div>
+              </Field>
+              <Field label="Warna font cetak" hint="Timpa semua warna teks hanya untuk cetak & PDF; editor tidak berubah.">
+                <SelectInput
+                  value={printFontColorState}
+                  onChange={(event) => setPrintFontColorState(event.target.value as 'design' | 'white' | 'black')}
+                >
+                  <option value="design">Sesuai desain</option>
+                  <option value="white">Semua putih</option>
+                  <option value="black">Semua hitam</option>
+                </SelectInput>
+              </Field>
             </div>
             <div className="mb-3 flex flex-wrap gap-2">
               <Button variant="secondary" onClick={() => { setPrintMarginsState({ top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0, corner: 0 }); setPrintGap(0); }}>
@@ -4548,6 +4607,8 @@ export function QrCodesPage() {
                   setPrintLayoutMode('auto');
                   setPrintSideState('front');
                   setPrintScaleState(100);
+                  setPrintFontScaleState(100);
+                  setPrintFontColorState('design');
                   setPrintCols(2);
                   setPrintRows(4);
                 }}
@@ -4601,9 +4662,9 @@ export function QrCodesPage() {
                       }}
                     >
                       {printSideState === 'back' ? (
-                        <StudentCardBack {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                        <StudentCardBack {...item} template={dialogPrintTemplate} schoolName={schoolName} logoUrl={logoUrl} />
                       ) : (
-                        <StudentCard {...item} template={template} schoolName={schoolName} logoUrl={logoUrl} />
+                        <StudentCard {...item} template={dialogPrintTemplate} schoolName={schoolName} logoUrl={logoUrl} />
                       )}
                     </div>
                   </div>
@@ -4637,6 +4698,8 @@ export function QrCodesPage() {
               Kartu tercetak pada ukuran {(printPreview.cardDims.widthMm * dialogUserScale * dialogScale).toFixed(1)} ×{' '}
               {(printPreview.cardDims.heightMm * dialogUserScale * dialogScale).toFixed(1)} mm
               {printScaleState !== 100 ? ` (skala cetak ${printScaleState}%)` : ''}
+              {printFontScaleState !== 100 ? ` · skala font ${printFontScaleState}%` : ''}
+              {printFontColorState !== 'design' ? ` · warna font ${printFontColorState === 'white' ? 'putih' : 'hitam'}` : ''}
               {dialogScale < 1 ? ` (disesuaikan ${Math.round(dialogScale * 100)}% agar muat dalam grid terpilih)` : printScaleState === 100 ? ' (ukuran asli)' : ''}
               {printSideState === 'both' ? ' · sisi belakang menyusul tiap halaman depan' : printSideState === 'back' ? ' · hanya sisi belakang' : ' · hanya sisi depan'}.
             </p>

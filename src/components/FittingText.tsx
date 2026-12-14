@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 interface FittingTextProps {
   text: string;
@@ -69,7 +69,7 @@ function FittingTextInner({
   const limitHeight = Math.max(4, boxHeightMm > 0 ? boxHeightMm * MM_TO_PX : maxHeight);
   const hasBox = boxWidthMm > 0;
 
-  useLayoutEffect(() => {
+  const runMeasure = useCallback(() => {
     const element = innerRef.current;
     const box = wrapRef.current;
     if (!element || !box) return;
@@ -127,6 +127,33 @@ function FittingTextInner({
     wrap,
     rotation
   ]);
+
+  useLayoutEffect(() => {
+    runMeasure();
+  }, [runMeasure]);
+
+  const runMeasureRef = useRef(runMeasure);
+  runMeasureRef.current = runMeasure;
+
+  // Lembar cetak/PDF dimount tersembunyi (display:none) lalu ditampilkan di
+  // luar layar atau untuk pencetakan. Saat tersembunyi lebar kotak 0 dan
+  // pengukuran pertama menganggap semua teks muat, sehingga huruf tidak
+  // pernah diperkecil dan meluber di kertas. Pantau ukuran kotak: begitu
+  // lebar nyata tersedia (0 -> nyata, atau berubah karena resize), ukur ulang.
+  useEffect(() => {
+    const box = wrapRef.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    let lastW = box.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const w = box.clientWidth;
+      if (w > 0 && w !== lastW) {
+        lastW = w;
+        runMeasureRef.current();
+      }
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
 
   const hasTransform = rotation !== 0 || offsetXmm !== 0 || offsetYmm !== 0;
 

@@ -23,6 +23,8 @@ import {
   printMargins,
   printUsableSize,
   printScaleOf,
+  printFontScaleOf,
+  withPrintFontSettings,
   scaledCardDimensions,
   previewPixelScale,
   gradientStopsOr,
@@ -1634,5 +1636,61 @@ describe('skala font relatif luas kartu', () => {
     expect(cardFontScale(normalizeCardTemplate({ sizePreset: 'card-mini' }))).toBeLessThan(1);
     // Potret kartu ID (54 x 85,6) luasnya sama dengan referensi: tetap 1
     expect(cardFontScale(normalizeCardTemplate({ orientation: 'portrait' }))).toBeCloseTo(1);
+  });
+});
+
+
+describe('pengaturan font khusus cetak', () => {
+  it('normalize menjaga skala font (dibatasi 50-150) dan mode warna', () => {
+    expect(normalizeCardTemplate({}).printFontScale).toBe(100);
+    expect(normalizeCardTemplate({}).printFontColor).toBe('design');
+    expect(normalizeCardTemplate({ printFontScale: 120, printFontColor: 'white' }).printFontScale).toBe(120);
+    expect(normalizeCardTemplate({ printFontScale: 120, printFontColor: 'white' }).printFontColor).toBe('white');
+    expect(normalizeCardTemplate({ printFontScale: 999 }).printFontScale).toBe(150);
+    expect(normalizeCardTemplate({ printFontScale: 1 }).printFontScale).toBe(50);
+    expect(normalizeCardTemplate({ printFontColor: 'aneh' as never }).printFontColor).toBe('design');
+  });
+
+  it('bawaan desain mengembalikan template yang sama (tanpa perubahan)', () => {
+    const template = normalizeCardTemplate({});
+    expect(withPrintFontSettings(template)).toBe(template);
+    expect(printFontScaleOf(template)).toBe(1);
+  });
+
+  it('skala font mengalikan ukuran dasar, override gaya, dan teks bebas', () => {
+    const base = normalizeCardTemplate({
+      titleFontSize: 11,
+      nameFontSize: 16,
+      detailFontSize: 10,
+      textStyles: {
+        ...DEFAULT_CARD_TEMPLATE.textStyles,
+        schoolName: { ...DEFAULT_CARD_TEMPLATE.textStyles.schoolName, fontSize: 20 }
+      },
+      customTexts: [
+        { ...DEFAULT_CARD_TEMPLATE.customTexts[0], id: 'c1', text: 'Halo', fontSize: 12, color: '#123456' }
+      ],
+      printFontScale: 150
+    });
+    const print = withPrintFontSettings(base);
+    expect(print.titleFontSize).toBeCloseTo(16.5);
+    expect(print.nameFontSize).toBeCloseTo(24);
+    expect(print.detailFontSize).toBeCloseTo(15);
+    expect(print.textStyles.schoolName.fontSize).toBeCloseTo(30);
+    // Override 0 tetap 0 (otomatis mengikuti ukuran dasar yang sudah diskala)
+    expect(print.textStyles.title.fontSize).toBe(base.textStyles.title.fontSize);
+    expect(print.customTexts[0].fontSize).toBeCloseTo(18);
+    // Template asal tidak ikut berubah
+    expect(base.titleFontSize).toBe(11);
+  });
+
+  it('warna font cetak menimpa semua warna teks, mode desain membiarkan', () => {
+    const base = normalizeCardTemplate({ printFontColor: 'black' });
+    const print = withPrintFontSettings(base);
+    expect(print.textColor).toBe('#000000');
+    expect(print.mutedTextColor).toBe('#000000');
+    expect(Object.values(print.textColors).every((c) => c === '#000000')).toBe(true);
+    const white = withPrintFontSettings(normalizeCardTemplate({ printFontColor: 'white' }));
+    expect(white.textColor).toBe('#ffffff');
+    expect(Object.values(white.textColors).every((c) => c === '#ffffff')).toBe(true);
   });
 });

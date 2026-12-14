@@ -151,6 +151,11 @@ body.pdf-exporting .print-sheet-root {
 
   .print-sheet-root {
     display: block !important;
+    /* Gaya tampil-di-luar-layar (body.pdf-exporting) hanya untuk layar;
+       di kertas lembar harus kembali mengalir normal di halaman. */
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
   }
 
   .print-sheet-root *,
