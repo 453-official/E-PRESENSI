@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { CardPrintSheet } from '../../components/CardPrintSheet';
+import { CardProjectSection } from '../../components/CardProjectSection';
 import { StudentCard, type CardPrintItem } from '../../components/StudentCard';
 import { StudentCardBack } from '../../components/StudentCardBack';
 import {
@@ -3261,6 +3262,17 @@ export function QrCodesPage() {
   );
 
 
+  const projectSlot = (
+    <CardProjectSection
+      template={template}
+      sampleItem={sampleItem}
+      schoolName={schoolName}
+      logoUrl={logoUrl}
+      onOpenTemplate={(next) => update(next)}
+      notify={(message, tone) => pushToast(message, tone)}
+    />
+  );
+
   const studentListSlot = data ? (
       <Card className="min-w-0">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -3821,6 +3833,7 @@ export function QrCodesPage() {
               <h2 className="font-heading text-base font-bold text-slate-900">Pengaturan siswa &amp; kartu</h2>
             </div>
             {studentPickerSlot}
+            {projectSlot}
             {studentListSlot}
           </div>
           <div id="pengaturan-kelompok" className="min-w-0 scroll-mt-6">

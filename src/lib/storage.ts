@@ -50,6 +50,7 @@ export const STORAGE_KEYS = {
   certificateTemplate: 'presensi-certificate-template-v1',
   studioCurrent: 'presensi-studio-current-v1',
   studioMyPresets: 'presensi-card-model-saya-v1',
+  cardProjects: 'presensi-card-projects-v1',
   studioCustomTemplates: 'presensi-studio-templates-v1',
   studioFavorites: 'presensi-studio-favorites-v1',
   studioHidden: 'presensi-studio-hidden-v1',
