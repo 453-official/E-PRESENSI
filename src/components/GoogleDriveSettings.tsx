@@ -49,8 +49,18 @@ export function GoogleDriveSettings() {
       params.delete('drive');
       window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
     } else if (driveParam === 'error') {
-      setError('Penghubungan Google Drive gagal. Periksa kembali izin/konfigurasi OAuth, lalu coba lagi.');
+      const pesan: Record<string, string> = {
+        'belum-dikonfigurasi': 'Google Drive belum dikonfigurasi di server (GOOGLE_CLIENT_ID/SECRET).',
+        'state-tidak-valid': 'Sesi penghubungan tidak valid. Silakan klik Hubungkan lagi.',
+        'state-kedaluwarsa': 'Sesi penghubungan kedaluwarsa (10 menit). Silakan klik Hubungkan lagi.',
+        'tukar-token-gagal': 'Penukaran kode dengan Google gagal. Periksa GOOGLE_CLIENT_SECRET dan redirect URI di Google Cloud, lalu coba lagi.',
+        'email-google-tidak-terbaca': 'Email akun Google tidak terbaca. Ulangi dan pastikan izin profil/email ikut dicentang.',
+        'refresh-token-tidak-diberikan': 'Google tidak memberikan akses offline. Cabut akses aplikasi di myaccount.google.com/permissions lalu hubungkan ulang.',
+        'simpan-koneksi-gagal': 'Koneksi tidak tersimpan di database. Coba lagi sebentar.',
+      };
+      setError(pesan[params.get('message') ?? ''] ?? 'Penghubungan Google Drive gagal. Periksa kembali izin/konfigurasi OAuth, lalu coba lagi.');
       params.delete('drive');
+      params.delete('message');
       window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
     } else if (driveParam) {
       params.delete('drive');

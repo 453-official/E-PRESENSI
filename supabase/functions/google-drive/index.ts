@@ -378,11 +378,11 @@ async function handleCallback(req: Request): Promise<Response> {
     const joiner = base.includes('?') ? '&' : '?';
     return new Response(null, { status: 302, headers: { Location: `${base}${joiner}${suffix.replace(/^\?/, '')}` } });
   };
-  if (!googleConfigured()) return back('?drive=error&message=belum-dikonfigurasi');
+  if (!googleConfigured()) { console.error('[google-drive] callback: belum dikonfigurasi'); return back('?drive=error&message=belum-dikonfigurasi'); }
   const payload = await verifyState(state);
-  if (!payload || !code) return back('?drive=error&message=state-tidak-valid');
+  if (!payload || !code) { console.error('[google-drive] callback: state tidak valid'); return back('?drive=error&message=state-tidak-valid'); }
   const [userId, expText] = payload.split('.');
-  if (!userId || Number(expText) < Math.floor(Date.now() / 1000)) return back('?drive=error&message=state-kedaluwarsa');
+  if (!userId || Number(expText) < Math.floor(Date.now() / 1000)) { console.error('[google-drive] callback: state kedaluwarsa'); return back('?drive=error&message=state-kedaluwarsa'); }
 
   const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
@@ -399,8 +399,13 @@ async function handleCallback(req: Request): Promise<Response> {
     access_token?: string;
     refresh_token?: string;
     scope?: string;
+    error?: string;
+    error_description?: string;
   };
-  if (!tokenRes.ok || !tokens.access_token) return back('?drive=error&message=tukar-token-gagal');
+  if (!tokenRes.ok || !tokens.access_token) {
+    console.error('[google-drive] callback: tukar token gagal', tokenRes.status, tokens.error ?? '', tokens.error_description ?? '');
+    return back('?drive=error&message=tukar-token-gagal');
+  }
 
   let email = '';
   let sub: string | null = null;
@@ -411,10 +416,10 @@ async function handleCallback(req: Request): Promise<Response> {
     const info = (await infoRes.json().catch(() => ({}))) as { email?: string; sub?: string };
     email = (info.email ?? '').trim().toLowerCase();
     sub = info.sub ?? null;
-  } catch {
-    // email kosong ditangani di bawah
+  } catch (e) {
+    console.error('[google-drive] callback: userinfo gagal', e instanceof Error ? e.message : String(e));
   }
-  if (!email) return back('?drive=error&message=email-google-tidak-terbaca');
+  if (!email) { console.error('[google-drive] callback: email tidak terbaca'); return back('?drive=error&message=email-google-tidak-terbaca'); }
 
   const admin = serviceClient();
   let refreshToken = tokens.refresh_token ?? '';
@@ -428,7 +433,7 @@ async function handleCallback(req: Request): Promise<Response> {
       .maybeSingle();
     refreshToken = existing ? await decryptToken((existing as { refresh_token_encrypted: string }).refresh_token_encrypted) : '';
   }
-  if (!refreshToken) return back('?drive=error&message=refresh-token-tidak-diberikan');
+  if (!refreshToken) { console.error('[google-drive] callback: refresh token tidak diberikan'); return back('?drive=error&message=refresh-token-tidak-diberikan'); }
 
   const encrypted = await encryptToken(refreshToken);
   await admin.from('google_connections').update({ status: 'revoked', updated_at: new Date().toISOString() }).eq('status', 'connected');
@@ -442,7 +447,7 @@ async function handleCallback(req: Request): Promise<Response> {
     last_error: '',
     updated_at: new Date().toISOString()
   });
-  if (error) return back('?drive=error&message=simpan-koneksi-gagal');
+  if (error) { console.error('[google-drive] callback: simpan koneksi gagal', error.message); return back('?drive=error&message=simpan-koneksi-gagal'); }
   return back('?drive=connected');
 }
 
