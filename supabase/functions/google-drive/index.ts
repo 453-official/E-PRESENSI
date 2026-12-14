@@ -404,7 +404,8 @@ async function handleCallback(req: Request): Promise<Response> {
   };
   if (!tokenRes.ok || !tokens.access_token) {
     console.error('[google-drive] callback: tukar token gagal', tokenRes.status, tokens.error ?? '', tokens.error_description ?? '');
-    return back('?drive=error&message=tukar-token-gagal');
+    const googleCode = String(tokens.error ?? 'tidak-diketahui').replace(/[^a-z0-9_-]/gi, '-').slice(0, 40);
+    return back(`?drive=error&message=tukar-token-gagal-${googleCode}`);
   }
 
   let email = '';
