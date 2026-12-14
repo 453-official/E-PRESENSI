@@ -3,7 +3,9 @@
 import { insertAttendanceRecord } from '../api';
 import {
   buildAttendanceInput,
+  buildManualAttendanceInput,
   isDuplicateRecordError,
+  resolveManualStudent,
   resolveQrPayload,
   scanDate
 } from '../attendance';
@@ -54,6 +56,28 @@ export async function syncPendingAttendance(userId: string): Promise<SyncReport>
 
       try {
         const date = scanDate(entry.scanned_at);
+        // Entri manual (payload kosong) diselesaikan berdasarkan siswa,
+        // bukan kartu — kartu mungkin memang tidak ada.
+        if (!entry.qr_payload) {
+          const manualResolution = await resolveManualStudent(entry.student_id, entry.session_type, date);
+          if (manualResolution.duplicate) {
+            await removePendingAttendance(entry.id);
+            report.duplicate += 1;
+            continue;
+          }
+          await insertAttendanceRecord(
+            buildManualAttendanceInput(manualResolution, {
+              createdBy: userId,
+              scannedAt: entry.scanned_at,
+              source: entry.entry_source === 'manual' ? 'manual' : 'sync',
+              syncId: entry.sync_id,
+              status: entry.manual_status ?? 'present'
+            })
+          );
+          await removePendingAttendance(entry.id);
+          report.synced += 1;
+          continue;
+        }
         const resolution = await resolveQrPayload(entry.qr_payload, entry.session_type, date);
 
         if (resolution.duplicate) {

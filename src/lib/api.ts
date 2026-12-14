@@ -362,6 +362,24 @@ export interface AttendanceRecordInput {
 }
 
 /** Satu-satunya jalur tulis presensi dari klien; RLS memeriksa created_by = auth.uid(). */
+export async function updateAttendanceRecordStatus(
+  recordId: string,
+  status: AttendanceStatus
+): Promise<AttendanceRecord> {
+  const { data, error } = await requireSupabase()
+    .from('attendance_records')
+    .update({ status })
+    .eq('id', recordId)
+    .select()
+    .single();
+  if (error) {
+    const failure = new Error(errorMessage(error)) as Error & { code?: string };
+    failure.code = error.code;
+    throw failure;
+  }
+  return data as AttendanceRecord;
+}
+
 export async function insertAttendanceRecord(input: AttendanceRecordInput): Promise<AttendanceRecord> {
   const { data, error } = await requireSupabase()
     .from('attendance_records')

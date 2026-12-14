@@ -15,6 +15,7 @@ import type {
   AttendanceRecord,
   AttendanceSchedule,
   AttendanceSource,
+  AttendanceStatus,
   QrCodeRow,
   SessionType,
   Student
@@ -82,6 +83,77 @@ export async function resolveQrPayload(
   });
 
   return { student, qr, schedule, duplicate, date, sessionType };
+}
+
+export interface ManualResolution {
+  student: Student;
+  qr: QrCodeRow | null;
+  schedule: AttendanceSchedule | null;
+  duplicate: AttendanceRecord | null;
+  date: string;
+  sessionType: SessionType;
+}
+
+/**
+ * Resolusi presensi manual berdasarkan siswa langsung (tanpa kartu).
+ * Kartu aktif siswa tetap dilampirkan bila ada, tetapi bukan syarat —
+ * absensi kelas manual berjalan tanpa kartu sama sekali.
+ */
+export async function resolveManualStudent(
+  studentId: string,
+  sessionType: SessionType,
+  date: string = todayInJakarta()
+): Promise<ManualResolution> {
+  const student = await getStudentById(studentId);
+  if (!student) throw new Error('Siswa tidak ditemukan.');
+  if (!student.is_active) throw new Error('Siswa ini sedang tidak aktif.');
+  const qr = await getActiveQrCodeByStudentId(student.id).catch(() => null);
+  const schedule = student.class_id
+    ? await getScheduleForSession(date, student.class_id, sessionType)
+    : null;
+  const duplicate = await findAttendanceRecord({
+    studentId: student.id,
+    scheduleId: schedule?.id ?? null,
+    sessionType,
+    date
+  });
+  return { student, qr, schedule, duplicate, date, sessionType };
+}
+
+export function buildManualAttendanceInput(
+  resolution: ManualResolution,
+  options: BuildInputOptions & { status: AttendanceStatus }
+): AttendanceRecordInput {
+  if (options.source === 'sync' && !options.syncId) {
+    throw new Error('Antrean sync harus memiliki sync_id.');
+  }
+  return {
+    student_id: resolution.student.id,
+    schedule_id: resolution.schedule?.id ?? null,
+    qr_code_id: resolution.qr?.id ?? null,
+    session_type: resolution.sessionType,
+    status: options.status,
+    source: options.source,
+    sync_id: options.syncId ?? null,
+    created_by: options.createdBy,
+    recorded_at: options.scannedAt,
+    notes: options.notes ?? null
+  };
+}
+
+/** Cari siswa untuk pemilih manual: nama, NIS, atau NISN (maks. `limit` hasil pertama). */
+export function searchStudentsForManual(students: Student[], term: string, limit = 30): Student[] {
+  const needle = term.trim().toLowerCase();
+  const active = students.filter((student) => student.is_active);
+  if (!needle) return active.slice(0, limit);
+  return active
+    .filter(
+      (student) =>
+        student.full_name.toLowerCase().includes(needle) ||
+        (student.nis ?? '').toLowerCase().includes(needle) ||
+        (student.nisn ?? '').toLowerCase().includes(needle)
+    )
+    .slice(0, limit);
 }
 
 export interface BuildInputOptions {

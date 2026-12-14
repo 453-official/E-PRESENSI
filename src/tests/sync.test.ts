@@ -4,14 +4,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   insert: vi.fn(),
   resolve: vi.fn(),
+  resolveManual: vi.fn(),
   build: vi.fn(),
+  buildManual: vi.fn(),
   duplicateError: vi.fn(() => false)
 }));
 
 vi.mock('../lib/api', () => ({ insertAttendanceRecord: mocks.insert }));
 vi.mock('../lib/attendance', () => ({
   buildAttendanceInput: mocks.build,
+  buildManualAttendanceInput: mocks.buildManual,
   isDuplicateRecordError: mocks.duplicateError,
+  resolveManualStudent: mocks.resolveManual,
   resolveQrPayload: mocks.resolve,
   scanDate: () => '2026-01-01'
 }));
@@ -83,6 +87,29 @@ describe('sinkronisasi antrean presensi', () => {
       attempts: 1,
       last_error: 'Kartu QR sudah dicabut.'
     });
+  });
+
+  it('mengirim entri manual offline berdasarkan siswa dan statusnya', async () => {
+    await enqueueAttendance({
+      ...entry('sync-9'),
+      qr_payload: '',
+      manual_status: 'sick',
+      entry_source: 'manual'
+    });
+    mocks.resolveManual.mockResolvedValue({ student: { id: 'student-sync-9' }, duplicate: null });
+    mocks.buildManual.mockReturnValue({ student_id: 'student-sync-9', sync_id: 'sync-9', source: 'manual', status: 'sick' });
+    mocks.insert.mockResolvedValue({ id: 'record-manual-1' });
+
+    const report = await syncPendingAttendance('guru-1');
+
+    expect(report).toEqual({ total: 1, synced: 1, duplicate: 0, failed: 0 });
+    expect(mocks.resolveManual).toHaveBeenCalledTimes(1);
+    expect(mocks.resolve).not.toHaveBeenCalled();
+    expect(mocks.buildManual).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ source: 'manual', status: 'sick', syncId: 'sync-9' })
+    );
+    expect(await countPendingAttendance()).toBe(0);
   });
 
   it('berhenti mencoba setelah batas percobaan', async () => {

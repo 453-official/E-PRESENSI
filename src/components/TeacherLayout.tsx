@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  ClipboardCheck,
   ChevronDown,
   ChevronRight,
   ChevronsLeft,
@@ -29,6 +30,7 @@ import { ThemeToggle } from './ThemeToggle';
 const nav = [
   { to: '/teacher', label: 'Beranda', icon: Home, end: true },
   { to: '/teacher/scanner', label: 'Scanner QR', icon: QrCode },
+  { to: '/teacher/presensi-kelas', label: 'Absen Kelas Manual', icon: ClipboardCheck },
   { to: '/teacher/history', label: 'Riwayat', icon: History },
   { to: '/teacher/sync', label: 'Sinkronisasi', icon: RefreshCw },
   { to: '/teacher/profile', label: 'Profil', icon: UserRound }

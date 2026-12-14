@@ -11,6 +11,7 @@ import { getSchoolSettings } from '../lib/api';
 import { SCHOOL_NAME } from '../lib/env';
 import { schoolLogoUrl } from '../lib/school';
 import type { SchoolSettings } from '../lib/types';
+import { loadSnapshot, saveSnapshot } from '../lib/offlineSnapshot';
 
 interface SchoolSettingsContextValue {
   settings: SchoolSettings | null;
@@ -29,10 +30,12 @@ export function SchoolSettingsProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      setSettings(await getSchoolSettings());
+      const fresh = await getSchoolSettings();
+      saveSnapshot('school-settings', fresh);
+      setSettings(fresh);
     } catch {
-      // Halaman tetap memakai nama sekolah bawaan bila pengaturan belum bisa dibaca.
-      setSettings(null);
+      // Offline: pakai salinan terakhir bila ada; selain itu nama bawaan.
+      setSettings(loadSnapshot<SchoolSettings>('school-settings'));
     } finally {
       setLoading(false);
     }

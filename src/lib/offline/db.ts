@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { todayInJakarta } from '../time';
-import type { SessionType } from '../types';
+import type { AttendanceStatus, SessionType } from '../types';
 
 export interface PendingAttendance {
   id?: number;
@@ -10,6 +10,10 @@ export interface PendingAttendance {
   session_type: SessionType;
   scanned_at: string;
   status: 'pending' | 'failed';
+  /** Status yang dipilih petugas untuk entri manual (izin/sakit/alfa/hadir). */
+  manual_status?: AttendanceStatus | null;
+  /** Asal entri: pindaian kartu (scanner) atau tombol manual (manual). */
+  entry_source?: 'scanner' | 'manual' | null;
   attempts: number;
   last_error: string | null;
   created_at: string;

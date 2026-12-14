@@ -48,6 +48,7 @@ const HistoryPage = lazyPage(() => import('./pages/teacher/HistoryPage'), 'Histo
 const HomePage = lazyPage(() => import('./pages/teacher/HomePage'), 'HomePage');
 const ProfilePage = lazyPage(() => import('./pages/teacher/ProfilePage'), 'ProfilePage');
 const ScannerPage = lazyPage(() => import('./pages/teacher/ScannerPage'), 'ScannerPage');
+const ClassAttendancePage = lazyPage(() => import('./pages/teacher/ClassAttendancePage'), 'ClassAttendancePage');
 const SyncPage = lazyPage(() => import('./pages/teacher/SyncPage'), 'SyncPage');
 
 /**
@@ -136,6 +137,7 @@ export default function App() {
               <Route path="/teacher" element={<TeacherLayout />}>
                 <Route index element={<HomePage />} />
                 <Route path="scanner" element={<ScannerPage />} />
+                <Route path="presensi-kelas" element={<ClassAttendancePage />} />
                 <Route path="history" element={<HistoryPage />} />
                 <Route path="sync" element={<SyncPage />} />
                 <Route path="profile" element={<ProfilePage />} />

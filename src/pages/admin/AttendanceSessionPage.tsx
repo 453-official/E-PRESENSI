@@ -14,6 +14,9 @@ import {
   TextInput
 } from '../../components/ui';
 import { QrScanner } from '../../components/QrScanner';
+import { ManualClassAttendance } from '../../components/ManualClassAttendance';
+import { useAuth } from '../../hooks/useAuth';
+import { loadWithSnapshot } from '../../lib/offlineSnapshot';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useQrAttendance } from '../../hooks/useQrAttendance';
 import {
@@ -32,15 +35,21 @@ import { sessionLabel, statusLabel } from '../../lib/validation';
 
 export function AttendanceSessionPage({ sessionType }: { sessionType: SessionType }) {
   const [date, setDate] = useState(() => todayInJakarta());
+  const { user } = useAuth();
+  const [staleData, setStaleData] = useState(false);
   const { data, loading, error, reload } = useAsyncData(async () => {
-    const [schedules, records, students, classes, academicYears] = await Promise.all([
-      getSchedules(date),
-      getRecords({ sessionType, from: date, to: date, limit: 500 }),
-      getStudents(),
-      getClasses(),
-      getAcademicYears()
-    ]);
-    return { schedules, records, students, classes, academicYears };
+    const result = await loadWithSnapshot(`attendance-session-${date}-${sessionType}`, async () => {
+      const [schedules, records, students, classes, academicYears] = await Promise.all([
+        getSchedules(date),
+        getRecords({ sessionType, from: date, to: date, limit: 500 }),
+        getStudents(),
+        getClasses(),
+        getAcademicYears()
+      ]);
+      return { schedules, records, students, classes, academicYears };
+    });
+    setStaleData(result.stale);
+    return result.data;
   }, [date, sessionType]);
   const { online, handlePayload, processing, result } = useQrAttendance(sessionType, reload);
 
@@ -147,6 +156,28 @@ export function AttendanceSessionPage({ sessionType }: { sessionType: SessionTyp
           </div>
         )}
       </Card>
+
+      {staleData && (
+        <div className="mb-5">
+          <InfoBanner>Mode offline: data terakhir yang tersimpan di perangkat ini ditampilkan. Pindaian dan ketukan manual tetap masuk antrean.</InfoBanner>
+        </div>
+      )}
+
+      {data && (
+        <div className="mb-5">
+          <ManualClassAttendance
+            date={date}
+            sessionType={sessionType}
+            students={data.students}
+            classes={data.classes}
+            schedules={data.schedules}
+            records={data.records}
+            userId={user?.id ?? null}
+            online={online}
+            onSaved={reload}
+          />
+        </div>
+      )}
 
       <Card className="mb-5">
         <h2 className="font-semibold text-slate-900">Buat jadwal {sessionLabel(sessionType).toLowerCase()}</h2>

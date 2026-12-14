@@ -2,6 +2,9 @@ import { useRef, useState } from 'react';
 import { BrowserQRCodeReader } from '@zxing/browser';
 import { Badge, Button, Card, ErrorBanner, InfoBanner, LoadingState, PageHeader } from '../../components/ui';
 import { QrScanner } from '../../components/QrScanner';
+import { ManualStudentPicker } from '../../components/ManualStudentPicker';
+import { getClasses, getStudents } from '../../lib/api';
+import { loadWithSnapshot } from '../../lib/offlineSnapshot';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useQrAttendance } from '../../hooks/useQrAttendance';
 import { getDeviceIdentifier } from '../../lib/device';
@@ -15,7 +18,16 @@ export function ScannerPage() {
     []
   );
   const [sessionType, setSessionTypeState] = useState<SessionType>('check_in');
-  const { online, handlePayload, processing, result, clearResult } = useQrAttendance(sessionType, reload);
+  const { online, handlePayload, handleManualStudent, processing, result, clearResult } = useQrAttendance(sessionType, reload);
+  const [staleRoster, setStaleRoster] = useState(false);
+  const { data: roster } = useAsyncData(async () => {
+    const result = await loadWithSnapshot('scanner-roster', async () => ({
+      students: await getStudents(),
+      classes: await getClasses()
+    }));
+    setStaleRoster(result.stale);
+    return result.data;
+  }, []);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [galleryError, setGalleryError] = useState<string | null>(null);
 
@@ -103,6 +115,27 @@ export function ScannerPage() {
         )}
       </Card>
 
+      <Card className="mt-4">
+        <h2 className="font-semibold text-slate-900">Kartu tidak terbaca? Absen manual</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Bila QR/barcode siswa rusak, buram, atau kamera gagal membaca, cari siswa lalu ketuk untuk mencatat{' '}
+          {sessionLabel(sessionType).toLowerCase()} — validasinya sama dengan hasil pindaian.
+        </p>
+        {staleRoster && (
+          <div className="mt-2">
+            <InfoBanner>Mode offline: daftar siswa terakhir dari perangkat ini dipakai.</InfoBanner>
+          </div>
+        )}
+        <div className="mt-3">
+          <ManualStudentPicker
+            students={roster?.students ?? []}
+            classes={roster?.classes ?? []}
+            disabled={processing}
+            onPick={(student) => void handleManualStudent(student)}
+          />
+        </div>
+      </Card>
+
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold text-slate-900">Kesiapan perangkat</h2>
@@ -142,6 +175,7 @@ export function ScannerPage() {
             <li>Presensi ganda untuk siswa dan sesi yang sama ditolak.</li>
             <li>Saat offline, kartu disimpan di antrean lalu dikirim dari halaman Sinkronisasi.</li>
             <li>Kartu yang sudah dicabut tidak dapat dipakai.</li>
+            <li>Kartu tidak terbaca? Gunakan absen manual di atas — siswa yang sama tetap ditolak bila sudah tercatat.</li>
           </ul>
         </Card>
       </div>
