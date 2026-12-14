@@ -165,21 +165,23 @@ async function resolveCaller(req: Request): Promise<Caller | null> {
   if (token === env('SUPABASE_SERVICE_ROLE_KEY')) {
     return { userId: null, email: 'service-role', isAdmin: true, isService: true };
   }
-  const anonKey = env('SUPABASE_ANON_KEY');
-  const client = createClient(supabaseUrl(), anonKey, {
-    global: { headers: { Authorization: authHeader } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-  const { data } = await client.auth.getUser(token);
-  const user = data?.user;
-  if (!user) return null;
+  // Pola yang sama dengan create-teacher (terbukti di produksi):
+  // verifikasi JWT lewat klien service-role, lalu periksa profilnya.
   const admin = serviceClient();
+  const { data, error: callerError } = await admin.auth.getUser(token);
+  const user = callerError ? null : data?.user;
+  if (!user) return null;
   const { data: profile } = await admin
     .from('profiles')
-    .select('role, is_super_admin')
+    .select('*')
     .eq('id', user.id)
     .maybeSingle();
-  const isAdmin = !!profile && ((profile as { role?: string }).role === 'administrator' || (profile as { is_super_admin?: boolean }).is_super_admin === true);
+  const row = (profile ?? null) as Record<string, unknown> | null;
+  const isActive = !row || (row.is_active !== false && row.active !== false);
+  const isAdmin =
+    !!row &&
+    isActive &&
+    (String(row.role ?? '') === 'administrator' || row.is_super_admin === true);
   return { userId: user.id, email: user.email ?? '', isAdmin, isService: false };
 }
 
@@ -555,7 +557,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'status') {
-      if (!caller.isAdmin && !caller.isService) return fail('Hanya administrator.', 403);
+      if (!caller.isAdmin && !caller.isService) return fail('Akun ini staf/guru, bukan administrator sekolah. Masuk dengan akun administrator untuk menghubungkan Drive.', 403);
       const admin = serviceClient();
       const conn = await activeConnection(admin);
       const counts: Record<string, number> = { pending: 0, synced: 0, failed: 0 };
@@ -573,7 +575,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'disconnect') {
-      if (!caller.isAdmin) return fail('Hanya administrator.', 403);
+      if (!caller.isAdmin) return fail('Akun ini staf/guru, bukan administrator sekolah. Masuk dengan akun administrator untuk menghubungkan Drive.', 403);
       const admin = serviceClient();
       const conn = await activeConnection(admin);
       if (conn) {
@@ -596,7 +598,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'ensure-folders') {
-      if (!caller.isAdmin) return fail('Hanya administrator.', 403);
+      if (!caller.isAdmin) return fail('Akun ini staf/guru, bukan administrator sekolah. Masuk dengan akun administrator untuk menghubungkan Drive.', 403);
       if (!googleConfigured()) return fail('Google Drive belum dikonfigurasi di server.', 503);
       const admin = serviceClient();
       const conn = await activeConnection(admin);
@@ -651,7 +653,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'upload-export') {
-      if (!caller.isAdmin) return fail('Hanya administrator.', 403);
+      if (!caller.isAdmin) return fail('Akun ini staf/guru, bukan administrator sekolah. Masuk dengan akun administrator untuk menghubungkan Drive.', 403);
       if (!googleConfigured()) return fail('Google Drive belum dikonfigurasi di server.', 503);
       const form = await req.formData();
       const file = form.get('file');
@@ -685,7 +687,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'retry-failed') {
-      if (!caller.isAdmin) return fail('Hanya administrator.', 403);
+      if (!caller.isAdmin) return fail('Akun ini staf/guru, bukan administrator sekolah. Masuk dengan akun administrator untuk menghubungkan Drive.', 403);
       const admin = serviceClient();
       const { error } = await admin
         .from('drive_mirrors')
