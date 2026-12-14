@@ -39,6 +39,8 @@ import {
 import { QRCodeCanvas } from 'qrcode.react';
 import { CardPrintSheet } from '../../components/CardPrintSheet';
 import { CardProjectSection } from '../../components/CardProjectSection';
+import { archiveToDriveInBackground } from '../../lib/googleDrive';
+import { datedDriveFileName } from '../../lib/driveTaxonomy';
 import { StudentCard, type CardPrintItem } from '../../components/StudentCard';
 import { StudentCardBack } from '../../components/StudentCardBack';
 import {
@@ -1352,6 +1354,11 @@ export function QrCodesPage() {
       }
       const stamp = new Date().toISOString().slice(0, 10);
       doc.save(`kartu-${template.pageFormat.toLowerCase()}-${stamp}.pdf`);
+      archiveToDriveInBackground(
+        doc.output('blob'),
+        `Presensi & Akademik/Ekspor Cetak/${stamp.slice(0, 7)}`,
+        datedDriveFileName(stamp, `kartu-${template.pageFormat.toLowerCase()}-${stamp}.pdf`)
+      );
       pushToast(`PDF kartu (${pageEls.length} halaman) dibuat.`);
     } catch (caught) {
       pushToast(errorMessage(caught) || 'Pembuatan PDF gagal.', 'error');

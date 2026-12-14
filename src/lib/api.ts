@@ -1,5 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { errorMessage, requireSupabase } from './supabase';
+import { enqueueDriveMirror } from './googleDrive';
+import { siasFolderFor } from './driveTaxonomy';
 import { dbShape, mapAcademicYearRow, mapClassRow, mapProfileRow, mapStudentRow } from './sharedDb';
 import type {
   AcademicYear,
@@ -1020,7 +1022,7 @@ export async function uploadDocAttachment(
     .from('sias-documents')
     .upload(path, file, { contentType: file.type || undefined });
   if (uploadError) throw new Error(errorMessage(uploadError));
-  return unwrap<import('./siasDocuments').DocAttachment>(
+  const attachment = await unwrap<import('./siasDocuments').DocAttachment>(
     client
       .from('sias_doc_attachments')
       .insert({
@@ -1034,6 +1036,36 @@ export async function uploadDocAttachment(
       .select('*')
       .single()
   );
+  try {
+    const { data: doc } = await client
+      .from('sias_documents')
+      .select('doc_date, category_id')
+      .eq('id', documentId)
+      .maybeSingle();
+    let categoryName = 'Umum';
+    let year = new Date().getFullYear();
+    if (doc) {
+      year = Number(String(doc.doc_date ?? '').slice(0, 4)) || year;
+      const { data: category } = await client
+        .from('sias_doc_categories')
+        .select('name')
+        .eq('id', doc.category_id)
+        .maybeSingle();
+      if (category?.name) categoryName = String(category.name);
+    }
+    void enqueueDriveMirror({
+      sourceSystem: 'epresensi-storage',
+      sourceBucket: 'sias-documents',
+      sourcePath: path,
+      sourceRecordId: attachment.id,
+      folderPath: siasFolderFor(categoryName, year, false),
+      fileName: file.name,
+      mimeType: file.type || null
+    });
+  } catch {
+    // Antrean Drive bersifat best-effort; trigger database juga mengantrekan.
+  }
+  return attachment;
 }
 
 export async function deleteDocAttachment(attachment: import('./siasDocuments').DocAttachment): Promise<void> {

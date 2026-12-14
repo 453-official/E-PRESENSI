@@ -86,6 +86,8 @@ import {
   type DocTemplate,
   type SiasDocument
 } from '../../lib/siasDocuments';
+import { archiveToDriveInBackground } from '../../lib/googleDrive';
+import { siasFolderFor, datedDriveFileName } from '../../lib/driveTaxonomy';
 import { schoolLogoUrl } from '../../lib/school';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { todayInJakarta } from '../../lib/time';
@@ -623,7 +625,13 @@ export function SiasDocumentsPage() {
       const img = await toJpeg(el, { pixelRatio: 2.5, quality: 0.95, backgroundColor: '#ffffff' });
       const pdf = new jsPDF({ orientation: widthMm >= heightMm ? 'landscape' : 'portrait', unit: 'mm', format: [widthMm, heightMm] });
       pdf.addImage(img, 'JPEG', 0, 0, widthMm, heightMm);
-      pdf.save(`${sanitizeFileName(snapshot.letterNumber || snapshot.title || snapshot.templateName)}.pdf`);
+      const baseName = sanitizeFileName(snapshot.letterNumber || snapshot.title || snapshot.templateName);
+      pdf.save(`${baseName}.pdf`);
+      archiveToDriveInBackground(
+        pdf.output('blob'),
+        siasFolderFor(snapshot.categoryName, snapshot.docDate.slice(0, 4), true),
+        datedDriveFileName(snapshot.docDate, `${baseName}.pdf`)
+      );
       await logAudit('downloaded_pdf', doc);
     } finally {
       document.body.classList.remove('pdf-exporting');
@@ -638,6 +646,11 @@ export function SiasDocumentsPage() {
     a.download = `${sanitizeFileName(snapshot.letterNumber || snapshot.title || snapshot.templateName)}.docx`;
     a.click();
     URL.revokeObjectURL(url);
+    archiveToDriveInBackground(
+      blob,
+      siasFolderFor(snapshot.categoryName, snapshot.docDate.slice(0, 4), true),
+      datedDriveFileName(snapshot.docDate, `${sanitizeFileName(snapshot.letterNumber || snapshot.title || snapshot.templateName)}.docx`)
+    );
     await logAudit('downloaded_docx', doc);
   };
 

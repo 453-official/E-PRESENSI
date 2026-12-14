@@ -13,6 +13,7 @@ import {
   TextInput
 } from '../../components/ui';
 import { DisplayModeSettings } from '../../components/DisplayModeSettings';
+import { GoogleDriveSettings } from '../../components/GoogleDriveSettings';
 import { AdminProfilePage } from './AdminProfilePage';
 import { useAuth } from '../../hooks/useAuth';
 import { useOnline } from '../../hooks/useOnline';
@@ -494,6 +495,7 @@ export function SettingsPage() {
       {tab === 'sistem' && (
         <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <div className="min-w-0 space-y-4">
+          <GoogleDriveSettings />
           <Card>
             <h2 className="font-semibold text-slate-900">Status sistem</h2>
             <dl className="mt-3 space-y-2 text-sm">

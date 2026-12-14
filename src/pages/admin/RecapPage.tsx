@@ -7,6 +7,8 @@ import { buildNarrativeReport } from '../../lib/narrativeReport';
 import { todayInJakarta } from '../../lib/time';
 import type { AttendanceStatus } from '../../lib/types';
 import { dateRangeError, statusLabel } from '../../lib/validation';
+import { archiveToDriveInBackground } from '../../lib/googleDrive';
+import { recapFolderFor, datedDriveFileName } from '../../lib/driveTaxonomy';
 
 const statuses: AttendanceStatus[] = ['present', 'late', 'absent', 'sick', 'excused'];
 
@@ -57,7 +59,18 @@ export function RecapPage() {
         XLSX.utils.aoa_to_sheet(buildRecapDetailRows(data.records, data.students, data.classes)),
         'Detail Catatan'
       );
-      XLSX.writeFile(workbook, `rekap-presensi-${from}-sd-${to}.xlsx`);
+      const fileName = `rekap-presensi-${from}-sd-${to}.xlsx`;
+      const buffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as unknown as ArrayBuffer;
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = fileName;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      archiveToDriveInBackground(blob, recapFolderFor(from), datedDriveFileName(from, fileName));
     } catch {
       setExcelError('Ekspor Excel gagal dibuat di perangkat ini.');
     } finally {

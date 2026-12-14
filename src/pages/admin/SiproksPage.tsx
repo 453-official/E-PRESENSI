@@ -16,6 +16,8 @@ import {
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
+import { enqueueDriveMirror } from '../../lib/googleDrive';
+import { siproksFolderFor } from '../../lib/driveTaxonomy';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
 import {
   ACTIVITY_TYPE_LABELS,
@@ -264,6 +266,16 @@ export function SiproksPage() {
         note: docNote.trim()
       });
       if (insertError) throw new Error(insertError.message);
+      if (filePath) {
+        void enqueueDriveMirror({
+          sourceSystem: 'epresensi-storage',
+          sourceBucket: 'siproks-documents',
+          sourcePath: filePath,
+          folderPath: siproksFolderFor(docsProgram.name, docKind),
+          fileName,
+          mimeType: docFile?.type || null
+        });
+      }
       setDocTitle('');
       setDocNumber('');
       setDocNote('');
