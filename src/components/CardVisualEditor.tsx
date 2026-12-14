@@ -344,6 +344,8 @@ export function CardVisualEditor({
   const cardH = dims.heightMm * BASE;
 
   const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const selected = selectedIds[selectedIds.length - 1] ?? null;
@@ -597,12 +599,20 @@ export function CardVisualEditor({
   }, [template]);
 
   const measureRafRef = useRef<number | null>(null);
+  const measureAgainRef = useRef(false);
   const measure = useCallback(() => {
-    if (measureRafRef.current !== null) return;
+    if (measureRafRef.current !== null) {
+      // Permintaan pengukuran selama frame berjalan dijadwalkan ulang
+      // ulang setelah frame ini selesai; jangan sampai hasil akhirnya memakai
+      // zoom/posisi lama (garis batas terlihat tidak sejajar dengan objek).
+      measureAgainRef.current = true;
+      return;
+    }
     measureRafRef.current = window.requestAnimationFrame(() => {
       measureRafRef.current = null;
     const wrap = measureRef.current;
     if (!wrap) return;
+    const zNow = zoomRef.current || 1;
     const base = wrap.getBoundingClientRect();
     const next: Record<string, Rect> = {};
     const pointsBbox = (points: Array<{ x: number; y: number; c1x?: number; c1y?: number; c2x?: number; c2y?: number }>) => {
@@ -637,19 +647,37 @@ export function CardVisualEditor({
           const range = document.createRange();
           range.selectNodeContents(el);
           const tight = range.getBoundingClientRect();
-          if (tight.width > 0 && tight.height > 0) r = tight;
+          if (tight.width > 0 && tight.height > 0) {
+            // Rentang teks menyertakan leading (jarak baris) di atas baris
+            // pertama dan di bawah baris terakhir; buang separuh leading di
+            // kedua ujung itu agar garis batas menempel pada hurufnya.
+            // Teks yang diputar dilewati: kotak rentangnya berbentuk AABB.
+            const cs = window.getComputedStyle(el);
+            const fsPx = parseFloat(cs.fontSize) || 0;
+            const lhPx = parseFloat(cs.lineHeight) || 0;
+            const m = cs.transform.match(/matrix\(([^)]+)\)/);
+            const rot = m ? Math.abs(parseFloat(m[1].split(',')[1]) || 0) > 0.01 || Math.abs(parseFloat(m[1].split(',')[2]) || 0) > 0.01 : false;
+            if (!rot && fsPx > 0 && lhPx > fsPx) {
+              const extra = (lhPx - fsPx) / 2;
+              const nh = tight.height - extra * 2;
+              if (nh > fsPx * 0.4) {
+                r = { left: tight.left, top: tight.top + extra, width: tight.width, height: nh, right: tight.right, bottom: tight.top + extra + nh, x: tight.left, y: tight.top + extra } as DOMRect;
+              } else r = tight;
+            } else r = tight;
+          }
         } catch {
           // biarkan memakai kotak elemen
         }
       }
-      let x = (r.left - base.left) / zoom;
-      let y = (r.top - base.top) / zoom;
-      let w = r.width / zoom;
-      let h = r.height / zoom;
+      let x = (r.left - base.left) / zNow;
+      let y = (r.top - base.top) / zNow;
+      let w = r.width / zNow;
+      let h = r.height / zNow;
       if (isTextElement) {
-        // Area teks tidak pernah digambar melewati batas kartu.
-        const right = Math.min(x + w, cardW);
-        const bottom = Math.min(y + h, cardH);
+        // Area teks tidak pernah digambar melewati batas kartu. Ukuran layout
+        // (offsetWidth) tidak ikut transform zoom, jadi aman dipakai sebagai batas.
+        const right = Math.min(x + w, wrap.offsetWidth || cardW);
+        const bottom = Math.min(y + h, wrap.offsetHeight || cardH);
         x = Math.max(0, x);
         y = Math.max(0, y);
         w = Math.max(10, right - x);
@@ -661,6 +689,10 @@ export function CardVisualEditor({
       if (stroke.points.length >= 2) next[`stroke:${stroke.id}`] = pointsBbox(stroke.points);
     }
     setRects(next);
+    if (measureAgainRef.current) {
+      measureAgainRef.current = false;
+      measure();
+    }
     });
   }, [zoom, cardW, cardH, template]);
 
@@ -671,9 +703,22 @@ export function CardVisualEditor({
   useEffect(
     () => () => {
       if (measureRafRef.current !== null) window.cancelAnimationFrame(measureRafRef.current);
+      measureRafRef.current = null;
     },
     []
   );
+
+  // Font Google dimuat belakangan (fontLoader); ukur ulang sekali font siap
+  // agar kotak teks mengikuti huruf font final, bukan font cadangan.
+  useEffect(() => {
+    let alive = true;
+    void document.fonts?.ready.then(() => {
+      if (alive) measure();
+    });
+    return () => {
+      alive = false;
+    };
+  }, [measure]);
 
   const fitView = useCallback(() => {
     const vp = viewportRef.current;
@@ -710,13 +755,22 @@ export function CardVisualEditor({
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
+    // Hanya bereaksi bila ukuran viewport benar-benar berubah. Notifikasi
+    // awal observer (baru dipasang) dan pemasangan ulang akibat zoom manual
+    // tidak boleh memaksa fitView: sebelumnya zoom di atas fit selalu
+    // terpental kembali ke ukuran fit setiap kali diubah.
+    let lastW = vp.clientWidth;
+    let lastH = vp.clientHeight;
     const observer = new ResizeObserver(() => {
+      if (vp.clientWidth === lastW && vp.clientHeight === lastH) return;
+      lastW = vp.clientWidth;
+      lastH = vp.clientHeight;
       const needed = Math.min((vp.clientWidth - 32) / cardW, (vp.clientHeight - 32) / cardH);
-      if (needed > 0 && needed < zoom) fitView();
+      if (needed > 0 && needed < zoomRef.current) fitView();
     });
     observer.observe(vp);
     return () => observer.disconnect();
-  }, [fitView, zoom, cardW, cardH]);
+  }, [fitView, cardW, cardH]);
 
   const zoomAt = useCallback(
     (clientX: number, clientY: number, nextZoomRaw: number) => {
@@ -7054,17 +7108,27 @@ export function CardVisualEditor({
                       padding: 6,
                       margin: -6,
                       boxSizing: 'border-box',
-                      outline: isSelected ? '2px solid #5cc8f2' : '1px dashed rgba(92,200,242,0.35)',
-                      outlineOffset: 1,
                       cursor: isLocked ? 'not-allowed' : 'move',
                       transform:
                         def.id === 'code' && dragRef.current?.id === 'code'
                           ? `translate(${codeDelta.x}px, ${codeDelta.y}px)`
                           : undefined,
-                      zIndex: isSelected ? 30 : 10,
-                      background: isSelected ? 'rgba(92,200,242,0.08)' : 'transparent'
+                      zIndex: isSelected ? 30 : 10
                     }}
                   >
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute"
+                      style={{
+                        top: 6,
+                        left: 6,
+                        right: -6,
+                        bottom: -6,
+                        outline: isSelected ? '2px solid #5cc8f2' : '1px dashed rgba(92,200,242,0.35)',
+                        outlineOffset: 1,
+                        background: isSelected ? 'rgba(92,200,242,0.08)' : 'transparent'
+                      }}
+                    />
                     {isSelected && (
                       <>
                         {def.kind !== 'code' && (
