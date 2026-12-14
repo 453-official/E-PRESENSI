@@ -292,7 +292,112 @@ export const STUDIO_THEMES: Record<string, DesignTheme> = {
     border: 'rgba(255,255,255,0.5)',
     radius: 18,
     font: 'quicksand'
+  },
+  auroraNight: {
+    id: 'auroraNight',
+    label: 'Aurora Night',
+    primary: '#7c3aed',
+    secondary: '#0ea5b7',
+    accent: '#ec4899',
+    background: '#0b1026',
+    text: '#f8fafc',
+    muted: '#a5b4fc',
+    border: '#312e81',
+    radius: 14,
+    font: 'poppins'
+  },
+  sunsetTropis: {
+    id: 'sunsetTropis',
+    label: 'Sunset Tropis',
+    primary: '#ea580c',
+    secondary: '#fbbf24',
+    accent: '#f43f5e',
+    background: '#fff7ed',
+    text: '#431407',
+    muted: '#9a3412',
+    border: '#fed7aa',
+    radius: 12,
+    font: 'jakarta'
+  },
+  hutanZamrud: {
+    id: 'hutanZamrud',
+    label: 'Hutan Zamrud',
+    primary: '#065f46',
+    secondary: '#10b981',
+    accent: '#d9a521',
+    background: '#ecfdf5',
+    text: '#022c22',
+    muted: '#047857',
+    border: '#a7f3d0',
+    radius: 12,
+    font: 'lora'
+  },
+  emasMawar: {
+    id: 'emasMawar',
+    label: 'Emas Mawar',
+    primary: '#a21caf',
+    secondary: '#fb7185',
+    accent: '#d9a521',
+    background: '#fdf4ff',
+    text: '#4a044e',
+    muted: '#a21caf',
+    border: '#f5d0fe',
+    radius: 14,
+    font: 'playfair'
+  },
+  neonCyber: {
+    id: 'neonCyber',
+    label: 'Neon Cyber',
+    primary: '#06b6d4',
+    secondary: '#d946ef',
+    accent: '#22d3ee',
+    background: '#050816',
+    text: '#ecfeff',
+    muted: '#67e8f9',
+    border: '#164e63',
+    radius: 16,
+    font: 'dmSans'
+  },
+  batikModen: {
+    id: 'batikModen',
+    label: 'Batik Modern',
+    primary: '#0f766e',
+    secondary: '#d9a521',
+    accent: '#14b8a6',
+    background: '#f0fdfa',
+    text: '#042f2e',
+    muted: '#0f766e',
+    border: '#99f6e4',
+    radius: 10,
+    font: 'lora'
+  },
+  kopiSusu: {
+    id: 'kopiSusu',
+    label: 'Kopi Susu',
+    primary: '#92400e',
+    secondary: '#d97706',
+    accent: '#f59e0b',
+    background: '#fffbeb',
+    text: '#451a03',
+    muted: '#92400e',
+    border: '#fde68a',
+    radius: 10,
+    font: 'merriweather'
+  },
+  pelangiPastel: {
+    id: 'pelangiPastel',
+    label: 'Pelangi Pastel',
+    primary: '#ec4899',
+    secondary: '#8b5cf6',
+    accent: '#f59e0b',
+    background: '#fdf2f8',
+    text: '#500724',
+    muted: '#9d174d',
+    border: '#fbcfe8',
+    radius: 16,
+    font: 'poppins'
   }
+
 };
 
 export interface StudioSizePreset {
@@ -485,7 +590,20 @@ export const STUDIO_TEMPLATES: StudioTemplateSpec[] = [
   t('dash-ringkasan-harian', 'Ringkasan Kehadiran Harian', 'dashboard', 'cleanInstitutional', 100, 70, 'dashboard', 'Ringkasan harian sekilas.'),
   t('dash-kalender', 'Kalender Kegiatan', 'dashboard', 'academicExcellence', 100, 70, 'dashboard', 'Kalender kegiatan akademik.'),
   t('dash-notifikasi', 'Kartu Notifikasi', 'dashboard', 'geometricModern', 100, 70, 'dashboard', 'Notifikasi ringkas berkartu.'),
-  t('dash-info-pengguna', 'Informasi Pengguna', 'dashboard', 'elegantProfessional', 100, 70, 'dashboard', 'Profil pengguna elegan.')
+  t('dash-info-pengguna', 'Informasi Pengguna', 'dashboard', 'elegantProfessional', 100, 70, 'dashboard', 'Profil pengguna elegan.'),
+  // F. Koleksi gradasi & grafis baru
+  t('kartu-siswa-aurora', 'Kartu Siswa Aurora', 'kartu', 'auroraNight', 54, 85.6, 'modern', 'Potret aurora malam berbintang untuk kartu siswa.'),
+  t('kartu-guru-neon', 'Kartu Guru Neon', 'kartu', 'neonCyber', 85.6, 53.98, 'modern', 'Lanskap neon cyber untuk kartu guru.'),
+  t('kartu-peserta-sunset', 'Kartu Peserta Sunset Tropis', 'kartu', 'sunsetTropis', 54, 85.6, 'centered', 'Potret senja tropis untuk peserta kegiatan.'),
+  t('kartu-panitia-batik', 'Kartu Panitia Batik Modern', 'kartu', 'batikModen', 85.6, 53.98, 'band', 'Panitia dengan sentuhan batik modern toska-emas.'),
+  t('kartu-tamu-kopi', 'Kartu Tamu Kopi Susu', 'kartu', 'kopiSusu', 90, 55, 'minimal', 'Kartu tamu hangat nuansa kopi susu.'),
+  t('sertifikat-prestasi-emas', 'Sertifikat Prestasi Emas Mawar', 'sertifikat', 'emasMawar', 297, 210, 'classic', 'Lanskap mawar emas untuk sertifikat prestasi.'),
+  t('sertifikat-pelatihan-aurora', 'Sertifikat Pelatihan Aurora', 'sertifikat', 'auroraNight', 210, 297, 'centered', 'Potret aurora untuk sertifikat pelatihan.'),
+  t('sertifikat-kegiatan-senja', 'Sertifikat Kegiatan Senja', 'sertifikat', 'sunsetTropis', 210, 297, 'classic', 'Potret senja untuk sertifikat kegiatan.'),
+  t('label-inventaris-zamrud', 'Label Inventaris Zamrud', 'label', 'hutanZamrud', 70, 30, 'minimal', 'Label inventaris hijau zamrud.'),
+  t('label-buku-pastel', 'Label Buku Pelangi Pastel', 'label', 'pelangiPastel', 100, 50, 'label', 'Label buku pastel ceria.'),
+  t('label-qr-aurora', 'Label QR Aurora', 'label', 'auroraNight', 55, 55, 'centered', 'Label QR aurora untuk pemindaian di kelas.'),
+  t('dashboard-pantauan-neon', 'Dasbor Pantauan Neon', 'dashboard', 'neonCyber', 297, 210, 'dashboard', 'Dasbor pantauan gelap neon untuk layar ruang guru.')
 ];
 
 export function studioTemplateById(id: string): StudioTemplateSpec | undefined {

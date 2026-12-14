@@ -9,8 +9,9 @@ import {
   cardPhotoFilter,
   cardImageFilter,
   shapePoints,
-  HEART_PATH,
-  CALLOUT_PATH,
+  SHAPE_PATHS,
+  shadeColor,
+  radialGradientCss,
   customTextEffectsStyle,
   objectEffectsStyle,
   buildPathD,
@@ -77,6 +78,50 @@ function cardPatternStyle(pattern: string, color: string): Record<string, string
       const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><path d='M24 4 L44 24 L24 44 L4 24 Z' fill='none' stroke='${color}' stroke-width='2'/><circle cx='24' cy='24' r='3' fill='${color}'/></svg>`;
       return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '12mm 12mm' };
     }
+    case 'sparkles': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><path d='M12 3 L14.5 9.5 L21 12 L14.5 14.5 L12 21 L9.5 14.5 L3 12 L9.5 9.5 Z' fill='${color}'/><path d='M36 29 L37.8 34.2 L43 36 L37.8 37.8 L36 43 L34.2 37.8 L29 36 L34.2 34.2 Z' fill='${color}'/><circle cx='31' cy='9' r='1.8' fill='${color}'/><circle cx='8' cy='39' r='1.5' fill='${color}'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '12mm 12mm' };
+    }
+    case 'rings': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><circle cx='24' cy='24' r='17' fill='none' stroke='${color}' stroke-width='2'/><circle cx='24' cy='24' r='9' fill='none' stroke='${color}' stroke-width='2'/><circle cx='24' cy='24' r='2.6' fill='${color}'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '12mm 12mm' };
+    }
+    case 'triangles': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><path d='M24 7 L41 37 L7 37 Z' fill='none' stroke='${color}' stroke-width='2'/><circle cx='24' cy='42' r='1.8' fill='${color}'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '12mm 12mm' };
+    }
+    case 'hexagons': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><polygon points='24,5 41,14.5 41,33.5 24,43 7,33.5 7,14.5' fill='none' stroke='${color}' stroke-width='2'/><polygon points='24,15 32.5,20 32.5,29 24,34 15.5,29 15.5,20' fill='none' stroke='${color}' stroke-width='1.6'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '12mm 12mm' };
+    }
+    case 'crosses': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><path d='M22 8 H26 V22 H40 V26 H26 V40 H22 V26 H8 V22 H22 Z' fill='${color}'/><circle cx='6' cy='6' r='1.6' fill='${color}'/><circle cx='42' cy='42' r='1.6' fill='${color}'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '12mm 12mm' };
+    }
+    case 'chevrons': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><polyline points='6,26 24,10 42,26' fill='none' stroke='${color}' stroke-width='3'/><polyline points='6,42 24,26 42,42' fill='none' stroke='${color}' stroke-width='3'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '12mm 12mm' };
+    }
+    case 'leaves': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'><path d='M8 26 C8 12 18 4 32 4 C32 18 22 28 8 26 Z' fill='${color}'/><path d='M36 60 C36 46 46 38 60 38 C60 52 50 62 36 60 Z' fill='${color}'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '16mm 16mm' };
+    }
+    case 'hearts': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><path d='M24 40 C10 27 5 19 11 12 C16 6 23 9 24 16 C25 9 32 6 37 12 C43 19 38 27 24 40 Z' fill='${color}'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '12mm 12mm' };
+    }
+    case 'clouds': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='56' height='40' viewBox='0 0 56 40'><path d='M15 32 C7 32 3 24 8 19 C7 11 17 6 24 10 C28 3 39 4 42 11 C49 12 52 20 47 25 C47 30 41 33 35 32 Z' fill='${color}'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '15mm 11mm' };
+    }
+    case 'confetti': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'><rect x='6' y='10' width='11' height='4.5' fill='#f43f5e' transform='rotate(24 11.5 12)'/><circle cx='33' cy='13' r='3.6' fill='#f59e0b'/><path d='M50 8 L58 20 L42 20 Z' fill='#22c55e'/><rect x='44' y='32' width='11' height='4.5' fill='#3b82f6' transform='rotate(-28 49.5 34)'/><circle cx='14' cy='36' r='3.2' fill='#a855f7'/><path d='M8 52 L16 46 L24 52 L32 46' fill='none' stroke='#ec4899' stroke-width='2.6'/><circle cx='50' cy='54' r='3.4' fill='#f97316'/><rect x='28' y='50' width='10' height='4' fill='#06b6d4' transform='rotate(48 33 52)'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '16mm 16mm' };
+    }
+    case 'halftone': {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><circle cx='10' cy='10' r='2' fill='${color}'/><circle cx='24' cy='10' r='3.4' fill='${color}'/><circle cx='38' cy='10' r='4.8' fill='${color}'/><circle cx='10' cy='24' r='3.4' fill='${color}'/><circle cx='24' cy='24' r='4.8' fill='${color}'/><circle cx='38' cy='24' r='6.2' fill='${color}'/><circle cx='10' cy='38' r='4.8' fill='${color}'/><circle cx='24' cy='38' r='6.2' fill='${color}'/><circle cx='38' cy='38' r='7.6' fill='${color}'/></svg>`;
+      return { backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: '12mm 12mm' };
+    }
     default:
       return {};
   }
@@ -110,7 +155,9 @@ function StudentCardInner({ student, qr, classNameLabel, groupName, groupDescrip
   const background =
     template.backgroundStyle === 'gradient'
       ? linearGradientCss(template.backgroundGradientAngle ?? 135, frontGradientStops(template))
-      : template.backgroundColor;
+      : template.backgroundStyle === 'radial'
+        ? radialGradientCss(frontGradientStops(template))
+        : template.backgroundColor;
 
   const showCode = template.showCode;
   const position = showCode ? resolveCodePosition(template) : null;
@@ -659,6 +706,7 @@ function StudentCardInner({ student, qr, classNameLabel, groupName, groupDescrip
               shape.type === 'hexagon' ||
               shape.type === 'octagon' ||
               shape.type === 'polygon' ||
+              shape.type === 'burst' ||
               shape.type === 'star' ? (
               <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
                 <polygon
@@ -669,10 +717,39 @@ function StudentCardInner({ student, qr, classNameLabel, groupName, groupDescrip
                   vectorEffect="non-scaling-stroke"
                 />
               </svg>
-            ) : shape.type === 'heart' || shape.type === 'callout' ? (
+            ) : shape.type === 'cube' || shape.type === 'pyramid' || shape.type === 'sphere' ? (
+              <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+                {shape.type === 'cube' && (
+                  <>
+                    <polygon points='50,6 90,29 50,52 10,29' fill={shadeColor(shape.fill, 34)} stroke={shape.strokeWidth > 0 ? shape.stroke : 'none'} strokeWidth={Math.max(0.5, shape.strokeWidth)} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                    <polygon points='10,29 50,52 50,94 10,71' fill={shape.fill} stroke={shape.strokeWidth > 0 ? shape.stroke : 'none'} strokeWidth={Math.max(0.5, shape.strokeWidth)} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                    <polygon points='50,52 90,29 90,71 50,94' fill={shadeColor(shape.fill, -24)} stroke={shape.strokeWidth > 0 ? shape.stroke : 'none'} strokeWidth={Math.max(0.5, shape.strokeWidth)} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                  </>
+                )}
+                {shape.type === 'pyramid' && (
+                  <>
+                    <polygon points='50,6 6,92 50,92' fill={shadeColor(shape.fill, -14)} stroke={shape.strokeWidth > 0 ? shape.stroke : 'none'} strokeWidth={Math.max(0.5, shape.strokeWidth)} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                    <polygon points='50,6 50,92 94,92' fill={shadeColor(shape.fill, 20)} stroke={shape.strokeWidth > 0 ? shape.stroke : 'none'} strokeWidth={Math.max(0.5, shape.strokeWidth)} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                  </>
+                )}
+                {shape.type === 'sphere' && (
+                  <>
+                    <defs>
+                      <radialGradient id={`sphere-${shape.id}-${qr.id}`.replace(/[^a-zA-Z0-9_-]/g, '')} cx="35%" cy="30%" r="78%">
+                        <stop offset="0%" stopColor={shadeColor(shape.fill, 58)} />
+                        <stop offset="42%" stopColor={shadeColor(shape.fill, 14)} />
+                        <stop offset="76%" stopColor={shape.fill} />
+                        <stop offset="100%" stopColor={shadeColor(shape.fill, -34)} />
+                      </radialGradient>
+                    </defs>
+                    <circle cx="50" cy="50" r="47" fill={`url(#${`sphere-${shape.id}-${qr.id}`.replace(/[^a-zA-Z0-9_-]/g, '')})`} stroke={shape.strokeWidth > 0 ? shape.stroke : 'none'} strokeWidth={Math.max(0.5, shape.strokeWidth)} vectorEffect="non-scaling-stroke" />
+                  </>
+                )}
+              </svg>
+            ) : SHAPE_PATHS[shape.type] ? (
               <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
                 <path
-                  d={shape.type === 'heart' ? HEART_PATH : CALLOUT_PATH}
+                  d={SHAPE_PATHS[shape.type]}
                   fill={shape.fill}
                   stroke={shape.strokeWidth > 0 ? shape.stroke : 'none'}
                   strokeWidth={Math.max(0.5, shape.strokeWidth)}

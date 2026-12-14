@@ -58,8 +58,13 @@ import {
   flattenPathPoints,
   simplifyPathPoints,
   harmonyColors,
+  CARD_BACKGROUND_PATTERNS,
+  SHAPE_PATHS,
+  shadeColor,
+  radialGradientCss,
   extractPalette
 } from '../lib/cardTemplate';
+import { STUDIO_TEMPLATES, STUDIO_THEMES } from '../lib/designStudio';
 import { sharpenPixels, reduceRedEyePixels, blurPixels, adjustBrightnessPixels } from '../lib/cardImage';
 import { studioFeatureById } from '../lib/featureRegistry';
 import { booleanPathRings } from '../lib/pathBoolean';
@@ -1520,7 +1525,13 @@ describe('gradasi multi-warna & pola latar', () => {
       const normalized = normalizeCardTemplate(preset.patch);
       expect(normalized.backgroundGradientStops?.length).toBeGreaterThanOrEqual(3);
       expect(normalized.backgroundPattern).not.toBe('none');
-      expect(cardDimensions(normalized)).toEqual({ widthMm: 54, heightMm: 85.6 });
+      // Preset gradasi berpola kini ada yang potret (54x85,6) dan lanskap (85,6x54 / 100x65)
+      const dims = cardDimensions(normalized);
+      if (preset.patch.orientation === 'portrait') {
+        expect(dims).toEqual({ widthMm: 54, heightMm: 85.6 });
+      } else {
+        expect(dims.widthMm).toBeGreaterThan(dims.heightMm);
+      }
     }
   });
 });
@@ -1692,5 +1703,103 @@ describe('pengaturan font khusus cetak', () => {
     const white = withPrintFontSettings(normalizeCardTemplate({ printFontColor: 'white' }));
     expect(white.textColor).toBe('#ffffff');
     expect(Object.values(white.textColors).every((c) => c === '#ffffff')).toBe(true);
+  });
+});
+
+
+describe('pola latar baru', () => {
+  it('semua pola terdaftar diterima normalizeCardTemplate', () => {
+    const keys = Object.keys(CARD_BACKGROUND_PATTERNS);
+    expect(keys.length).toBeGreaterThanOrEqual(17);
+    for (const key of keys) {
+      expect(normalizeCardTemplate({ backgroundPattern: key as never }).backgroundPattern).toBe(key);
+    }
+    expect(normalizeCardTemplate({ backgroundPattern: 'pola-aneh' as never }).backgroundPattern).toBe('none');
+  });
+});
+
+describe('bentuk vektor dan grafis 3D baru', () => {
+  const newTypes = ['blob', 'wave', 'arc', 'ribbon', 'burst', 'cloud', 'leaf', 'flower', 'shield', 'moon', 'lightning', 'crown', 'cube', 'sphere', 'pyramid'] as const;
+
+  it('normalize menerima semua tipe bentuk baru', () => {
+    for (const type of newTypes) {
+      const shape = { id: `uji-${type}`, type, x: 5, y: 5, widthMm: 20, heightMm: 15, rotation: 0, fill: '#1e4fd6', stroke: '#101e46', strokeWidth: 1, opacity: 1, visible: true };
+      const result = normalizeCardTemplate({ shapes: [shape] });
+      expect(result.shapes?.[0]?.type).toBe(type);
+    }
+  });
+
+  it('bentuk path punya jalur SVG, burst menghasilkan 24 titik', () => {
+    for (const type of ['blob', 'wave', 'arc', 'ribbon', 'cloud', 'leaf', 'flower', 'shield', 'moon', 'lightning', 'crown'] as const) {
+      expect(SHAPE_PATHS[type]).toBeTruthy();
+    }
+    expect(shapePoints('burst').split(' ')).toHaveLength(24);
+    expect(shapePoints('star', 5).split(' ')).toHaveLength(10);
+  });
+
+  it('shadeColor menerangkan dan menggelapkan dengan benar', () => {
+    expect(shadeColor('#000000', 100)).toBe('#ffffff');
+    expect(shadeColor('#ffffff', -100)).toBe('#000000');
+    expect(shadeColor('#808080', 0)).toBe('#808080');
+    expect(shadeColor('#f00', 0)).toBe('#ff0000');
+    expect(shadeColor('#1e4fd6', 50) > '#1e4fd6').toBe(true);
+    expect(shadeColor('#1e4fd6', -50) < '#1e4fd6').toBe(true);
+    expect(shadeColor('bukan-warna', 20)).toBe('bukan-warna');
+  });
+});
+
+describe('gradasi radial dan preset baru', () => {
+  it('radialGradientCss membentuk gradasi lingkaran', () => {
+    expect(radialGradientCss(['#000000', '#ffffff'])).toBe('radial-gradient(circle at 30% 28%, #000000 0%, #ffffff 100%)');
+    expect(radialGradientCss(['#123456'])).toBe('#123456');
+    expect(normalizeCardTemplate({ backgroundStyle: 'radial' }).backgroundStyle).toBe('radial');
+    expect(normalizeCardTemplate({ backBackgroundStyle: 'radial' }).backBackgroundStyle).toBe('radial');
+  });
+
+  it('id preset gradasi unik dan bertambah banyak', () => {
+    const ids = CARD_GRADIENT_PRESETS.map((g) => g.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThanOrEqual(24);
+    for (const id of ['aurora', 'neoncyber', 'lava', 'eskristal', 'mawaremas', 'pelangipastel']) {
+      expect(ids).toContain(id);
+    }
+  });
+
+  it('preset kartu baru valid, unik, dan patch-nya bertahan saat normalize', () => {
+    const ids = CARD_TEMPLATE_PRESETS.map((preset) => preset.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThanOrEqual(70);
+    for (const id of ['aurora-potret', 'neon-kota', 'batik-floral-potret', 'samudra-gelembung', 'retro-confetti-potret', 'emas-3d-potret', 'paper-cut-anak', 'royal-pita-potret']) {
+      expect(ids).toContain(id);
+    }
+    const aurora = CARD_TEMPLATE_PRESETS.find((preset) => preset.id === 'aurora-potret');
+    const merged = normalizeCardTemplate({ ...DEFAULT_CARD_TEMPLATE, ...aurora?.patch });
+    expect(merged.backgroundStyle).toBe('radial');
+    expect(merged.backgroundPattern).toBe('sparkles');
+    const emas = CARD_TEMPLATE_PRESETS.find((preset) => preset.id === 'emas-3d-potret');
+    const mergedEmas = normalizeCardTemplate({ ...DEFAULT_CARD_TEMPLATE, ...emas?.patch });
+    expect((mergedEmas.shapes ?? []).map((s) => s.type)).toEqual(['sphere', 'cube', 'pyramid']);
+    const confetti = CARD_TEMPLATE_PRESETS.find((preset) => preset.id === 'retro-confetti-potret');
+    expect(normalizeCardTemplate({ ...DEFAULT_CARD_TEMPLATE, ...confetti?.patch }).backgroundPattern).toBe('confetti');
+  });
+});
+
+describe('tema dan template studio pustaka baru', () => {
+  it('semua template studio menunjuk tema yang ada dan id unik', () => {
+    const ids = STUDIO_TEMPLATES.map((spec) => spec.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const spec of STUDIO_TEMPLATES) {
+      expect(STUDIO_THEMES[spec.themeId]).toBeDefined();
+    }
+  });
+
+  it('tema dan template koleksi baru terdaftar', () => {
+    for (const themeId of ['auroraNight', 'sunsetTropis', 'hutanZamrud', 'emasMawar', 'neonCyber', 'batikModen', 'kopiSusu', 'pelangiPastel']) {
+      expect(STUDIO_THEMES[themeId]).toBeDefined();
+    }
+    const ids = STUDIO_TEMPLATES.map((spec) => spec.id);
+    for (const id of ['kartu-siswa-aurora', 'kartu-guru-neon', 'sertifikat-prestasi-emas', 'dashboard-pantauan-neon']) {
+      expect(ids).toContain(id);
+    }
   });
 });

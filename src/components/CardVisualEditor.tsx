@@ -145,7 +145,22 @@ const SHAPE_LABELS: Record<CardShapeType, string> = {
   octagon: 'Segi delapan',
   polygon: 'Poligon',
   star: 'Bintang',
-  callout: 'Balon teks'
+  callout: 'Balon teks',
+  blob: 'Gumpal organik',
+  wave: 'Ombak',
+  arc: 'Pelangi',
+  ribbon: 'Pita',
+  burst: 'Segel bintang',
+  cloud: 'Awan',
+  leaf: 'Daun',
+  flower: 'Bunga',
+  shield: 'Perisai',
+  moon: 'Bulan sabit',
+  lightning: 'Petir',
+  crown: 'Mahkota',
+  cube: 'Kubus 3D',
+  sphere: 'Bola 3D',
+  pyramid: 'Piramida 3D'
 };
 
 interface Mover {
@@ -3403,6 +3418,21 @@ export function CardVisualEditor({
           <option value="polygon">Poligon</option>
           <option value="star">Bintang</option>
           <option value="callout">Balon teks</option>
+          <option value="blob">Gumpal organik</option>
+          <option value="wave">Ombak</option>
+          <option value="arc">Pelangi</option>
+          <option value="ribbon">Pita</option>
+          <option value="burst">Segel bintang</option>
+          <option value="cloud">Awan</option>
+          <option value="leaf">Daun</option>
+          <option value="flower">Bunga</option>
+          <option value="shield">Perisai</option>
+          <option value="moon">Bulan sabit</option>
+          <option value="lightning">Petir</option>
+          <option value="crown">Mahkota</option>
+          <option value="cube">Kubus 3D</option>
+          <option value="sphere">Bola 3D</option>
+          <option value="pyramid">Piramida 3D</option>
         </SelectInput>
       </Field>
       <div className="grid grid-cols-2 gap-2">
@@ -4533,6 +4563,7 @@ export function CardVisualEditor({
           }
         >
           <option value="gradient">Gradasi (2 warna atau lebih)</option>
+          <option value="radial">Gradasi lingkaran (radial)</option>
           <option value="solid">Warna polos</option>
           <option value="image">Gambar dari perangkat</option>
         </SelectInput>
@@ -4575,7 +4606,7 @@ export function CardVisualEditor({
               : '(rendah)'}
         </p>
       </div>
-      {template.backgroundStyle === 'gradient' && (
+      {(template.backgroundStyle === 'gradient' || template.backgroundStyle === 'radial') && (
         <>
           <Field label="Warna background akhir">
             <input
@@ -4694,6 +4725,7 @@ export function CardVisualEditor({
           }
         >
           <option value="gradient">Gradasi (2 warna atau lebih)</option>
+          <option value="radial">Gradasi lingkaran (radial)</option>
           <option value="solid">Warna polos</option>
           <option value="image">Gambar dari perangkat</option>
         </SelectInput>
@@ -4707,7 +4739,7 @@ export function CardVisualEditor({
           aria-label="Warna background belakang"
         />
       </Field>
-      {template.backBackgroundStyle === 'gradient' && (
+      {(template.backBackgroundStyle === 'gradient' || template.backBackgroundStyle === 'radial') && (
         <>
           <Field label="Warna akhir belakang">
             <input

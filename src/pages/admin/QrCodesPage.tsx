@@ -2768,6 +2768,7 @@ export function QrCodesPage() {
                       }
                     >
                       <option value="gradient">Gradasi (2 warna atau lebih)</option>
+                        <option value="radial">Gradasi lingkaran (radial)</option>
                       <option value="solid">Warna polos</option>
                       <option value="image">Gambar dari perangkat</option>
                     </SelectInput>
@@ -2777,7 +2778,7 @@ export function QrCodesPage() {
                     value={template.backgroundColor}
                     onChange={(backgroundColor) => update({ backgroundColor })}
                   />
-                  {template.backgroundStyle === 'gradient' && (
+                  {(template.backgroundStyle === 'gradient' || template.backgroundStyle === 'radial') && (
                     <ColorField
                       label="Warna background akhir"
                       value={template.backgroundGradientTo}
@@ -3180,6 +3181,7 @@ export function QrCodesPage() {
                         }
                       >
                         <option value="gradient">Gradasi (2 warna atau lebih)</option>
+                        <option value="radial">Gradasi lingkaran (radial)</option>
                         <option value="solid">Warna polos</option>
                         <option value="image">Gambar dari perangkat</option>
                       </SelectInput>
@@ -3189,7 +3191,7 @@ export function QrCodesPage() {
                       value={template.backBackgroundColor}
                       onChange={(backBackgroundColor) => update({ backBackgroundColor })}
                     />
-                    {template.backBackgroundStyle === 'gradient' && (
+                    {(template.backBackgroundStyle === 'gradient' || template.backBackgroundStyle === 'radial') && (
                       <ColorField
                         label="Warna akhir belakang"
                         value={template.backBackgroundGradientTo}

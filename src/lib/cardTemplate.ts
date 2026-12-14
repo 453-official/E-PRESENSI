@@ -13,10 +13,28 @@ export type CardSizePreset =
   | 'a6'
   | 'custom';
 export type CardOrientation = 'landscape' | 'portrait';
-export type CardBackgroundStyle = 'solid' | 'gradient' | 'image';
+export type CardBackgroundStyle = 'solid' | 'gradient' | 'radial' | 'image';
 
 /** Pola latar kartu (di atas warna/gradasi, di bawah konten). */
-export type CardBackgroundPattern = 'none' | 'dots' | 'stripes' | 'checker' | 'grid' | 'waves' | 'diamonds';
+export type CardBackgroundPattern =
+  | 'none'
+  | 'dots'
+  | 'stripes'
+  | 'checker'
+  | 'grid'
+  | 'waves'
+  | 'diamonds'
+  | 'sparkles'
+  | 'rings'
+  | 'triangles'
+  | 'hexagons'
+  | 'crosses'
+  | 'chevrons'
+  | 'leaves'
+  | 'hearts'
+  | 'clouds'
+  | 'confetti'
+  | 'halftone';
 
 export const CARD_BACKGROUND_PATTERNS: Record<Exclude<CardBackgroundPattern, 'none'>, string> = {
   dots: 'Titik-titik',
@@ -24,7 +42,18 @@ export const CARD_BACKGROUND_PATTERNS: Record<Exclude<CardBackgroundPattern, 'no
   checker: 'Kotak-kotak',
   grid: 'Kisi-kisi',
   waves: 'Gelombang',
-  diamonds: 'Belah ketupat'
+  diamonds: 'Belah ketupat',
+  sparkles: 'Bintang berkilau',
+  rings: 'Lingkaran gelembung',
+  triangles: 'Segitiga geometri',
+  hexagons: 'Sarang segi enam',
+  crosses: 'Tanda tambah',
+  chevrons: 'Zigzag panah',
+  leaves: 'Daun tropis',
+  hearts: 'Hati kecil',
+  clouds: 'Awan lembut',
+  confetti: 'Confetti pesta',
+  halftone: 'Titik halftone'
 };
 export type BackgroundImageFit = 'cover' | 'contain' | 'stretch';
 export type CardCodeType = 'qr' | 'barcode';
@@ -104,7 +133,10 @@ export type QrErrorCorrection = 'L' | 'M' | 'Q' | 'H';
 export type PhotoShape = 'rounded' | 'circle' | 'square' | 'arch' | 'hexagon' | 'diamond';
 export type PrintMode = 'front' | 'back' | 'front-back';
 
-export type CardShapeType = 'rect' | 'circle' | 'ellipse' | 'line' | 'arrow' | 'triangle' | 'diamond' | 'heart' | 'hexagon' | 'octagon' | 'polygon' | 'star' | 'callout';
+export type CardShapeType =
+  | 'rect' | 'circle' | 'ellipse' | 'line' | 'arrow' | 'triangle' | 'diamond' | 'heart' | 'hexagon' | 'octagon' | 'polygon' | 'star' | 'callout'
+  | 'blob' | 'wave' | 'arc' | 'ribbon' | 'burst' | 'cloud' | 'leaf' | 'flower' | 'shield' | 'moon' | 'lightning' | 'crown'
+  | 'cube' | 'sphere' | 'pyramid';
 
 /** Efek visual objek (bayangan jatuh & pendaran) — dipakai bentuk dan gambar. */
 export interface ObjectFxFields {
@@ -2294,6 +2326,435 @@ export const CARD_TEMPLATE_PRESETS: CardTemplatePreset[] = [
       textColors: presetTextColors('#ffffff', '#ffffff', '#ffedd5')
     }
   },
+  {
+    id: 'aurora-potret',
+    label: 'Aurora Potret',
+    description: 'Potret 54 × 85,6 mm gradasi radial aurora 5 warna dengan pola bintang berkilau.',
+    swatch: ['#0b1026', '#0ea5b7'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'radial',
+      backgroundColor: '#0b1026',
+      backgroundGradientTo: '#ec4899',
+      backgroundGradientStops: ['#0b1026', '#134e4a', '#0ea5b7', '#7c3aed', '#ec4899'],
+      backgroundPattern: 'sparkles',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.22,
+      accentColor: '#5eead4',
+      textColor: '#ffffff',
+      mutedTextColor: '#a5f3fc',
+      borderColor: '#5eead4',
+      qrColor: '#0a1533',
+      fontFamily: 'poppins',
+      showPhoto: true,
+      photoShape: 'circle',
+      photoBorder: true,
+      textColors: presetTextColors('#5eead4', '#ffffff', '#a5f3fc')
+    }
+  },
+  {
+    id: 'neon-kota',
+    label: 'Neon Kota',
+    description: 'Lanskap gelap neon biru–cyan–magenta dengan pola kisi teknologi.',
+    swatch: ['#050816', '#06b6d4'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'landscape',
+      cardsPerPage: 8,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#050816',
+      backgroundGradientTo: '#d946ef',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#050816', '#1d4ed8', '#06b6d4', '#d946ef'],
+      backgroundPattern: 'grid',
+      backgroundPatternColor: '#67e8f9',
+      backgroundPatternOpacity: 0.18,
+      accentColor: '#22d3ee',
+      textColor: '#ecfeff',
+      mutedTextColor: '#67e8f9',
+      borderColor: '#d946ef',
+      qrColor: '#0a1533',
+      fontFamily: 'dmSans',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#22d3ee', '#ffffff', '#a5f3fc')
+    }
+  },
+  {
+    id: 'batik-floral-potret',
+    label: 'Batik Floral Potret',
+    description: 'Potret toska-emas berkesan batik dengan pola daun tropis.',
+    swatch: ['#042f2e', '#d9a521'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#042f2e',
+      backgroundGradientTo: '#d9a521',
+      backgroundGradientAngle: 150,
+      backgroundGradientStops: ['#042f2e', '#0f766e', '#14b8a6', '#d9a521'],
+      backgroundPattern: 'leaves',
+      backgroundPatternColor: '#fde68a',
+      backgroundPatternOpacity: 0.16,
+      accentColor: '#d9a521',
+      textColor: '#ffffff',
+      mutedTextColor: '#ccfbf1',
+      borderColor: '#d9a521',
+      qrColor: '#0a1533',
+      fontFamily: 'playfair',
+      showPhoto: true,
+      photoShape: 'arch',
+      photoBorder: true,
+      textColors: presetTextColors('#fbbf24', '#ffffff', '#ccfbf1')
+    }
+  },
+  {
+    id: 'samudra-gelembung',
+    label: 'Samudra Gelembung',
+    description: 'Lanskap radial biru samudra dengan pola lingkaran gelembung.',
+    swatch: ['#082f49', '#38bdf8'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'landscape',
+      cardsPerPage: 8,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'radial',
+      backgroundColor: '#082f49',
+      backgroundGradientTo: '#a5f3fc',
+      backgroundGradientStops: ['#082f49', '#0369a1', '#38bdf8', '#a5f3fc'],
+      backgroundPattern: 'rings',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.2,
+      accentColor: '#38bdf8',
+      textColor: '#ffffff',
+      mutedTextColor: '#bae6fd',
+      borderColor: '#7dd3fc',
+      qrColor: '#0a1533',
+      fontFamily: 'jakarta',
+      showPhoto: true,
+      photoShape: 'circle',
+      photoBorder: true,
+      textColors: presetTextColors('#7dd3fc', '#ffffff', '#bae6fd')
+    }
+  },
+  {
+    id: 'retro-confetti-potret',
+    label: 'Retro Confetti Potret',
+    description: 'Potret krem ceria dengan pola confetti pesta warna-warni.',
+    swatch: ['#fff7e6', '#e11d48'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'solid',
+      backgroundColor: '#fff7e6',
+      backgroundGradientTo: '#fff7e6',
+      backgroundPattern: 'confetti',
+      backgroundPatternColor: '#e11d48',
+      backgroundPatternOpacity: 0.5,
+      accentColor: '#e11d48',
+      textColor: '#292524',
+      mutedTextColor: '#78716c',
+      borderColor: '#f59e0b',
+      qrColor: '#0a1533',
+      fontFamily: 'jakarta',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#e11d48', '#292524', '#78716c')
+    }
+  },
+  {
+    id: 'islamic-geo-potret',
+    label: 'Islamic Geo Potret',
+    description: 'Potret navy-emas dengan pola sarang segi enam geometris.',
+    swatch: ['#0a1533', '#d9a521'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#0a1533',
+      backgroundGradientTo: '#1e3a5f',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#0a1533', '#16224a', '#1e3a5f'],
+      backgroundPattern: 'hexagons',
+      backgroundPatternColor: '#d9a521',
+      backgroundPatternOpacity: 0.16,
+      accentColor: '#d9a521',
+      textColor: '#f8f3e3',
+      mutedTextColor: '#d6c491',
+      borderColor: '#d9a521',
+      qrColor: '#0a1533',
+      fontFamily: 'playfair',
+      showPhoto: true,
+      photoShape: 'arch',
+      photoBorder: true,
+      textColors: presetTextColors('#d9a521', '#f8f3e3', '#d6c491')
+    }
+  },
+  {
+    id: 'senja-awan-potret',
+    label: 'Senja Awan Potret',
+    description: 'Potret radial senja dengan pola awan lembut putih.',
+    swatch: ['#7f1d1d', '#fbbf24'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'radial',
+      backgroundColor: '#7f1d1d',
+      backgroundGradientTo: '#fbbf24',
+      backgroundGradientStops: ['#7f1d1d', '#be123c', '#f97316', '#fbbf24'],
+      backgroundPattern: 'clouds',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.3,
+      accentColor: '#fbbf24',
+      textColor: '#ffffff',
+      mutedTextColor: '#ffe4e6',
+      borderColor: '#fbbf24',
+      qrColor: '#0a1533',
+      fontFamily: 'poppins',
+      showPhoto: true,
+      photoShape: 'circle',
+      photoBorder: true,
+      textColors: presetTextColors('#fde68a', '#ffffff', '#ffe4e6')
+    }
+  },
+  {
+    id: 'permen-sparkle-potret',
+    label: 'Permen Sparkle Potret',
+    description: 'Potret pastel permen dengan pola bintang berkilau putih.',
+    swatch: ['#fbcfe8', '#c4b5fd'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#fbcfe8',
+      backgroundGradientTo: '#93c5fd',
+      backgroundGradientAngle: 120,
+      backgroundGradientStops: ['#fbcfe8', '#f9a8d4', '#c4b5fd', '#93c5fd'],
+      backgroundPattern: 'sparkles',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.3,
+      accentColor: '#db2777',
+      textColor: '#831843',
+      mutedTextColor: '#9d174d',
+      borderColor: '#f472b6',
+      qrColor: '#831843',
+      fontFamily: 'poppins',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      textColors: presetTextColors('#db2777', '#831843', '#9d174d')
+    }
+  },
+  {
+    id: 'hutan-daun',
+    label: 'Hutan Daun',
+    description: 'Lanskap gradasi hutan segar dengan pola daun tropis.',
+    swatch: ['#052e16', '#22c55e'],
+    patch: {
+      sizePreset: 'card-large',
+      orientation: 'landscape',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#052e16',
+      backgroundGradientTo: '#bef264',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#052e16', '#166534', '#22c55e', '#bef264'],
+      backgroundPattern: 'leaves',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.14,
+      accentColor: '#84cc16',
+      textColor: '#ffffff',
+      mutedTextColor: '#d9f99d',
+      borderColor: '#84cc16',
+      qrColor: '#052e16',
+      fontFamily: 'jakarta',
+      showPhoto: true,
+      photoShape: 'circle',
+      photoBorder: true,
+      textColors: presetTextColors('#bef264', '#ffffff', '#d9f99d')
+    }
+  },
+  {
+    id: 'emas-3d-potret',
+    label: 'Emas 3D Potret',
+    description: 'Potret charcoal-emas dengan dekorasi grafis kubus, bola, dan piramida 3D.',
+    swatch: ['#111827', '#d9a521'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#111827',
+      backgroundGradientTo: '#374151',
+      backgroundGradientAngle: 135,
+      backgroundGradientStops: ['#111827', '#1f2937', '#374151'],
+      backgroundPattern: 'diamonds',
+      backgroundPatternColor: '#d9a521',
+      backgroundPatternOpacity: 0.18,
+      accentColor: '#d9a521',
+      textColor: '#f8f3e3',
+      mutedTextColor: '#d6c491',
+      borderColor: '#d9a521',
+      qrColor: '#0a1533',
+      fontFamily: 'playfair',
+      showPhoto: true,
+      photoShape: 'arch',
+      photoBorder: true,
+      shapes: [
+        { id: 'preset-emas3d-bola', type: 'sphere', x: 39, y: 3, widthMm: 12, heightMm: 12, rotation: 0, fill: '#d9a521', stroke: '#d9a521', strokeWidth: 0, opacity: 0.95, visible: true, z: 0 },
+        { id: 'preset-emas3d-kubus', type: 'cube', x: 3, y: 63, widthMm: 11, heightMm: 11, rotation: 0, fill: '#c9931b', stroke: '#92400e', strokeWidth: 0.4, opacity: 0.95, visible: true, z: 0 },
+        { id: 'preset-emas3d-piramida', type: 'pyramid', x: 41, y: 67, widthMm: 10, heightMm: 10, rotation: 0, fill: '#b45309', stroke: '#92400e', strokeWidth: 0.4, opacity: 0.95, visible: true, z: 0 }
+      ],
+      textColors: presetTextColors('#fbbf24', '#f8f3e3', '#d6c491')
+    }
+  },
+  {
+    id: 'paper-cut-anak',
+    label: 'Paper Cut Anak',
+    description: 'Lanskap pastel ceria dengan gumpal, bola, dan ombak ala potongan kertas.',
+    swatch: ['#fef3c7', '#f9a8d4'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'landscape',
+      cardsPerPage: 8,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#fef3c7',
+      backgroundGradientTo: '#bfdbfe',
+      backgroundGradientAngle: 120,
+      backgroundGradientStops: ['#fef3c7', '#fbcfe8', '#bfdbfe'],
+      backgroundPattern: 'halftone',
+      backgroundPatternColor: '#f472b6',
+      backgroundPatternOpacity: 0.18,
+      accentColor: '#e11d48',
+      textColor: '#1c1917',
+      mutedTextColor: '#57534e',
+      borderColor: '#f59e0b',
+      qrColor: '#1c1917',
+      fontFamily: 'jakarta',
+      showPhoto: true,
+      photoShape: 'rounded',
+      photoBorder: true,
+      shapes: [
+        { id: 'preset-anak-gumpal', type: 'blob', x: 1, y: 1, widthMm: 17, heightMm: 13, rotation: 0, fill: '#f9a8d4', stroke: '#ec4899', strokeWidth: 0, opacity: 0.85, visible: true, z: 0 },
+        { id: 'preset-anak-bola', type: 'sphere', x: 70, y: 2, widthMm: 13, heightMm: 13, rotation: 0, fill: '#f59e0b', stroke: '#f59e0b', strokeWidth: 0, opacity: 0.95, visible: true, z: 0 },
+        { id: 'preset-anak-ombak', type: 'wave', x: 0, y: 43, widthMm: 85.6, heightMm: 11, rotation: 0, fill: '#6ee7b7', stroke: '#34d399', strokeWidth: 0, opacity: 0.8, visible: true, z: 0 }
+      ],
+      textColors: presetTextColors('#e11d48', '#1c1917', '#57534e')
+    }
+  },
+  {
+    id: 'lava-ember-potret',
+    label: 'Lava Ember Potret',
+    description: 'Potret hitam-merah lava dengan pola segitiga bara api.',
+    swatch: ['#450a0a', '#f59e0b'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#450a0a',
+      backgroundGradientTo: '#fbbf24',
+      backgroundGradientAngle: 160,
+      backgroundGradientStops: ['#450a0a', '#991b1b', '#ea580c', '#fbbf24'],
+      backgroundPattern: 'triangles',
+      backgroundPatternColor: '#fdba74',
+      backgroundPatternOpacity: 0.16,
+      accentColor: '#fbbf24',
+      textColor: '#fff7ed',
+      mutedTextColor: '#fed7aa',
+      borderColor: '#f97316',
+      qrColor: '#450a0a',
+      fontFamily: 'dmSans',
+      showPhoto: true,
+      photoShape: 'hexagon',
+      photoBorder: true,
+      textColors: presetTextColors('#fbbf24', '#fff7ed', '#fed7aa')
+    }
+  },
+  {
+    id: 'royal-pita-potret',
+    label: 'Royal Pita Potret',
+    description: 'Potret navy-emas dengan pita dan segel bintang dekoratif.',
+    swatch: ['#0a1533', '#d9a521'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'portrait',
+      cardsPerPage: 6,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'gradient',
+      backgroundColor: '#0a1533',
+      backgroundGradientTo: '#713f12',
+      backgroundGradientAngle: 150,
+      backgroundGradientStops: ['#0a1533', '#16224a', '#713f12'],
+      backgroundPattern: 'sparkles',
+      backgroundPatternColor: '#d9a521',
+      backgroundPatternOpacity: 0.18,
+      accentColor: '#d9a521',
+      textColor: '#f8f3e3',
+      mutedTextColor: '#d6c491',
+      borderColor: '#d9a521',
+      qrColor: '#0a1533',
+      fontFamily: 'playfair',
+      showPhoto: true,
+      photoShape: 'arch',
+      photoBorder: true,
+      shapes: [
+        { id: 'preset-pita', type: 'ribbon', x: 9, y: 4, widthMm: 36, heightMm: 10, rotation: 0, fill: '#d9a521', stroke: '#92400e', strokeWidth: 0.4, opacity: 0.95, visible: true, z: 0 },
+        { id: 'preset-segel', type: 'burst', x: 41, y: 60, widthMm: 12, heightMm: 12, rotation: 12, fill: '#f59e0b', stroke: '#b45309', strokeWidth: 0.4, opacity: 0.9, visible: true, z: 0 }
+      ],
+      textColors: presetTextColors('#fbbf24', '#f8f3e3', '#d6c491')
+    }
+  },
+  {
+    id: 'mint-gelembung',
+    label: 'Mint Gelembung',
+    description: 'Lanskap radial hijau mint dengan pola lingkaran gelembung.',
+    swatch: ['#022c22', '#2dd4bf'],
+    patch: {
+      sizePreset: 'id-card',
+      orientation: 'landscape',
+      cardsPerPage: 8,
+      cardsPerPageAuto: false,
+      backgroundStyle: 'radial',
+      backgroundColor: '#022c22',
+      backgroundGradientTo: '#99f6e4',
+      backgroundGradientStops: ['#022c22', '#0f766e', '#2dd4bf', '#99f6e4'],
+      backgroundPattern: 'rings',
+      backgroundPatternColor: '#ffffff',
+      backgroundPatternOpacity: 0.18,
+      accentColor: '#2dd4bf',
+      textColor: '#ffffff',
+      mutedTextColor: '#ccfbf1',
+      borderColor: '#5eead4',
+      qrColor: '#022c22',
+      fontFamily: 'jakarta',
+      showPhoto: true,
+      photoShape: 'circle',
+      photoBorder: true,
+      textColors: presetTextColors('#5eead4', '#ffffff', '#ccfbf1')
+    }
+  }
+
 ];
 
 /** Mencegah karakter yang bisa menyuntik CSS saat pengguna menulis font sendiri. */
@@ -2380,6 +2841,28 @@ export function linearGradientCss(angle: number, stops: readonly string[]): stri
 }
 
 /** Hentian gradasi efektif: multi-warna bila ada, selain itu pasangan lama. */
+export function radialGradientCss(stops: readonly string[]): string {
+  if (stops.length < 2) return stops[0] ?? 'transparent';
+  const parts = stops.map((color, index) => `${color} ${Math.round((index / (stops.length - 1)) * 100)}%`);
+  return `radial-gradient(circle at 30% 28%, ${parts.join(', ')})`;
+}
+
+/** Terangkan (positif) atau gelapkan (negatif) warna hex sebesar persen; untuk grafis 3D (fase kubus/bola/piramida). */
+export function shadeColor(hex: string, percent: number): string {
+  const m = hex.trim().match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+  if (!m) return hex;
+  let h = m[1];
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  const p = Math.max(-100, Math.min(100, percent));
+  const channel = (i: number) => {
+    const v = parseInt(h.slice(i, i + 2), 16);
+    const target = p >= 0 ? 255 : 0;
+    return Math.round(v + ((target - v) * Math.abs(p)) / 100);
+  };
+  const rgb = (n: number) => n.toString(16).padStart(2, '0');
+  return `#${rgb(channel(0))}${rgb(channel(2))}${rgb(channel(4))}`;
+}
+
 export function frontGradientStops(template: CardTemplate): string[] {
   return template.backgroundGradientStops && template.backgroundGradientStops.length >= 2
     ? template.backgroundGradientStops
@@ -2522,12 +3005,12 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     widthMm: preset?.widthMm ?? numberIn(value.widthMm, 30, 150, DEFAULT_CARD_TEMPLATE.widthMm),
     heightMm: preset?.heightMm ?? numberIn(value.heightMm, 25, 150, DEFAULT_CARD_TEMPLATE.heightMm),
     orientation: oneOf(value.orientation, ['landscape', 'portrait'] as const, 'landscape'),
-    backgroundStyle: oneOf(value.backgroundStyle, ['solid', 'gradient', 'image'] as const, 'gradient'),
+    backgroundStyle: oneOf(value.backgroundStyle, ['solid', 'gradient', 'radial', 'image'] as const, 'gradient'),
     backgroundColor: colorOr(value.backgroundColor, DEFAULT_CARD_TEMPLATE.backgroundColor),
     backgroundGradientTo: colorOr(value.backgroundGradientTo, DEFAULT_CARD_TEMPLATE.backgroundGradientTo),
     backgroundGradientAngle: numberIn(value.backgroundGradientAngle, 0, 360, 135),
     backgroundGradientStops: gradientStopsOr(value.backgroundGradientStops),
-    backgroundPattern: oneOf(value.backgroundPattern, ['none', 'dots', 'stripes', 'checker', 'grid', 'waves', 'diamonds'] as const, 'none'),
+    backgroundPattern: oneOf(value.backgroundPattern, ['none', 'dots', 'stripes', 'checker', 'grid', 'waves', 'diamonds', 'sparkles', 'rings', 'triangles', 'hexagons', 'crosses', 'chevrons', 'leaves', 'hearts', 'clouds', 'confetti', 'halftone'] as const, 'none'),
     backgroundPatternColor: colorOr(value.backgroundPatternColor, '#ffffff'),
     backgroundPatternOpacity: numberIn(value.backgroundPatternOpacity, 0.03, 1, 0.16),
     backgroundImageDataUrl:
@@ -2639,7 +3122,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
     printMode: oneOf(value.printMode, ['front', 'back', 'front-back'] as const, DEFAULT_CARD_TEMPLATE.printMode),
     backBackgroundStyle: oneOf(
       value.backBackgroundStyle,
-      ['solid', 'gradient', 'image'] as const,
+      ['solid', 'gradient', 'radial', 'image'] as const,
       DEFAULT_CARD_TEMPLATE.backBackgroundStyle
     ),
     backBackgroundColor: colorOr(value.backBackgroundColor, DEFAULT_CARD_TEMPLATE.backBackgroundColor),
@@ -2675,7 +3158,7 @@ export function normalizeCardTemplate(input: Partial<CardTemplate> | null | unde
       const rawShapes = Array.isArray((value as any).shapes) ? ((value as any).shapes as any[]) : [];
       return rawShapes.slice(0, 30).map((shape, i) => ({
         id: typeof shape?.id === 'string' && shape.id ? shape.id.slice(0, 60) : `shape-${i}`,
-        type: oneOf(shape?.type, ['rect', 'circle', 'ellipse', 'line', 'arrow', 'triangle', 'diamond', 'heart', 'hexagon', 'octagon', 'polygon', 'star', 'callout'] as const, 'rect'),
+        type: oneOf(shape?.type, ['rect', 'circle', 'ellipse', 'line', 'arrow', 'triangle', 'diamond', 'heart', 'hexagon', 'octagon', 'polygon', 'star', 'callout', 'blob', 'wave', 'arc', 'ribbon', 'burst', 'cloud', 'leaf', 'flower', 'shield', 'moon', 'lightning', 'crown', 'cube', 'sphere', 'pyramid'] as const, 'rect'),
         sides: numberIn(shape?.sides, 3, 12, 5),
         x: numberIn(shape?.x, 0, 300, 10),
         y: numberIn(shape?.y, 0, 300, 10),
@@ -2993,6 +3476,8 @@ export function shapePoints(type: CardShapeType, sides?: number): string {
       return regular(8, 47);
     case 'star':
       return regular(Math.max(3, Math.min(12, Math.round(sides ?? 5))), 47, 19);
+    case 'burst':
+      return regular(12, 47, 30);
     case 'polygon':
     default:
       return regular(Math.max(3, Math.min(12, Math.round(sides ?? 5))), 47);
@@ -3004,6 +3489,38 @@ export const HEART_PATH =
 
 export const CALLOUT_PATH =
   'M14 6 H86 Q94 6 94 14 V62 Q94 70 86 70 H42 L24 90 L28 70 H14 Q6 70 6 62 V14 Q6 6 14 6 Z';
+
+export const BLOB_PATH =
+  'M56 5 C80 9 95 29 93 53 C91 79 69 96 44 94 C19 92 4 71 7 46 C10 21 31 1 56 5 Z';
+export const WAVE_PATH = 'M0 58 C16 34 34 34 50 58 C66 82 84 82 100 58 L100 100 L0 100 Z';
+export const ARC_PATH = 'M4 96 A46 46 0 0 1 96 96 L74 96 A24 24 0 0 0 26 96 Z';
+export const RIBBON_PATH = 'M12 22 H88 V78 H12 L26 50 Z';
+export const CLOUD_PATH =
+  'M18 82 C8 82 4 70 10 62 C4 50 14 38 26 40 C30 26 48 18 60 26 C72 16 88 26 86 40 C96 44 98 58 90 66 C88 76 78 82 68 80 Z';
+export const LEAF_PATH = 'M86 12 C48 16 20 44 14 86 C56 80 82 52 86 12 Z';
+export const FLOWER_PATH =
+  'M50 50 C66.0 26.0 63.0 10.0 50.0 3.0 C37.0 10.0 34.0 26.0 50 50 Z M50 50 C77.8 57.8 92.1 50.0 94.7 35.5 C84.0 25.3 67.9 27.4 50 50 Z M50 50 C51.2 78.8 63.0 90.0 77.6 88.0 C84.0 74.7 77.1 60.0 50 50 Z M50 50 C22.9 60.0 16.0 74.7 22.4 88.0 C37.0 90.0 48.8 78.8 50 50 Z M50 50 C32.1 27.4 16.0 25.3 5.3 35.5 C7.9 50.0 22.2 57.8 50 50 Z';
+export const SHIELD_PATH = 'M50 4 L88 16 V46 C88 70 70 88 50 97 C30 88 12 70 12 46 V16 Z';
+export const MOON_PATH = 'M66 6 C38 14 20 30 20 50 C20 72 38 88 66 94 C50 80 42 66 42 50 C42 34 50 20 66 6 Z';
+export const LIGHTNING_PATH = 'M56 3 L16 57 H41 L33 97 L85 41 H55 Z';
+export const CROWN_PATH = 'M10 74 L18 34 L36 56 L50 26 L64 56 L82 34 L90 74 Z M10 80 H90 V90 H10 Z';
+
+/** Jalur SVG (viewBox 100x100) untuk bentuk-bentuk berbasis path. */
+export const SHAPE_PATHS: Partial<Record<CardShapeType, string>> = {
+  heart: HEART_PATH,
+  callout: CALLOUT_PATH,
+  blob: BLOB_PATH,
+  wave: WAVE_PATH,
+  arc: ARC_PATH,
+  ribbon: RIBBON_PATH,
+  cloud: CLOUD_PATH,
+  leaf: LEAF_PATH,
+  flower: FLOWER_PATH,
+  shield: SHIELD_PATH,
+  moon: MOON_PATH,
+  lightning: LIGHTNING_PATH,
+  crown: CROWN_PATH
+};
 
 /** Gaya efek teks bebas: bayangan, outline, coret, vertikal (latar diatur terpisah di elemen dalam). */
 export function customTextEffectsStyle(item: CustomTextItem): Record<string, string> {
@@ -3062,7 +3579,17 @@ export const CARD_GRADIENT_PRESETS: CardGradientPreset[] = [
   { id: 'samudra3', label: 'Samudra 3 warna', from: '#082f49', to: '#2dd4bf', stops: ['#082f49', '#0369a1', '#2dd4bf'] },
   { id: 'hutan3', label: 'Hutan 3 warna', from: '#052e16', to: '#84cc16', stops: ['#052e16', '#166534', '#84cc16'] },
   { id: 'ungu3', label: 'Ungu 3 warna', from: '#2e1065', to: '#db2777', stops: ['#2e1065', '#6d28d9', '#db2777'] },
-  { id: 'permen', label: 'Permen 4 warna', from: '#06b6d4', to: '#f59e0b', stops: ['#06b6d4', '#8b5cf6', '#ec4899', '#f59e0b'] }
+  { id: 'permen', label: 'Permen 4 warna', from: '#06b6d4', to: '#f59e0b', stops: ['#06b6d4', '#8b5cf6', '#ec4899', '#f59e0b'] },
+  { id: 'aurora', label: 'Aurora 5 warna', from: '#0b1026', to: '#ec4899', stops: ['#0b1026', '#134e4a', '#0ea5b7', '#7c3aed', '#ec4899'] },
+  { id: 'neoncyber', label: 'Neon cyber', from: '#050816', to: '#d946ef', stops: ['#050816', '#1d4ed8', '#06b6d4', '#d946ef'] },
+  { id: 'lava', label: 'Lava berapi', from: '#450a0a', to: '#f59e0b', stops: ['#450a0a', '#991b1b', '#ea580c', '#fbbf24'] },
+  { id: 'eskristal', label: 'Es kristal', from: '#082f49', to: '#a5f3fc', stops: ['#082f49', '#0284c7', '#38bdf8', '#a5f3fc'] },
+  { id: 'mawaremas', label: 'Mawar emas', from: '#4a044e', to: '#fda4af', stops: ['#4a044e', '#a21caf', '#fb7185', '#fbbf24'] },
+  { id: 'kopisusu', label: 'Kopi susu', from: '#451a03', to: '#fde68a', stops: ['#451a03', '#92400e', '#d97706', '#fde68a'] },
+  { id: 'pelangipastel', label: 'Pelangi pastel', from: '#fda4af', to: '#6ee7b7', stops: ['#fda4af', '#fdba74', '#fde68a', '#86efac', '#6ee7b7'] },
+  { id: 'samudadalam', label: 'Samudra dalam', from: '#020617', to: '#2dd4bf', stops: ['#020617', '#0c4a6e', '#0369a1', '#0d9488', '#2dd4bf'] },
+  { id: 'nebula', label: 'Nebula ungu', from: '#150329', to: '#c026d3', stops: ['#150329', '#3b0764', '#7e22ce', '#c026d3', '#f0abfc'] },
+  { id: 'toskaemas', label: 'Toska emas', from: '#042f2e', to: '#f59e0b', stops: ['#042f2e', '#0f766e', '#14b8a6', '#f59e0b'] }
 ];
 
 /** Luminans relatif WCAG dari warna hex (#rgb/#rrggbb); warna tak valid dianggap 0. */

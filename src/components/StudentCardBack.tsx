@@ -7,6 +7,7 @@ import {
   backGradientStops,
   cardTextVariables,
   linearGradientCss,
+  radialGradientCss,
   renderCardText,
   type CardTemplate
 } from '../lib/cardTemplate';
@@ -44,7 +45,9 @@ function StudentCardBackInner({ student, qr, classNameLabel, groupName, groupDes
   const background =
     template.backBackgroundStyle === 'gradient'
       ? linearGradientCss(template.backBackgroundGradientAngle ?? 135, backGradientStops(template))
-      : template.backBackgroundColor;
+      : template.backBackgroundStyle === 'radial'
+        ? radialGradientCss(backGradientStops(template))
+        : template.backBackgroundColor;
   const heightPx = heightMm * 3.7795;
   const fontScale = cardFontScale(template);
 
