@@ -371,7 +371,11 @@ async function handleCallback(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const code = url.searchParams.get('code') ?? '';
   const state = url.searchParams.get('state') ?? '';
-  const back = (suffix: string) => new Response(null, { status: 302, headers: { Location: `${appRedirectUrl()}${suffix}` } });
+  const back = (suffix: string) => {
+    const base = appRedirectUrl();
+    const joiner = base.includes('?') ? '&' : '?';
+    return new Response(null, { status: 302, headers: { Location: `${base}${joiner}${suffix.replace(/^\?/, '')}` } });
+  };
   if (!googleConfigured()) return back('?drive=error&message=belum-dikonfigurasi');
   const payload = await verifyState(state);
   if (!payload || !code) return back('?drive=error&message=state-tidak-valid');
