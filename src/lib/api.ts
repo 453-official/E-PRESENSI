@@ -763,6 +763,17 @@ export async function getActivityAttendance(activityId: string, date: string): P
   );
 }
 
+export async function getActivityAttendanceAll(activityId: string, limit = 5000): Promise<ActivityAttendance[]> {
+  return unwrap<ActivityAttendance[]>(
+    requireSupabase()
+      .from('activity_attendance')
+      .select('*')
+      .eq('activity_id', activityId)
+      .order('attendance_date', { ascending: true })
+      .limit(limit)
+  );
+}
+
 export async function saveActivityAttendance(input: {
   activityId: string;
   participantId: string;

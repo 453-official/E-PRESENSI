@@ -8,9 +8,10 @@ import {
 } from 'react';
 import { LoaderCircle, X } from 'lucide-react';
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Card({ children, className = '', id }: { children: ReactNode; className?: string; id?: string }) {
   return (
     <section
+      id={id}
       className={`rounded-3xl border border-white/70 bg-white/85 p-4 shadow-card ring-1 ring-brand-950/5 backdrop-blur-xl transition-shadow duration-300 hover:shadow-glow sm:p-6 ${className}`}
     >
       {children}
