@@ -28,10 +28,12 @@ import {
   getClasses,
   getSchoolSettings,
   getStudents,
+  getStudentGroups,
+  syncActivityParticipantGroups,
   updateActivity,
   updateActivityParticipant
 } from '../../lib/api';
-import { groupActivityParticipants } from '../../lib/groups';
+import { groupActivityParticipants, resolveStudentGroup } from '../../lib/groups';
 import { schoolLogoUrl, studentPhotoUrl } from '../../lib/school';
 import { errorMessage } from '../../lib/supabase';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
@@ -74,18 +76,21 @@ interface ActivityForm {
 
 export function ActivitiesPage() {
   const { data, loading, error, reload } = useAsyncData(async () => {
-    const [activities, years, students, classes, settings] = await Promise.all([
+    const [activities, years, students, classes, settings, studentGroupData] = await Promise.all([
       getActivities(),
       getAcademicYears(),
       getStudents(),
       getClasses(),
-      getSchoolSettings()
+      getSchoolSettings(),
+      getStudentGroups().catch(() => ({ groups: [], members: [] }))
     ]);
     return {
       activities,
       years,
       students,
       classes,
+      studentGroups: studentGroupData.groups,
+      studentGroupMembers: studentGroupData.members,
       schoolName: settings?.school_name ?? '',
       logoUrl: schoolLogoUrl(settings?.logo_path ?? null, settings?.updated_at)
     };
@@ -275,6 +280,29 @@ export function ActivitiesPage() {
       setTick((value) => value + 1);
     } catch (caught) {
       setExternalError(errorMessage(caught));
+    } finally {
+      setParticipantBusy(false);
+    }
+  };
+
+  const studentGroupName = (studentId: string | null): string =>
+    studentId
+      ? resolveStudentGroup(studentId, data?.studentGroups ?? [], data?.studentGroupMembers ?? [])?.name ?? ''
+      : '';
+
+  const syncParticipantGroups = async () => {
+    if (!activity) return;
+    setParticipantBusy(true);
+    try {
+      const updated = await syncActivityParticipantGroups(activity.id);
+      window.alert(
+        updated > 0
+          ? `${updated} peserta disamakan kelompoknya dengan data kelompok siswa.`
+          : 'Kelompok peserta sudah sesuai dengan data kelompok siswa.'
+      );
+      setTick((value) => value + 1);
+    } catch (caught) {
+      window.alert(errorMessage(caught));
     } finally {
       setParticipantBusy(false);
     }
@@ -484,6 +512,14 @@ export function ActivitiesPage() {
                   <Button variant="secondary" onClick={generateParticipants} disabled={participantBusy}>
                     <Users className="h-4 w-4" /> Tambah siswa aktif
                   </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => void syncParticipantGroups()}
+                    disabled={participantBusy || participants.length === 0}
+                    title="Samakan kelompok peserta dengan data kelompok siswa (tanpa mengetik ulang per siswa)"
+                  >
+                    <Users className="h-4 w-4" /> Samakan kelompok dari data siswa
+                  </Button>
                   <Button variant="secondary" onClick={() => { setExternalError(null); setExternalForm({ name: '', origin: '', group: '' }); }}>
                     <Plus className="h-4 w-4" /> Peserta eksternal
                   </Button>
@@ -555,6 +591,13 @@ export function ActivitiesPage() {
                                         className="max-w-32"
                                         onBlur={(event) => saveGroup(item, event.target.value.trim())}
                                       />
+                                      {item.student_id &&
+                                        studentGroupName(item.student_id) &&
+                                        studentGroupName(item.student_id) !== item.group_name && (
+                                          <p className="mt-1 text-[11px] font-medium text-amber-600">
+                                            Data siswa: {studentGroupName(item.student_id)}
+                                          </p>
+                                        )}
                                     </td>
                                     <td className="px-3 py-2 text-right">
                                       <button type="button" aria-label="Hapus peserta" className="rounded-lg p-2 text-rose-500 hover:bg-rose-50" onClick={() => removeParticipant(item)}>

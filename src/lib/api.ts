@@ -715,6 +715,14 @@ export async function getActivityParticipants(activityId: string): Promise<Activ
   );
 }
 
+export async function syncActivityParticipantGroups(activityId: string): Promise<number> {
+  const { data, error } = await requireSupabase().rpc('sync_activity_participant_groups', {
+    p_activity_id: activityId
+  });
+  if (error) throw new Error(errorMessage(error));
+  return (data as number) ?? 0;
+}
+
 export async function generateActivityParticipants(activityId: string): Promise<number> {
   const { data, error } = await requireSupabase().rpc('generate_activity_participants', { p_activity_id: activityId });
   if (error) throw new Error(errorMessage(error));
