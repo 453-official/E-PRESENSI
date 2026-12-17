@@ -35,7 +35,7 @@ import {
   statusLabel,
   statusValueFromLabel
 } from '../../lib/attendanceConfig';
-import { groupActivityParticipants, groupDisplayLabel } from '../../lib/groups';
+import { groupActivityParticipants, groupDisplayLabel, type GroupSection } from '../../lib/groups';
 import {
   activityRecapLongRows,
   activityRecapMatrixRows,
@@ -268,6 +268,18 @@ export function PresensiKegiatanPage() {
 
   const setRow = (id: string, patch: Partial<DraftRow>) => {
     setDraft((prev) => ({ ...prev, [id]: { ...(prev[id] ?? emptyRow), ...patch } }));
+  };
+
+  /** Mengisi status bawaan untuk seluruh anggota satu kelompok sekaligus. */
+  const fillSectionStatus = (section: GroupSection<ActivityParticipant>, status: string) => {
+    if (!status) return;
+    setDraft((prev) => {
+      const next = { ...prev };
+      for (const item of section.items) {
+        next[item.id] = { ...(prev[item.id] ?? emptyRow), status };
+      }
+      return next;
+    });
   };
 
   const changedCount = participants.filter((item) => {
@@ -523,15 +535,26 @@ export function PresensiKegiatanPage() {
                     const collapsed = collapsedGroups.includes(section.key);
                     return (
                       <div key={section.key} className="rounded-xl border border-slate-200">
-                        <button
-                          type="button"
-                          onClick={() => toggleGroupSection(section.key)}
-                          aria-expanded={!collapsed}
-                          className="flex w-full items-center gap-1.5 rounded-t-xl bg-brand-50 px-3 py-2 text-left text-sm font-bold text-slate-800"
-                        >
-                          <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
-                          {groupDisplayLabel(section.name)} · {section.items.length} peserta
-                        </button>
+                        <div className="flex items-center gap-2 rounded-t-xl bg-brand-50 px-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleGroupSection(section.key)}
+                            aria-expanded={!collapsed}
+                            className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm font-bold text-slate-800"
+                          >
+                            <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
+                            <span className="truncate">
+                              {groupDisplayLabel(section.name)} · {section.items.length} peserta
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => fillSectionStatus(section, statuses[0]?.value ?? 'present')}
+                            className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                          >
+                            Isi {statuses[0]?.label ?? 'Hadir'}
+                          </button>
+                        </div>
                         {!collapsed && (
                           <div className="grid gap-3 p-3 sm:grid-cols-2">
                             {section.items.map((item) => (
@@ -582,15 +605,24 @@ export function PresensiKegiatanPage() {
                         const headerRow = (
                           <tr key={`head-${section.key}`} className="bg-brand-50">
                             <td colSpan={4 + fields.length} className="py-2">
-                              <button
-                                type="button"
-                                onClick={() => toggleGroupSection(section.key)}
-                                aria-expanded={!collapsed}
-                                className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-800"
-                              >
-                                <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
-                                {groupDisplayLabel(section.name)} · {section.items.length} peserta
-                              </button>
+                              <span className="inline-flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleGroupSection(section.key)}
+                                  aria-expanded={!collapsed}
+                                  className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-800"
+                                >
+                                  <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
+                                  {groupDisplayLabel(section.name)} · {section.items.length} peserta
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => fillSectionStatus(section, statuses[0]?.value ?? 'present')}
+                                  className="rounded-lg px-2 py-0.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                                >
+                                  Isi {statuses[0]?.label ?? 'Hadir'}
+                                </button>
+                              </span>
                             </td>
                           </tr>
                         );

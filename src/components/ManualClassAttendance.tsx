@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Badge, Card, ErrorBanner, InfoBanner, SelectInput } from './ui';
+import { CheckCheck, Search } from 'lucide-react';
+import { Badge, Button, Card, ErrorBanner, InfoBanner, SelectInput, TextInput } from './ui';
 import {
   buildManualAttendanceInput,
   resolveManualStudent
@@ -66,6 +67,9 @@ export function ManualClassAttendance({
 }) {
   const [classId, setClassId] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [rosterQuery, setRosterQuery] = useState('');
+  const [onlyUnmarked, setOnlyUnmarked] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAttendance[]>([]);
   const isToday = date === todayInJakarta();
@@ -81,6 +85,11 @@ export function ManualClassAttendance({
   useEffect(() => {
     void loadPending();
   }, [loadPending, date, sessionType, records.length]);
+
+  useEffect(() => {
+    setRosterQuery('');
+    setOnlyUnmarked(false);
+  }, [classId]);
 
   useEffect(() => {
     if (classId || classes.length === 0) return;
@@ -132,6 +141,16 @@ export function ManualClassAttendance({
     return null;
   };
 
+  const rosterQueryText = rosterQuery.trim().toLowerCase();
+  const visibleRoster = roster.filter((student) => {
+    if (onlyUnmarked && (recordByStudent.has(student.id) || pendingByStudent.has(student.id))) return false;
+    if (!rosterQueryText) return true;
+    return [student.full_name, student.nis ?? '', student.nisn ?? '']
+      .join(' ')
+      .toLowerCase()
+      .includes(rosterQueryText);
+  });
+
   const counts = useMemo(() => {
     const tally = { present: 0, late: 0, excused: 0, sick: 0, absent: 0, pending: 0, empty: 0 };
     for (const student of roster) {
@@ -145,58 +164,40 @@ export function ManualClassAttendance({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roster, recordByStudent, pendingByStudent]);
 
-  const tapStatus = async (student: Student, status: AttendanceStatus) => {
-    if (!isToday || busyId) return;
+  /** Menyimpan satu status tanpa mengurus indikator sibuk; dipakai ketukan & isi massal. */
+  const applyStatus = async (student: Student, status: AttendanceStatus) => {
     const existing = recordByStudent.get(student.id);
     const queued = pendingByStudent.get(student.id);
-    setBusyId(student.id);
-    setLocalError(null);
-    try {
-      const nowIso = new Date().toISOString();
-      if (existing) {
-        if (existing.status === status) return;
-        if (existing.status === 'late' && status === 'present') return;
-        if (!online) {
-          setLocalError(
-            `Catatan ${student.full_name} sudah tersimpan di server; perubahan status perlu internet.`
-          );
-          return;
-        }
-        await updateAttendanceRecordStatus(existing.id, status);
-      } else if (queued) {
-        const queuedStatus = queued.manual_status ?? 'present';
-        if (queuedStatus === status) return;
-        if (!online) {
-          if (queued.id != null) await removePendingAttendance(queued.id);
-          await enqueueAttendance({
-            sync_id: nextSyncId(),
-            student_id: student.id,
-            qr_payload: '',
-            manual_status: status,
-            entry_source: 'manual',
-            session_type: sessionType,
-            scanned_at: queued.scanned_at,
-            status: 'pending',
-            attempts: 0,
-            last_error: null,
-            created_at: queued.created_at
-          });
-        } else {
-          if (!userId) throw new Error('Sesi login berakhir. Silakan masuk lagi.');
-          const resolution = await resolveManualStudent(student.id, sessionType, date);
-          if (!resolution.duplicate) {
-            await insertAttendanceRecord(
-              buildManualAttendanceInput(resolution, {
-                createdBy: userId,
-                scannedAt: nowIso,
-                source: 'manual',
-                status
-              })
-            );
-          }
-          if (queued.id != null) await removePendingAttendance(queued.id);
-        }
-      } else if (online) {
+    const nowIso = new Date().toISOString();
+    if (existing) {
+      if (existing.status === status) return;
+      if (existing.status === 'late' && status === 'present') return;
+      if (!online) {
+        setLocalError(
+          `Catatan ${student.full_name} sudah tersimpan di server; perubahan status perlu internet.`
+        );
+        return;
+      }
+      await updateAttendanceRecordStatus(existing.id, status);
+    } else if (queued) {
+      const queuedStatus = queued.manual_status ?? 'present';
+      if (queuedStatus === status) return;
+      if (!online) {
+        if (queued.id != null) await removePendingAttendance(queued.id);
+        await enqueueAttendance({
+          sync_id: nextSyncId(),
+          student_id: student.id,
+          qr_payload: '',
+          manual_status: status,
+          entry_source: 'manual',
+          session_type: sessionType,
+          scanned_at: queued.scanned_at,
+          status: 'pending',
+          attempts: 0,
+          last_error: null,
+          created_at: queued.created_at
+        });
+      } else {
         if (!userId) throw new Error('Sesi login berakhir. Silakan masuk lagi.');
         const resolution = await resolveManualStudent(student.id, sessionType, date);
         if (!resolution.duplicate) {
@@ -209,28 +210,76 @@ export function ManualClassAttendance({
             })
           );
         }
-      } else {
-        if (await hasPendingAttendance(student.id, sessionType, nowIso)) return;
-        await enqueueAttendance({
-          sync_id: nextSyncId(),
-          student_id: student.id,
-          qr_payload: '',
-          manual_status: status,
-          entry_source: 'manual',
-          session_type: sessionType,
-          scanned_at: nowIso,
-          status: 'pending',
-          attempts: 0,
-          last_error: null,
-          created_at: nowIso
-        });
+        if (queued.id != null) await removePendingAttendance(queued.id);
       }
+    } else if (online) {
+      if (!userId) throw new Error('Sesi login berakhir. Silakan masuk lagi.');
+      const resolution = await resolveManualStudent(student.id, sessionType, date);
+      if (!resolution.duplicate) {
+        await insertAttendanceRecord(
+          buildManualAttendanceInput(resolution, {
+            createdBy: userId,
+            scannedAt: nowIso,
+            source: 'manual',
+            status
+          })
+        );
+      }
+    } else {
+      if (await hasPendingAttendance(student.id, sessionType, nowIso)) return;
+      await enqueueAttendance({
+        sync_id: nextSyncId(),
+        student_id: student.id,
+        qr_payload: '',
+        manual_status: status,
+        entry_source: 'manual',
+        session_type: sessionType,
+        scanned_at: nowIso,
+        status: 'pending',
+        attempts: 0,
+        last_error: null,
+        created_at: nowIso
+      });
+    }
+  };
+
+  const tapStatus = async (student: Student, status: AttendanceStatus) => {
+    if (!isToday || busyId || bulkBusy) return;
+    setBusyId(student.id);
+    setLocalError(null);
+    try {
+      await applyStatus(student, status);
       onSaved();
       await loadPending();
     } catch (caught) {
       setLocalError(errorMessage(caught));
     } finally {
       setBusyId(null);
+    }
+  };
+
+  /** Isi Hadir untuk semua siswa yang belum punya catatan/antrean. */
+  const markRemainingPresent = async () => {
+    if (!isToday || bulkBusy || busyId) return;
+    const targets = roster.filter(
+      (student) => !recordByStudent.has(student.id) && !pendingByStudent.has(student.id)
+    );
+    if (targets.length === 0) return;
+    if (!window.confirm(`Tandai Hadir untuk ${targets.length} siswa yang belum dicatat?`)) return;
+    setBulkBusy(true);
+    setLocalError(null);
+    try {
+      for (const student of targets) {
+        await applyStatus(student, 'present');
+      }
+      onSaved();
+      await loadPending();
+    } catch (caught) {
+      setLocalError(errorMessage(caught));
+      onSaved();
+      await loadPending();
+    } finally {
+      setBulkBusy(false);
     }
   };
 
@@ -278,7 +327,8 @@ export function ManualClassAttendance({
       </div>
 
       <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-        <Badge tone="success">Hadir {counts.present + counts.late}</Badge>
+        <Badge tone="success">Hadir {counts.present}</Badge>
+        {counts.late > 0 && <Badge tone="warning">Terlambat {counts.late}</Badge>}
         <Badge tone="info">Izin {counts.excused}</Badge>
         <Badge tone="neutral">Sakit {counts.sick}</Badge>
         <Badge tone="danger">Alpa {counts.absent}</Badge>
@@ -286,13 +336,50 @@ export function ManualClassAttendance({
         <Badge tone="neutral">Belum {counts.empty} dari {roster.length} siswa</Badge>
       </div>
 
+      {roster.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="relative min-w-48 flex-1 sm:max-w-xs">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden
+            />
+            <TextInput
+              value={rosterQuery}
+              onChange={(event) => setRosterQuery(event.target.value)}
+              placeholder="Cari siswa, NIS, NISN…"
+              aria-label="Cari siswa pada absensi manual"
+              className="pl-9"
+            />
+          </div>
+          <Button
+            variant={onlyUnmarked ? 'primary' : 'secondary'}
+            onClick={() => setOnlyUnmarked((value) => !value)}
+            aria-pressed={onlyUnmarked}
+          >
+            Belum dicatat ({counts.empty})
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => void markRemainingPresent()}
+            disabled={!isToday || bulkBusy || counts.empty === 0}
+            loading={bulkBusy}
+          >
+            <CheckCheck className="h-4 w-4" /> Tandai Hadir semua
+          </Button>
+        </div>
+      )}
+
       {roster.length === 0 ? (
         <p className="mt-3 text-sm text-slate-500">
           {classId ? 'Tidak ada siswa aktif pada kelas ini.' : 'Pilih kelas terlebih dahulu.'}
         </p>
+      ) : visibleRoster.length === 0 ? (
+        <p className="mt-3 rounded-xl bg-slate-50 px-3 py-6 text-center text-sm text-slate-500">
+          Tidak ada siswa yang cocok dengan pencarian atau filter.
+        </p>
       ) : (
         <ul className="mt-3 divide-y divide-slate-100">
-          {roster.map((student) => {
+          {visibleRoster.map((student) => {
             const record = recordByStudent.get(student.id);
             const queued = pendingByStudent.get(student.id);
             const current: AttendanceStatus | 'pending' | null = record
@@ -321,7 +408,7 @@ export function ManualClassAttendance({
                       <button
                         key={option.value}
                         type="button"
-                        disabled={!isToday || busyId === student.id}
+                        disabled={!isToday || bulkBusy || busyId === student.id}
                         aria-pressed={isActive}
                         onClick={() => void tapStatus(student, option.value)}
                         className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
