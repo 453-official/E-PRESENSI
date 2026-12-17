@@ -7,6 +7,7 @@ import {
   formatLetterNumber,
   formatTanggalPanjang,
   normalizeFieldsSchema,
+  prefillTemplateFields,
   renderBodyLines,
   slugifyFieldKey,
   snapshotToDocxLines,
@@ -152,6 +153,25 @@ describe('render badan dan snapshot', () => {
     const docxLines = snapshotToDocxLines(snap).map((line) => line.text);
     expect(docxLines).toContain('NPSN : 12345678    TERAKREDITASI');
     expect(docxLines.some((line) => line.includes('Email: smp@x.id') && line.includes('Website: smp.x.id'))).toBe(true);
+  });
+});
+
+describe('prefill template', () => {
+  it('mengisi kolom yang dikenal, tanggal bawaan, dan pilihan pertama', () => {
+    const tpl: DocTemplate = {
+      ...template,
+      fields_schema: [
+        { key: 'nama_kegiatan', label: 'Nama kegiatan', type: 'text' },
+        { key: 'tanggal_kegiatan', label: 'Tanggal kegiatan', type: 'date' },
+        { key: 'tingkat', label: 'Tingkat', type: 'select', options: ['Sekolah', 'Kabupaten'] },
+        { key: 'catatan', label: 'Catatan', type: 'text' }
+      ]
+    };
+    expect(prefillTemplateFields(tpl, { nama_kegiatan: 'LDKS' }, '2026-12-17')).toEqual({
+      nama_kegiatan: 'LDKS',
+      tanggal_kegiatan: '2026-12-17',
+      tingkat: 'Sekolah'
+    });
   });
 });
 

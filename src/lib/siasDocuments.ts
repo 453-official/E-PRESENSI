@@ -78,6 +78,7 @@ export interface DocTemplateVersion {
 
 export interface SiasDocument {
   id: string;
+  activity_id?: string | null;
   template_id: string | null;
   template_version: number | null;
   template_name: string;
@@ -375,6 +376,21 @@ export function buildDocumentVariables(input: BuildSnapshotInput): Record<string
     perihal: input.title,
     lampiran: input.attachment
   };
+}
+
+/** Mengisi kolom template dari nilai yang diketahui; tanggal & pilihan memakai bawaan. */
+export function prefillTemplateFields(
+  template: DocTemplate,
+  known: Record<string, string>,
+  fallbackDate: string
+): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const field of template.fields_schema ?? []) {
+    if (known[field.key] !== undefined) values[field.key] = known[field.key];
+    else if (field.type === 'date') values[field.key] = fallbackDate;
+    else if (field.type === 'select') values[field.key] = field.options?.[0] ?? '';
+  }
+  return values;
 }
 
 /** Merender badan template menjadi baris paragraf/bullet setelah substitusi variabel. */

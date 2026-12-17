@@ -1213,6 +1213,18 @@ export async function getSiasDocuments(): Promise<import('./siasDocuments').Sias
   );
 }
 
+export async function getSiasDocumentsByActivity(
+  activityId: string
+): Promise<import('./siasDocuments').SiasDocument[]> {
+  return unwrap<import('./siasDocuments').SiasDocument[]>(
+    requireSupabase()
+      .from('sias_documents')
+      .select('*')
+      .eq('activity_id', activityId)
+      .order('created_at', { ascending: false })
+  );
+}
+
 export async function createSiasDocument(
   input: Record<string, unknown>,
   createdBy: string | null
