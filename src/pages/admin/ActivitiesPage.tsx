@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CalendarDays, ChevronDown, IdCard, ListChecks, Plus, Printer, Trash2, Users } from 'lucide-react';
+import { CalendarDays, ChevronDown, IdCard, ListChecks, Plus, Printer, Search, Trash2, Users } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -33,7 +33,7 @@ import {
   updateActivity,
   updateActivityParticipant
 } from '../../lib/api';
-import { groupActivityParticipants, resolveStudentGroup } from '../../lib/groups';
+import { groupActivityParticipants, groupDisplayLabel, resolveStudentGroup } from '../../lib/groups';
 import { schoolLogoUrl, studentPhotoUrl } from '../../lib/school';
 import { errorMessage } from '../../lib/supabase';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
@@ -101,6 +101,7 @@ export function ActivitiesPage() {
   const [tab, setTab] = useState<Tab>('kegiatan');
 
   const [participants, setParticipants] = useState<ActivityParticipant[]>([]);
+  const [participantQuery, setParticipantQuery] = useState('');
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -127,6 +128,10 @@ export function ActivitiesPage() {
       cancelled = true;
     };
   }, [activity, tick]);
+
+  useEffect(() => {
+    setParticipantQuery('');
+  }, [activity?.id]);
 
   const studentById = useMemo(() => {
     const map = new Map<string, Student>();
@@ -289,6 +294,8 @@ export function ActivitiesPage() {
     studentId
       ? resolveStudentGroup(studentId, data?.studentGroups ?? [], data?.studentGroupMembers ?? [])?.name ?? ''
       : '';
+  const participantExpectedGroup = (item: ActivityParticipant): string =>
+    item.student_id ? studentGroupName(item.student_id) : '';
 
   const syncParticipantGroups = async () => {
     if (!activity) return;
@@ -317,6 +324,28 @@ export function ActivitiesPage() {
       window.alert(errorMessage(caught));
     }
   };
+
+  const participantQueryText = participantQuery.trim().toLowerCase();
+  const searchedParticipants = participantQueryText
+    ? participants.filter((item) =>
+        [
+          item.participant_number,
+          participantName(item),
+          participantOrigin(item),
+          item.group_name,
+          participantExpectedGroup(item)
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(participantQueryText)
+      )
+    : participants;
+  const participantSections = groupActivityParticipants(searchedParticipants);
+  const namedGroupCount = new Set(participants.map((item) => item.group_name.trim()).filter(Boolean)).size;
+  const ungroupedCount = participants.filter((item) => !item.group_name.trim()).length;
+  const groupMismatchCount = participants.filter(
+    (item) => participantExpectedGroup(item) && participantExpectedGroup(item) !== item.group_name
+  ).length;
 
   const [collapsedActivityGroups, setCollapsedActivityGroups] = useState<string[]>([]);
   const toggleActivityGroup = (key: string) =>
@@ -510,7 +539,7 @@ export function ActivitiesPage() {
                 <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Peserta ({participants.length})</h2>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={generateParticipants} disabled={participantBusy}>
-                    <Users className="h-4 w-4" /> Tambah siswa aktif
+                    <Users className="h-4 w-4" /> Tambah semua siswa aktif
                   </Button>
                   <Button
                     variant="secondary"
@@ -525,11 +554,37 @@ export function ActivitiesPage() {
                   </Button>
                 </div>
               </div>
+              {participants.length > 0 && (
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <div className="relative min-w-48 flex-1 sm:max-w-sm">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                      aria-hidden
+                    />
+                    <TextInput
+                      value={participantQuery}
+                      onChange={(event) => setParticipantQuery(event.target.value)}
+                      placeholder="Cari nama, nomor peserta, kelas, kelompok…"
+                      aria-label="Cari peserta"
+                      className="pl-9"
+                    />
+                  </div>
+                  <Badge tone="info">{namedGroupCount} kelompok</Badge>
+                  <Badge>{participants.length} peserta</Badge>
+                  {ungroupedCount > 0 && <Badge tone="warning">{ungroupedCount} tanpa kelompok</Badge>}
+                  {groupMismatchCount > 0 && <Badge tone="warning">{groupMismatchCount} beda dari data siswa</Badge>}
+                </div>
+              )}
               {participants.length === 0 ? (
                 <EmptyState title="Belum ada peserta" description="Tambahkan siswa aktif atau peserta eksternal." />
               ) : (
                 <div className="space-y-3">
-                  {groupActivityParticipants(participants).map((section) => {
+                  {participantSections.length === 0 && (
+                    <p className="rounded-xl bg-slate-50 px-3 py-6 text-center text-sm text-slate-500">
+                      Tidak ada peserta yang cocok dengan pencarian.
+                    </p>
+                  )}
+                  {participantSections.map((section) => {
                     const collapsed = collapsedActivityGroups.includes(section.key);
                     return (
                       <div key={section.key} className="overflow-hidden rounded-xl border border-slate-200">
@@ -542,7 +597,7 @@ export function ActivitiesPage() {
                           >
                             <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
                             <span className="truncate">
-                              {section.name ? `Kelompok ${section.name}` : 'Tanpa kelompok'} · {section.items.length} peserta
+                              {groupDisplayLabel(section.name)} · {section.items.length} peserta
                             </span>
                           </button>
                           <form
@@ -591,13 +646,18 @@ export function ActivitiesPage() {
                                         className="max-w-32"
                                         onBlur={(event) => saveGroup(item, event.target.value.trim())}
                                       />
-                                      {item.student_id &&
-                                        studentGroupName(item.student_id) &&
-                                        studentGroupName(item.student_id) !== item.group_name && (
-                                          <p className="mt-1 text-[11px] font-medium text-amber-600">
-                                            Data siswa: {studentGroupName(item.student_id)}
-                                          </p>
-                                        )}
+                                      {participantExpectedGroup(item) && participantExpectedGroup(item) !== item.group_name && (
+                                        <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-600">
+                                          <span>Data siswa: {participantExpectedGroup(item)}</span>
+                                          <button
+                                            type="button"
+                                            className="font-bold underline underline-offset-2"
+                                            onClick={() => void saveGroup(item, participantExpectedGroup(item))}
+                                          >
+                                            Pakai
+                                          </button>
+                                        </p>
+                                      )}
                                     </td>
                                     <td className="px-3 py-2 text-right">
                                       <button type="button" aria-label="Hapus peserta" className="rounded-lg p-2 text-rose-500 hover:bg-rose-50" onClick={() => removeParticipant(item)}>

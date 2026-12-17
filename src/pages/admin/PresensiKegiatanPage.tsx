@@ -35,7 +35,7 @@ import {
   statusLabel,
   statusValueFromLabel
 } from '../../lib/attendanceConfig';
-import { groupActivityParticipants } from '../../lib/groups';
+import { groupActivityParticipants, groupDisplayLabel } from '../../lib/groups';
 import {
   activityRecapLongRows,
   activityRecapMatrixRows,
@@ -127,19 +127,18 @@ export function PresensiKegiatanPage() {
   }, [activity, date, tick]);
 
   const [groupFilter, setGroupFilter] = useState('');
+  const [participantQuery, setParticipantQuery] = useState('');
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
   const toggleGroupSection = (key: string) =>
     setCollapsedGroups((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]));
 
   useEffect(() => {
     setGroupFilter('');
+    setParticipantQuery('');
     setCollapsedGroups([]);
   }, [activity?.id]);
 
   const groupedParticipants = useMemo(() => groupActivityParticipants(participants), [participants]);
-  const visibleGroupSections = groupFilter
-    ? groupedParticipants.filter((section) => section.key === groupFilter)
-    : groupedParticipants;
 
   const config = normalizeAttendanceConfig(activity?.attendance_config);
   const statuses = config.statuses ?? DEFAULT_ACTIVITY_STATUSES;
@@ -182,6 +181,21 @@ export function PresensiKegiatanPage() {
     const student = studentById.get(item.student_id);
     return data?.classes.find((kelas) => kelas.id === student?.class_id)?.name ?? '';
   };
+
+  const participantQueryText = participantQuery.trim().toLowerCase();
+  const visibleGroupSections = groupedParticipants
+    .filter((section) => !groupFilter || section.key === groupFilter)
+    .map((section) => {
+      if (!participantQueryText) return section;
+      const items = section.items.filter((item) =>
+        [item.participant_number, participantName(item), participantOrigin(item), item.group_name]
+          .join(' ')
+          .toLowerCase()
+          .includes(participantQueryText)
+      );
+      return { ...section, items };
+    })
+    .filter((section) => section.items.length > 0);
 
   const recapParticipantInfos = useMemo(
     () =>
@@ -465,18 +479,30 @@ export function PresensiKegiatanPage() {
           {activity && (
             <Card>
               {participants.length > 0 && (
-                <div className="mb-3 max-w-xs">
+                <div className="mb-3 grid gap-2 sm:max-w-xl sm:grid-cols-2">
                   <Field label="Kelompok kegiatan">
                     <SelectInput value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
                       <option value="">Semua kelompok</option>
                       {groupedParticipants.map((section) => (
                         <option key={section.key} value={section.key}>
-                          {section.name ? `Kelompok ${section.name}` : 'Tanpa kelompok'} ({section.items.length})
+                          {groupDisplayLabel(section.name)} ({section.items.length})
                         </option>
                       ))}
                     </SelectInput>
                   </Field>
-                  <p className="mt-1 text-[11px] text-slate-500">Filter hanya menampilkan kelompok ini; tombol Simpan tetap menyimpan semua perubahan.</p>
+                  <Field label="Cari peserta">
+                    <TextInput
+                      value={participantQuery}
+                      onChange={(event) => setParticipantQuery(event.target.value)}
+                      placeholder="Nama, nomor peserta, kelas…"
+                    />
+                  </Field>
+                  <p className="text-[11px] text-slate-500 sm:col-span-2">
+                    Filter hanya menampilkan peserta yang dipilih; tombol Simpan tetap menyimpan semua perubahan.
+                    {participantQueryText
+                      ? ` Menampilkan ${visibleGroupSections.reduce((total, section) => total + section.items.length, 0)} dari ${participants.length} peserta.`
+                      : ''}
+                  </p>
                 </div>
               )}
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -504,7 +530,7 @@ export function PresensiKegiatanPage() {
                           className="flex w-full items-center gap-1.5 rounded-t-xl bg-brand-50 px-3 py-2 text-left text-sm font-bold text-slate-800"
                         >
                           <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
-                          {section.name ? `Kelompok ${section.name}` : 'Tanpa kelompok'} · {section.items.length} peserta
+                          {groupDisplayLabel(section.name)} · {section.items.length} peserta
                         </button>
                         {!collapsed && (
                           <div className="grid gap-3 p-3 sm:grid-cols-2">
@@ -563,7 +589,7 @@ export function PresensiKegiatanPage() {
                                 className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-800"
                               >
                                 <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
-                                {section.name ? `Kelompok ${section.name}` : 'Tanpa kelompok'} · {section.items.length} peserta
+                                {groupDisplayLabel(section.name)} · {section.items.length} peserta
                               </button>
                             </td>
                           </tr>
@@ -716,7 +742,7 @@ export function PresensiKegiatanPage() {
                         <tbody className="divide-y divide-slate-100">
                           {recap.perGroup.map((group) => (
                             <tr key={group.key}>
-                              <td className="py-2 font-medium">{group.name ? `Kelompok ${group.name}` : 'Tanpa kelompok'}</td>
+                              <td className="py-2 font-medium">{groupDisplayLabel(group.name)}</td>
                               <td className="py-2 tabular-nums">{group.participantCount} peserta</td>
                               <td className="py-2 tabular-nums">{group.filled}</td>
                               <td className="py-2 tabular-nums">{group.empty}</td>
@@ -753,7 +779,7 @@ export function PresensiKegiatanPage() {
                               <td className="py-2 font-mono text-xs font-semibold">{participant.participantNumber}</td>
                               <td className="py-2 font-medium">{participant.name}</td>
                               <td className="py-2">{participant.origin || '–'}</td>
-                              <td className="py-2">{participant.groupName ? `Kelompok ${participant.groupName}` : 'Tanpa kelompok'}</td>
+                              <td className="py-2">{groupDisplayLabel(participant.groupName)}</td>
                               {recap.dates.map((day) => {
                                 const value = recap.statusByParticipantDate.get(participant.id)?.get(day) ?? '';
                                 return (

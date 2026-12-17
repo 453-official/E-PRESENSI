@@ -11,7 +11,14 @@ export interface GroupSection<T> {
 }
 
 const byName = (a: GroupSection<unknown>, b: GroupSection<unknown>) =>
-  a.name.localeCompare(b.name, 'id');
+  a.name.localeCompare(b.name, 'id', { numeric: true });
+
+/** Label tampilan kelompok; nama yang sudah berawalan "Kelompok" tidak digandakan. */
+export function groupDisplayLabel(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return 'Tanpa kelompok';
+  return /^kelompok\b/i.test(trimmed) ? trimmed : `Kelompok ${trimmed}`;
+}
 
 /**
  * Mengelompokkan peserta kegiatan berdasarkan `group_name` (teks bebas pada

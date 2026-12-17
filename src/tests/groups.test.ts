@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_GROUP_KEY, groupActivityParticipants, groupCodesByStudentGroup, resolveStudentGroup } from '../lib/groups';
+import { NO_GROUP_KEY, groupActivityParticipants, groupCodesByStudentGroup, groupDisplayLabel, resolveStudentGroup } from '../lib/groups';
 import type { ActivityParticipant, QrCodeRow, StudentGroupMemberRow, StudentGroupRow } from '../lib/types';
 
 const participant = (id: string, groupName: string): ActivityParticipant =>
@@ -37,6 +37,21 @@ describe('kelompok kegiatan & kelompok siswa', () => {
     expect(sections[1].items.map((i) => i.id)).toEqual(['p1', 'p5']);
     expect(sections[2].key).toBe(NO_GROUP_KEY);
     expect(sections[2].items.map((i) => i.id)).toEqual(['p2']);
+  });
+
+  it('urutan kelompok memakai angka alami (Kelompok 2 sebelum Kelompok 10)', () => {
+    const sections = groupActivityParticipants([
+      participant('p1', 'Kelompok 10'),
+      participant('p2', 'Kelompok 2'),
+      participant('p3', 'Kelompok 1')
+    ]);
+    expect(sections.map((s) => s.name)).toEqual(['Kelompok 1', 'Kelompok 2', 'Kelompok 10']);
+  });
+
+  it('label kelompok tidak menggandakan kata Kelompok', () => {
+    expect(groupDisplayLabel('Kelompok 1 Putra')).toBe('Kelompok 1 Putra');
+    expect(groupDisplayLabel('Regu Elang')).toBe('Kelompok Regu Elang');
+    expect(groupDisplayLabel('   ')).toBe('Tanpa kelompok');
   });
 
   it('tanpa peserta tidak menghasilkan seksi', () => {
