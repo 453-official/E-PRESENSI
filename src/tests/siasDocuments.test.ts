@@ -132,7 +132,8 @@ describe('render badan dan snapshot', () => {
       settings: {
         schoolName: 'SMP X',
         foundationName: 'Yayasan Y',
-        identityLine: 'NPSN : 12345678    TERAKREDITASI',
+        identityLine: 'NPSN : 12345678',
+        accreditation: 'TERAKREDITASI',
         address: 'Lamongan',
         phone: '0812 3456',
         email: 'smp@x.id',
@@ -148,10 +149,12 @@ describe('render badan dan snapshot', () => {
       recipient: '',
       signatory: { name: 'Kepala Z', role: 'Kepala Sekolah', nip: '' }
     });
-    expect(snap.kop.identityLine).toContain('TERAKREDITASI');
+    expect(snap.kop.identityLine).toBe('NPSN : 12345678');
+    expect(snap.kop.accreditation).toBe('TERAKREDITASI');
     expect(snap.kop.phone).toBe('0812 3456');
     const docxLines = snapshotToDocxLines(snap).map((line) => line.text);
-    expect(docxLines).toContain('NPSN : 12345678    TERAKREDITASI');
+    expect(docxLines).toContain('NPSN : 12345678');
+    expect(docxLines).toContain('TERAKREDITASI');
     expect(docxLines.some((line) => line.includes('Email: smp@x.id') && line.includes('Website: smp.x.id'))).toBe(true);
   });
 });
@@ -179,7 +182,7 @@ describe('identitas kop', () => {
   it('disusun dari data sekolah dan melewati bagian yang kosong', () => {
     expect(
       composeSchoolIdentity({ nss: '1', nds: '2', nisNumber: '3', npsn: '4', accreditation: 'TERAKREDITASI' })
-    ).toBe('NSS : 1    NDS : 2    NIS : 3    NPSN : 4    TERAKREDITASI');
+    ).toBe('NSS : 1    NDS : 2    NIS : 3    NPSN : 4');
     expect(composeSchoolIdentity({ npsn: '4' })).toBe('NPSN : 4');
     expect(composeSchoolIdentity({})).toBe('');
   });

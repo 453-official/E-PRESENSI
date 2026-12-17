@@ -171,6 +171,7 @@ export interface DocSnapshot {
     foundationName: string;
     schoolName: string;
     identityLine: string;
+    accreditation: string;
     address: string;
     phone: string;
     email: string;
@@ -322,8 +323,7 @@ export function composeSchoolIdentity(parts: SchoolIdentityParts): string {
     parts.nss ? `NSS : ${parts.nss}` : '',
     parts.nds ? `NDS : ${parts.nds}` : '',
     parts.nisNumber ? `NIS : ${parts.nisNumber}` : '',
-    parts.npsn ? `NPSN : ${parts.npsn}` : '',
-    parts.accreditation ?? ''
+    parts.npsn ? `NPSN : ${parts.npsn}` : ''
   ]
     .filter(Boolean)
     .join('    ');
@@ -333,6 +333,7 @@ export interface DocSettingsLite {
   schoolName: string;
   foundationName: string;
   identityLine?: string;
+  accreditation?: string;
   address: string;
   phone?: string;
   email?: string;
@@ -448,6 +449,7 @@ export function buildDocumentSnapshot(input: BuildSnapshotInput): DocSnapshot {
       foundationName: input.settings.foundationName,
       schoolName: input.settings.schoolName,
       identityLine: input.settings.identityLine ?? '',
+      accreditation: input.settings.accreditation ?? '',
       address: input.settings.address,
       phone: input.settings.phone ?? '',
       email: input.settings.email ?? '',
@@ -483,6 +485,9 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
     if (snapshot.kop.foundationName) lines.push({ text: snapshot.kop.foundationName, align: 'center', sizePt: 10 });
     lines.push({ text: snapshot.kop.schoolName.toUpperCase(), bold: true, align: 'center', sizePt: 16 });
     if (snapshot.kop.identityLine) lines.push({ text: snapshot.kop.identityLine, align: 'center', sizePt: 10 });
+    if (snapshot.kop.accreditation && !(snapshot.kop.identityLine ?? '').includes(snapshot.kop.accreditation)) {
+      lines.push({ text: snapshot.kop.accreditation, bold: true, align: 'center', sizePt: 11 });
+    }
     if (snapshot.kop.address) lines.push({ text: snapshot.kop.address, align: 'center', sizePt: 10 });
     const contact = [
       snapshot.kop.phone ? `Telp. ${snapshot.kop.phone}` : '',

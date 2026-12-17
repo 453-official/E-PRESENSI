@@ -13,6 +13,11 @@ export function schoolLogoUrl(path: string | null, version?: string | null): str
   return version ? `${base}?v=${encodeURIComponent(version)}` : base;
 }
 
+/** Logo untuk dokumen: unggahan sekolah bila ada, selain itu logo bawaan aplikasi. */
+export function schoolLogoUrlWithFallback(path: string | null, version?: string | null): string {
+  return schoolLogoUrl(path, version) ?? `${import.meta.env.BASE_URL}logo-sekolah.png`;
+}
+
 /** URL publik pas foto siswa di bucket yang sama dengan logo sekolah. */
 export function studentPhotoUrl(path: string | null): string | null {
   if (!path || !supabaseConfig.url) return null;

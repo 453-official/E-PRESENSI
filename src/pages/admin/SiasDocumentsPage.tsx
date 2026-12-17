@@ -89,7 +89,7 @@ import {
 } from '../../lib/siasDocuments';
 import { archiveToDriveInBackground } from '../../lib/googleDrive';
 import { siasFolderFor, datedDriveFileName } from '../../lib/driveTaxonomy';
-import { schoolLogoUrl } from '../../lib/school';
+import { schoolLogoUrlWithFallback } from '../../lib/school';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { GUIDED_STEPS, fieldHelp, guidedProgress } from '../../lib/siasGuided';
 import {
@@ -148,6 +148,9 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
                 {snapshot.kop.schoolName}
               </p>
               {snapshot.kop.identityLine && <p style={{ fontSize: '0.8em' }}>{snapshot.kop.identityLine}</p>}
+              {snapshot.kop.accreditation && !(snapshot.kop.identityLine ?? '').includes(snapshot.kop.accreditation) && (
+                <p style={{ fontSize: '0.8em', fontWeight: 700, letterSpacing: '0.12em' }}>{snapshot.kop.accreditation}</p>
+              )}
               {snapshot.kop.address && <p style={{ fontSize: '0.8em' }}>{snapshot.kop.address}</p>}
               {(snapshot.kop.phone || snapshot.kop.email || snapshot.kop.website) && (
                 <p style={{ fontSize: '0.78em' }}>
@@ -437,15 +440,15 @@ export function SiasDocumentsPage() {
           nss: data?.settings?.nss,
           nds: data?.settings?.nds,
           nisNumber: data?.settings?.nis_number,
-          npsn: data?.settings?.npsn,
-          accreditation: data?.settings?.accreditation
+          npsn: data?.settings?.npsn
         }),
+      accreditation: data?.settings?.accreditation ?? '',
       address: data?.settings?.address ?? '',
       phone: data?.settings?.phone ?? '',
       email: data?.settings?.email ?? '',
       website: data?.settings?.website ?? '',
       principalName: data?.settings?.principal_name ?? '',
-      logoUrl: schoolLogoUrl(data?.settings?.logo_path ?? null, data?.settings?.updated_at)
+      logoUrl: schoolLogoUrlWithFallback(data?.settings?.logo_path ?? null, data?.settings?.updated_at)
     }),
     [data?.settings]
   );
@@ -1964,7 +1967,7 @@ export function SiasDocumentsPage() {
                   <Field label="Alamat">
                     <TextInput value={settingsForm.address} onChange={(e) => setSettingsForm((p) => ({ ...p, address: e.target.value }))} disabled={!canManage} />
                   </Field>
-                  <Field label="Baris identitas kop" hint="Kosongkan agar disusun otomatis dari Data Sekolah (NSS/NDS/NIS/NPSN/akreditasi).">
+                  <Field label="Baris identitas kop" hint="Kosongkan agar disusun otomatis dari Data Sekolah (NSS/NDS/NIS/NPSN). Akreditasi tampil pada barisnya sendiri.">
                     <TextInput value={settingsForm.doc_header_identity} onChange={(e) => setSettingsForm((p) => ({ ...p, doc_header_identity: e.target.value }))} disabled={!canManage} />
                   </Field>
                   <Field label="Telepon">

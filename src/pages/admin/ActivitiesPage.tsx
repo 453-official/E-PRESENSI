@@ -36,7 +36,7 @@ import {
   updateActivityParticipant
 } from '../../lib/api';
 import { groupActivityParticipants, groupDisplayLabel, resolveStudentGroup } from '../../lib/groups';
-import { schoolLogoUrl, studentPhotoUrl } from '../../lib/school';
+import { schoolLogoUrlWithFallback, studentPhotoUrl } from '../../lib/school';
 import { errorMessage } from '../../lib/supabase';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
 import type {
@@ -99,7 +99,7 @@ export function ActivitiesPage() {
       foundationName: settings?.foundation_name ?? '',
       address: settings?.address ?? '',
       principalName: settings?.principal_name ?? '',
-      logoUrl: schoolLogoUrl(settings?.logo_path ?? null, settings?.updated_at)
+      logoUrl: schoolLogoUrlWithFallback(settings?.logo_path ?? null, settings?.updated_at)
     };
   }, []);
 
