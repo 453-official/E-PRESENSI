@@ -79,6 +79,10 @@ export interface DocTemplateVersion {
 export interface SiasDocument {
   id: string;
   activity_id?: string | null;
+  workflow_status?: string | null;
+  workflow_note?: string | null;
+  workflow_actor?: string | null;
+  workflow_updated_at?: string | null;
   template_id: string | null;
   template_version: number | null;
   template_name: string;

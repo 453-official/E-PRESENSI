@@ -92,6 +92,13 @@ import { siasFolderFor, datedDriveFileName } from '../../lib/driveTaxonomy';
 import { schoolLogoUrl } from '../../lib/school';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { GUIDED_STEPS, fieldHelp, guidedProgress } from '../../lib/siasGuided';
+import {
+  DOC_WORKFLOW_STATUSES,
+  availableWorkflowActions,
+  nextWorkflowStatus,
+  workflowStatusOf,
+  type DocWorkflowAction
+} from '../../lib/siasWorkflow';
 import { todayInJakarta } from '../../lib/time';
 import type { SiasStaff } from '../../lib/sias';
 
@@ -490,6 +497,43 @@ export function SiasDocumentsPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const applyWorkflow = async (doc: SiasDocument, action: DocWorkflowAction) => {
+    const current = workflowStatusOf(doc);
+    const next = nextWorkflowStatus(current, action);
+    if (!next) return;
+    let note = '';
+    if (action === 'revision') {
+      const input = window.prompt('Catatan revisi untuk pembuat dokumen:');
+      if (input === null) return;
+      note = input.trim();
+      if (!note) {
+        setActionError('Catatan revisi wajib diisi.');
+        return;
+      }
+    }
+    if (action === 'reopen' && !window.confirm('Buka kembali dokumen yang sudah disetujui untuk diperiksa ulang?')) return;
+    await runDocAction(async () => {
+      const updated = await updateSiasDocument(doc.id, {
+        workflow_status: next,
+        workflow_note: note,
+        workflow_actor: actorName,
+        workflow_updated_at: new Date().toISOString()
+      });
+      await logAudit(
+        action === 'submit'
+          ? 'submitted_review'
+          : action === 'approve'
+            ? 'approved'
+            : action === 'revision'
+              ? 'revision_requested'
+              : 'reopened',
+        updated,
+        { note }
+      );
+      if (detailDoc?.id === doc.id) setDetailDoc(updated);
+    }, 'Status pemeriksaan diperbarui.');
   };
 
   // ---------- Buat / edit dokumen ----------
@@ -1537,6 +1581,11 @@ export function SiasDocumentsPage() {
                         </p>
                       </div>
                       <Badge tone={statusTone(doc.status)}>{STATUS_LABELS[doc.status]}</Badge>
+                      {workflowStatusOf(doc) !== 'draft' && (
+                        <Badge tone={DOC_WORKFLOW_STATUSES[workflowStatusOf(doc)].tone}>
+                          {DOC_WORKFLOW_STATUSES[workflowStatusOf(doc)].label}
+                        </Badge>
+                      )}
                       <Button
                         variant="secondary"
                         disabled={!doc.snapshot}
@@ -2076,6 +2125,42 @@ export function SiasDocumentsPage() {
               <span className="text-xs text-slate-500">
                 {detailDoc.template_name} v{detailDoc.template_version ?? '—'} · {detailDoc.doc_date}
               </span>
+              <Badge tone={DOC_WORKFLOW_STATUSES[workflowStatusOf(detailDoc)].tone}>
+                {DOC_WORKFLOW_STATUSES[workflowStatusOf(detailDoc)].label}
+              </Badge>
+            </div>
+            <div className="rounded-xl border border-slate-200 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Pemeriksaan dokumen</span>
+                  <Badge tone={DOC_WORKFLOW_STATUSES[workflowStatusOf(detailDoc)].tone}>
+                    {DOC_WORKFLOW_STATUSES[workflowStatusOf(detailDoc)].label}
+                  </Badge>
+                  {detailDoc.workflow_actor && (
+                    <span className="text-[11px] text-slate-500">
+                      {detailDoc.workflow_actor}
+                      {detailDoc.workflow_updated_at ? ` · ${detailDoc.workflow_updated_at.slice(0, 10)}` : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {canWrite &&
+                    availableWorkflowActions(workflowStatusOf(detailDoc)).map((spec) => (
+                      <Button
+                        key={spec.action}
+                        variant={spec.action === 'approve' ? 'primary' : 'secondary'}
+                        onClick={() => void applyWorkflow(detailDoc, spec.action)}
+                      >
+                        {spec.label}
+                      </Button>
+                    ))}
+                </div>
+              </div>
+              {detailDoc.workflow_note && (
+                <p className="mt-2 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+                  Catatan: {detailDoc.workflow_note}
+                </p>
+              )}
             </div>
             {detailDoc.snapshot ? (
               <DocPreviewFrame snapshot={detailDoc.snapshot as DocSnapshot} />
