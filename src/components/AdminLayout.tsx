@@ -5,6 +5,7 @@ import {
   Bell,
   BookOpen,
   ChevronDown,
+  UserRound,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
@@ -172,7 +173,7 @@ export function AdminLayout() {
     touchRef.current = null;
     if (!start) return;
     const dx = event.changedTouches[0].clientX - start.x;
-    if (!open && isMobileMode && start.x <= 28 && dx > 60) setOpen(true);
+    if (!open && isMobileMode && start.x <= 48 && dx > 60) setOpen(true);
     else if (open && dx < -60) setOpen(false);
   };
 
@@ -258,6 +259,17 @@ export function AdminLayout() {
             </div>
           )}
         </div>
+        {isMobileMode && (
+          <button
+            type="button"
+            onClick={() => navigate('/admin/settings?tab=akun')}
+            aria-label="Buka profil"
+            title="Profil"
+            className="rounded-xl bg-white/70 p-2 text-slate-600 ring-1 ring-brand-950/10 transition hover:ring-brand-300"
+          >
+            <UserRound className="h-5 w-5" aria-hidden />
+          </button>
+        )}
         <div className={`relative ${isMobileMode ? 'hidden' : 'block'}`}>
           <button
             type="button"
