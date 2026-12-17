@@ -8,6 +8,7 @@ import type {
   Activity,
   ActivityAttendance,
   ActivityAttendanceStatus,
+  ActivityBudgetItem,
   ActivityKind,
   ActivityParticipant,
   Assessment,
@@ -769,6 +770,82 @@ export async function getActivityAttendance(activityId: string, date: string): P
       .eq('activity_id', activityId)
       .eq('attendance_date', date)
   );
+}
+
+export async function getActivityBudgetItems(activityId: string): Promise<ActivityBudgetItem[]> {
+  return unwrap<ActivityBudgetItem[]>(
+    requireSupabase()
+      .from('activity_budget_items')
+      .select('*')
+      .eq('activity_id', activityId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true })
+  );
+}
+
+export async function createActivityBudgetItem(input: {
+  activityId: string;
+  section: string;
+  name: string;
+  volume: number;
+  unit: string;
+  unitPrice: number;
+  realized: number;
+  source: string;
+  note: string;
+}): Promise<ActivityBudgetItem> {
+  return unwrap<ActivityBudgetItem>(
+    requireSupabase()
+      .from('activity_budget_items')
+      .insert({
+        activity_id: input.activityId,
+        section: input.section,
+        name: input.name,
+        volume: input.volume,
+        unit: input.unit,
+        unit_price: input.unitPrice,
+        realized: input.realized,
+        source: input.source,
+        note: input.note
+      })
+      .select()
+      .single()
+  );
+}
+
+export async function updateActivityBudgetItem(
+  id: string,
+  patch: {
+    section: string;
+    name: string;
+    volume: number;
+    unit: string;
+    unitPrice: number;
+    realized: number;
+    source: string;
+    note: string;
+  }
+): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('activity_budget_items')
+    .update({
+      section: patch.section,
+      name: patch.name,
+      volume: patch.volume,
+      unit: patch.unit,
+      unit_price: patch.unitPrice,
+      realized: patch.realized,
+      source: patch.source,
+      note: patch.note,
+      updated_at: new Date().toISOString()
+    })
+    .eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function deleteActivityBudgetItem(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('activity_budget_items').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
 }
 
 export async function getActivityAttendanceAll(activityId: string, limit = 5000): Promise<ActivityAttendance[]> {

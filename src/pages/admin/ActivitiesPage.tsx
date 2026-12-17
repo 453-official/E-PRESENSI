@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CalendarDays, ChevronDown, IdCard, ListChecks, Plus, Printer, Search, Trash2, Users } from 'lucide-react';
+import { CalendarDays, ChevronDown, IdCard, ListChecks, Plus, Printer, Search, Trash2, Users, Wallet } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -14,6 +14,7 @@ import {
   TextInput
 } from '../../components/ui';
 import { ActivityAttendanceSheet } from '../../components/ActivityAttendanceSheet';
+import { ActivityBudgetPanel } from '../../components/ActivityBudgetPanel';
 import { ExamCardSheet } from '../../components/ExamCardSheet';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import {
@@ -44,7 +45,7 @@ import type {
   Student
 } from '../../lib/types';
 
-type Tab = 'kegiatan' | 'peserta' | 'cetak';
+type Tab = 'kegiatan' | 'peserta' | 'anggaran' | 'cetak';
 
 const ACTIVITY_KIND_SUGGESTIONS = [
   'MPLS',
@@ -59,6 +60,7 @@ const ACTIVITY_KIND_SUGGESTIONS = [
 const TABS: Array<{ id: Tab; label: string; icon: typeof CalendarDays }> = [
   { id: 'kegiatan', label: 'Kegiatan', icon: CalendarDays },
   { id: 'peserta', label: 'Peserta', icon: Users },
+  { id: 'anggaran', label: 'Anggaran', icon: Wallet },
   { id: 'cetak', label: 'Cetak', icon: Printer }
 ];
 
@@ -92,6 +94,9 @@ export function ActivitiesPage() {
       studentGroups: studentGroupData.groups,
       studentGroupMembers: studentGroupData.members,
       schoolName: settings?.school_name ?? '',
+      foundationName: settings?.foundation_name ?? '',
+      address: settings?.address ?? '',
+      principalName: settings?.principal_name ?? '',
       logoUrl: schoolLogoUrl(settings?.logo_path ?? null, settings?.updated_at)
     };
   }, []);
@@ -676,6 +681,19 @@ export function ActivitiesPage() {
                 </div>
               )}
             </Card>
+          )}
+
+          {activity && tab === 'anggaran' && (
+            <ActivityBudgetPanel
+              activity={activity}
+              identity={{
+                schoolName: data?.schoolName ?? '',
+                foundationName: data?.foundationName ?? '',
+                address: data?.address ?? '',
+                principalName: data?.principalName ?? '',
+                logoUrl: data?.logoUrl ?? null
+              }}
+            />
           )}
 
           {activity && tab === 'cetak' && (

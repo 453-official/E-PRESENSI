@@ -173,6 +173,23 @@ export interface ActivityParticipant {
   created_at: string;
 }
 
+/** Satu baris RAB kegiatan: rencana (volume x harga) dan realisasi. */
+export interface ActivityBudgetItem {
+  id: string;
+  activity_id: string;
+  section: string;
+  name: string;
+  volume: number;
+  unit: string;
+  unit_price: number;
+  realized: number;
+  source: string;
+  note: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Nilai status bisa kustom per kegiatan; bawaan: present, late, absent, sick, excused. */
 export type ActivityAttendanceStatus = string;
 
