@@ -35,7 +35,7 @@ Deno.serve(async (req: Request) => {
   if (!portalToken) return respond({ error: 'Token portal diperlukan.' }, 400);
 
   // 1) Verifikasi identitas portal (server ke server, token tidak pernah dipercaya mentah).
-  let info: { email?: unknown; name?: unknown } | null = null;
+  let info: { email?: unknown; name?: unknown; role?: unknown; categories?: unknown } | null = null;
   try {
     const res = await fetch(`${PORTAL}/api/sso/userinfo`, {
       headers: { Authorization: `Bearer ${portalToken}` }
@@ -46,6 +46,26 @@ Deno.serve(async (req: Request) => {
   }
   const email = typeof info?.email === 'string' ? info.email.trim().toLowerCase() : '';
   const name = typeof info?.name === 'string' ? info.name.trim() : '';
+  const portalRole = typeof info?.role === 'string' ? info.role : '';
+  const portalCategories = Array.isArray(info?.categories)
+    ? (info.categories as unknown[]).map((c) => String(c ?? ''))
+    : [];
+  // Petakan kategori portal ke kategori staf aplikasi (lib/access.ts).
+  const CATEGORY_MAP: Record<string, string> = {
+    GURU: 'guru', KEPALA_LAB_KOMPUTER: 'kepala_lab', KEPALA_PERPUSTAKAAN: 'kepala_perpus',
+    KEPALA_TU: 'kepala_tu', OPERATOR: 'operator', TENAGA_KEPENDIDIKAN: 'tendik',
+    WAKA_KESISWAAN: 'waka_kesiswaan', WAKA_KURIKULUM: 'waka_kurikulum', WAKASEK: 'wakil_kepala',
+    WALI_KELAS: 'wali_kelas', KEPALA_SEKOLAH: 'kepala_sekolah', ADMIN_PENGELOLA: 'admin', ADMIN: 'admin',
+  };
+  let staffCategory = 'guru';
+  for (const code of portalCategories) {
+    const mapped = CATEGORY_MAP[code];
+    if (mapped) { staffCategory = mapped; break; }
+  }
+  if (staffCategory === 'guru' && ['wali_kelas', 'kepala_sekolah'].includes(portalRole)) {
+    staffCategory = portalRole;
+  }
+  const appRole = portalRole === 'administrator' ? 'administrator' : 'teacher';
   if (!email) return respond({ error: 'Identitas portal tidak valid.' }, 401);
 
   const admin = createClient(supabaseUrl, serviceKey, {
@@ -71,19 +91,35 @@ Deno.serve(async (req: Request) => {
   }
   if (!userId) return respond({ error: 'Akun E-PRESENSI tidak dapat disiapkan.' }, 500);
 
-  // 3) Profil dasar bila belum ada (kategori dapat diubah administrator di Data Guru).
-  const { data: existing } = await admin.from('profiles').select('id').eq('id', userId).maybeSingle();
+  // 3) Profil: buat bila belum ada; bila sudah ada, selaraskan peran/kategori
+  // dengan portal agar menu aplikasi mengikuti tugas sebenarnya.
+  const { data: existing } = await admin
+    .from('profiles')
+    .select('id, role, staff_category, extra_duties')
+    .eq('id', userId)
+    .maybeSingle();
+  const extraDuties = portalCategories
+    .map((c) => CATEGORY_MAP[c])
+    .filter((v): v is string => typeof v === 'string' && v !== staffCategory);
   if (!existing) {
     const { error: insertError } = await admin.from('profiles').insert({
       id: userId,
       email,
       full_name: name || email,
-      role: 'teacher',
+      role: appRole,
       is_active: true,
-      staff_category: 'guru',
-      extra_duties: []
+      staff_category: staffCategory,
+      extra_duties: extraDuties
     });
     if (insertError) return respond({ error: `Profil gagal dibuat: ${insertError.message}` }, 500);
+  } else {
+    const patch: Record<string, unknown> = {
+      role: appRole,
+      staff_category: staffCategory,
+      extra_duties: Array.from(new Set(extraDuties))
+    };
+    if (name) patch.full_name = name;
+    await admin.from('profiles').update(patch).eq('id', userId);
   }
 
   // 4) Buat token sesi sekali pakai; klien menukarnya lewat verifyOtp.

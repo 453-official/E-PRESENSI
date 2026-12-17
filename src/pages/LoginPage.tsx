@@ -80,6 +80,20 @@ export function LoginPage() {
   const [ssoInfo, setSsoInfo] = useState<string | null>(null);
 
   useEffect(() => {
+    // Pintu sekali klik dari dashboard portal: mulai PKCE sendiri; authorize
+    // portal langsung menerbitkan kode karena sesi portal masih aktif.
+    if (new URLSearchParams(window.location.search).get('sso') === 'quick') {
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('sso');
+      window.history.replaceState({}, '', clean.toString());
+      setSsoBusy(true);
+      setSsoInfo('Membuka sesi aplikasi dari Portal…');
+      void mulaiSsoPortal().catch((e) => {
+        setError(e instanceof Error ? e.message : 'Gagal membuka Portal SSO.');
+        setSsoBusy(false);
+      });
+      return;
+    }
     if (!isSsoCallback()) return;
     let active = true;
     setSsoBusy(true);
