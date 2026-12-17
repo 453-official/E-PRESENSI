@@ -4,6 +4,7 @@ import {
   CERTIFICATE_TEXT_PRESETS,
   CERT_PRESET_CATEGORIES,
   certBlockLayout,
+  certificatePresetPatch,
   normalizeCertificateTemplate
 } from '../lib/certificateTemplate';
 
@@ -35,6 +36,16 @@ describe('pustaka model sertifikat', () => {
     for (const preset of CERTIFICATE_TEXT_PRESETS) {
       expect(preset.bodyText.trim().length).toBeGreaterThan(20);
     }
+  });
+
+  it('model potret/lanskap menyesuaikan ukuran kertas', () => {
+    const portrait = CERTIFICATE_PRESETS.find((preset) => preset.patch.orientation === 'portrait');
+    const landscape = CERTIFICATE_PRESETS.find((preset) => preset.patch.orientation === 'landscape');
+    expect(portrait).toBeTruthy();
+    expect(landscape).toBeTruthy();
+    expect(certificatePresetPatch({ sizeId: 'a4-landscape' }, portrait!).sizeId).toBe('a4-portrait');
+    expect(certificatePresetPatch({ sizeId: 'f4-portrait' }, landscape!).sizeId).toBe('a4-landscape');
+    expect(certificatePresetPatch({ sizeId: 'a4-portrait' }, portrait!).sizeId).toBeUndefined();
   });
 
   it('tata letak blok menggabungkan penyesuaian dengan susunan bawaan', () => {

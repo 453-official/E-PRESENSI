@@ -602,6 +602,21 @@ export const CERTIFICATE_PRESETS: CertificatePreset[] = [
   ...LIBRARY_CERTIFICATE_PRESETS
 ];
 
+/** Patch model yang juga menyesuaikan ukuran kertas bila orientasinya berubah. */
+export function certificatePresetPatch(
+  current: Pick<CertificateTemplate, 'sizeId'>,
+  preset: CertificatePreset
+): Partial<CertificateTemplate> {
+  const patch: Partial<CertificateTemplate> = { ...preset.patch };
+  if (patch.orientation) {
+    const wantPortrait = patch.orientation === 'portrait';
+    const size = CERT_SIZES[current.sizeId] ?? CERT_SIZES['a4-landscape'];
+    const isPortrait = size.heightMm > size.widthMm;
+    if (wantPortrait !== isPortrait) patch.sizeId = wantPortrait ? 'a4-portrait' : 'a4-landscape';
+  }
+  return patch;
+}
+
 export interface CertificateTextPreset {
   id: string;
   label: string;

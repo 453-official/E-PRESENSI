@@ -21,6 +21,7 @@ import {
   Magnet,
   Maximize,
   Minus,
+  Palette,
   Plus,
   Redo2,
   RotateCw,
@@ -28,10 +29,12 @@ import {
   Undo2
 } from 'lucide-react';
 import { CertificateSheet, type CertificateSheetProps } from './CertificateSheet';
+import { CertificateModelLibrary } from './CertificateModelLibrary';
 import { Button, Field, SelectInput, TextInput } from './ui';
 import {
   CERT_BLOCKS,
   CERT_SIZES,
+  certificatePresetPatch,
   type CertBlockId,
   normalizeCertificateTemplate,
   type CertificateTemplate
@@ -103,6 +106,8 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
   const [displaySettings, updateDisplay] = useDisplaySettings();
   const [certMenuOpen, setCertMenuOpen] = useState(false);
   const [certHelpOpen, setCertHelpOpen] = useState(false);
+  const [modelOpen, setModelOpen] = useState(false);
+  const [modelPick, setModelPick] = useState('');
   const certImportRef = useRef<HTMLInputElement>(null);
 
   // Panel bawah (mobile) otomatis bersembunyi setelah 3 detik tanpa interaksi
@@ -811,6 +816,16 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
         >
           <Magnet className="h-5 w-5" />
         </button>
+        <button
+          type="button"
+          onClick={() => setModelOpen((value) => !value)}
+          aria-label="Model piagam"
+          title="Model piagam"
+          aria-pressed={modelOpen}
+          className={`${toolBtn} ${modelOpen ? 'bg-white/15 text-cyan-soft' : ''}`}
+        >
+          <Palette className="h-5 w-5" />
+        </button>
         <span className="hidden items-center gap-1 text-xs font-medium text-emerald-300 md:inline-flex" title="Template tersimpan otomatis di perangkat">
           <Check className="h-4 w-4" aria-hidden /> {savedAt ? `Tersimpan ${savedAt}` : 'Autosave'}
         </span>
@@ -883,6 +898,42 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
             ))}
           </div>
         </>
+      )}
+      {modelOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex justify-end bg-brand-950/60"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Model piagam"
+          onClick={() => setModelOpen(false)}
+        >
+          <div
+            className="h-full w-full max-w-md overflow-y-auto bg-white p-3 text-slate-800 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="font-heading text-base font-bold text-slate-900">Model piagam</p>
+              <button
+                type="button"
+                aria-label="Tutup model piagam"
+                onClick={() => setModelOpen(false)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="mb-2 text-xs text-slate-500">
+              Pilih model; perubahan dapat diurungkan dengan Ctrl+Z.
+            </p>
+            <CertificateModelLibrary
+              selectedId={modelPick}
+              onSelect={(preset) => {
+                setModelPick(preset.id);
+                commitUpdate(certificatePresetPatch(template, preset));
+              }}
+            />
+          </div>
+        </div>
       )}
       {certHelpOpen && (
         <div
