@@ -64,6 +64,10 @@ export function SettingsPage() {
 
   const [schoolName, setSchoolName] = useState('');
   const [npsn, setNpsn] = useState('');
+  const [nss, setNss] = useState('');
+  const [nds, setNds] = useState('');
+  const [nisNumber, setNisNumber] = useState('');
+  const [accreditation, setAccreditation] = useState('');
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -104,6 +108,10 @@ export function SettingsPage() {
     if (settings) {
       setSchoolName(settings.school_name);
       setNpsn(settings.npsn ?? '');
+      setNss(settings.nss ?? '');
+      setNds(settings.nds ?? '');
+      setNisNumber(settings.nis_number ?? '');
+      setAccreditation(settings.accreditation ?? '');
       setAddress(settings.address ?? '');
       setPhone(settings.phone ?? '');
       setEmail(settings.email ?? '');
@@ -260,6 +268,10 @@ export function SettingsPage() {
         doc_default_paper: settings?.doc_default_paper ?? 'A4',
         school_name: schoolName.trim(),
         npsn: npsn.trim() || null,
+        nss: nss.trim() || null,
+        nds: nds.trim() || null,
+        nis_number: nisNumber.trim() || null,
+        accreditation: accreditation.trim() || null,
         address: address.trim() || null,
         phone: phone.trim() || null,
         email: email.trim() || null,
@@ -296,6 +308,10 @@ export function SettingsPage() {
         doc_default_paper: settings?.doc_default_paper ?? 'A4',
         school_name: schoolName.trim(),
         npsn: npsn.trim() || null,
+        nss: nss.trim() || null,
+        nds: nds.trim() || null,
+        nis_number: nisNumber.trim() || null,
+        accreditation: accreditation.trim() || null,
         address: address.trim() || null,
         phone: phone.trim() || null,
         email: email.trim() || null,
@@ -382,6 +398,20 @@ export function SettingsPage() {
                 placeholder="NPSN sekolah"
               />
             </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="NSS" hint="Nomor Statistik Sekolah.">
+                <TextInput value={nss} onChange={(event) => setNss(event.target.value)} inputMode="numeric" placeholder="NSS sekolah" />
+              </Field>
+              <Field label="NDS" hint="Nomor Data Sekolah.">
+                <TextInput value={nds} onChange={(event) => setNds(event.target.value)} inputMode="numeric" placeholder="NDS sekolah" />
+              </Field>
+              <Field label="NIS" hint="Nomor Identitas Sekolah.">
+                <TextInput value={nisNumber} onChange={(event) => setNisNumber(event.target.value)} inputMode="numeric" placeholder="NIS sekolah" />
+              </Field>
+              <Field label="Akreditasi" hint="Contoh: TERAKREDITASI atau nilai akreditasi.">
+                <TextInput value={accreditation} onChange={(event) => setAccreditation(event.target.value)} placeholder="TERAKREDITASI" />
+              </Field>
+            </div>
             <Field label="Alamat">
               <TextareaInput
                 rows={2}

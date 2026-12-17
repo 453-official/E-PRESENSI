@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDocumentSnapshot,
   buildDocxBlob,
+  composeSchoolIdentity,
   docxBytesContain,
   formatLetterNumber,
   formatTanggalPanjang,
@@ -151,6 +152,16 @@ describe('render badan dan snapshot', () => {
     const docxLines = snapshotToDocxLines(snap).map((line) => line.text);
     expect(docxLines).toContain('NPSN : 12345678    TERAKREDITASI');
     expect(docxLines.some((line) => line.includes('Email: smp@x.id') && line.includes('Website: smp.x.id'))).toBe(true);
+  });
+});
+
+describe('identitas kop', () => {
+  it('disusun dari data sekolah dan melewati bagian yang kosong', () => {
+    expect(
+      composeSchoolIdentity({ nss: '1', nds: '2', nisNumber: '3', npsn: '4', accreditation: 'TERAKREDITASI' })
+    ).toBe('NSS : 1    NDS : 2    NIS : 3    NPSN : 4    TERAKREDITASI');
+    expect(composeSchoolIdentity({ npsn: '4' })).toBe('NPSN : 4');
+    expect(composeSchoolIdentity({})).toBe('');
   });
 });
 

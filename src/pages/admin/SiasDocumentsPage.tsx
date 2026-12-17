@@ -71,6 +71,7 @@ import {
 import {
   buildDocumentSnapshot,
   buildDocxBlob,
+  composeSchoolIdentity,
   DOC_FONT_OPTIONS,
   DOC_PAPER_SIZES,
   DOC_VARIABLES,
@@ -421,7 +422,15 @@ export function SiasDocumentsPage() {
     () => ({
       schoolName: data?.settings?.school_name ?? '',
       foundationName: data?.settings?.foundation_name ?? '',
-      identityLine: data?.settings?.doc_header_identity ?? '',
+      identityLine:
+        (data?.settings?.doc_header_identity ?? '').trim() ||
+        composeSchoolIdentity({
+          nss: data?.settings?.nss,
+          nds: data?.settings?.nds,
+          nisNumber: data?.settings?.nis_number,
+          npsn: data?.settings?.npsn,
+          accreditation: data?.settings?.accreditation
+        }),
       address: data?.settings?.address ?? '',
       phone: data?.settings?.phone ?? '',
       email: data?.settings?.email ?? '',
@@ -1815,7 +1824,7 @@ export function SiasDocumentsPage() {
                   <Field label="Alamat">
                     <TextInput value={settingsForm.address} onChange={(e) => setSettingsForm((p) => ({ ...p, address: e.target.value }))} disabled={!canManage} />
                   </Field>
-                  <Field label="Baris identitas kop" hint="Contoh: NSS : … NDS : … NIS : … NPSN : … TERAKREDITASI">
+                  <Field label="Baris identitas kop" hint="Kosongkan agar disusun otomatis dari Data Sekolah (NSS/NDS/NIS/NPSN/akreditasi).">
                     <TextInput value={settingsForm.doc_header_identity} onChange={(e) => setSettingsForm((p) => ({ ...p, doc_header_identity: e.target.value }))} disabled={!canManage} />
                   </Field>
                   <Field label="Telepon">

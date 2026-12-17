@@ -303,6 +303,27 @@ export function normalizeFieldsSchema(input: unknown): DocFieldDef[] {
   return result;
 }
 
+export interface SchoolIdentityParts {
+  nss?: string | null;
+  nds?: string | null;
+  nisNumber?: string | null;
+  npsn?: string | null;
+  accreditation?: string | null;
+}
+
+/** Baris identitas kop dari data sekolah; bagian yang kosong dilewati. */
+export function composeSchoolIdentity(parts: SchoolIdentityParts): string {
+  return [
+    parts.nss ? `NSS : ${parts.nss}` : '',
+    parts.nds ? `NDS : ${parts.nds}` : '',
+    parts.nisNumber ? `NIS : ${parts.nisNumber}` : '',
+    parts.npsn ? `NPSN : ${parts.npsn}` : '',
+    parts.accreditation ?? ''
+  ]
+    .filter(Boolean)
+    .join('    ');
+}
+
 export interface DocSettingsLite {
   schoolName: string;
   foundationName: string;

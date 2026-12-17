@@ -284,6 +284,10 @@ export interface SchoolSettings {
   doc_institution_code: string;
   doc_default_paper: string;
   doc_header_identity: string;
+  nss: string | null;
+  nds: string | null;
+  nis_number: string | null;
+  accreditation: string | null;
   npsn: string | null;
   address: string | null;
   phone: string | null;
@@ -305,6 +309,10 @@ export type SchoolSettingsInput = Pick<
   | 'doc_institution_code'
   | 'doc_default_paper'
   | 'school_name'
+  | 'nss'
+  | 'nds'
+  | 'nis_number'
+  | 'accreditation'
   | 'npsn'
   | 'address'
   | 'phone'
