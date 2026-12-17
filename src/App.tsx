@@ -30,6 +30,7 @@ const AcademicYearsPage = lazyPage(() => import('./pages/admin/AcademicYearsPage
 const ActivitiesPage = lazyPage(() => import('./pages/admin/ActivitiesPage'), 'ActivitiesPage');
 const PresensiKelasPage = lazyPage(() => import('./pages/admin/PresensiKelasPage'), 'PresensiKelasPage');
 const PresensiKegiatanPage = lazyPage(() => import('./pages/admin/PresensiKegiatanPage'), 'PresensiKegiatanPage');
+const PresensiRekapPage = lazyPage(() => import('./pages/admin/PresensiRekapPage'), 'PresensiRekapPage');
 const AcademicPage = lazyPage(() => import('./pages/admin/AcademicPage'), 'AcademicPage');
 const SiasPage = lazyPage(() => import('./pages/admin/SiasPage'), 'SiasPage');
 const SiproksPage = lazyPage(() => import('./pages/admin/SiproksPage'), 'SiproksPage');
@@ -40,7 +41,6 @@ const QrCodesPage = lazyPage(() => import('./pages/admin/QrCodesPage'), 'QrCodes
 const CertificatesPage = lazyPage(() => import('./pages/admin/CertificatesPage'), 'CertificatesPage');
 const DesignStudioPage = lazyPage(() => import('./pages/admin/DesignStudioPage'), 'DesignStudioPage');
 const ExamsPage = lazyPage(() => import('./pages/admin/ExamsPage'), 'ExamsPage');
-const RecapPage = lazyPage(() => import('./pages/admin/RecapPage'), 'RecapPage');
 const SettingsPage = lazyPage(() => import('./pages/admin/SettingsPage'), 'SettingsPage');
 const StudentsPage = lazyPage(() => import('./pages/admin/StudentsPage'), 'StudentsPage');
 const TeachersPage = lazyPage(() => import('./pages/admin/TeachersPage'), 'TeachersPage');
@@ -122,12 +122,13 @@ export default function App() {
                   <Route index element={<Navigate to="kelas" replace />} />
                   <Route path="kelas" element={<PresensiKelasPage />} />
                   <Route path="kegiatan" element={<PresensiKegiatanPage />} />
+                  <Route path="rekap" element={<PresensiRekapPage />} />
                   <Route path="masuk" element={<Navigate to="kelas" replace />} />
                   <Route path="pulang" element={<Navigate to="kelas" replace />} />
                 </Route>
                 <Route path="check-in" element={<Navigate to="/admin/presensi/kelas" replace />} />
                 <Route path="check-out" element={<Navigate to="/admin/presensi/kelas" replace />} />
-                <Route path="recap" element={<RecapPage />} />
+                <Route path="recap" element={<Navigate to="/admin/presensi/rekap" replace />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="profile" element={<Navigate to="/admin/settings?tab=akun" replace />} />
               </Route>

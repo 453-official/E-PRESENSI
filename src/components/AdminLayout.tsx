@@ -41,7 +41,7 @@ const nav = [
   { to: '/admin/studio', label: 'Studio Desain', icon: Palette },
   { to: '/admin/presensi', label: 'Presensi', icon: Clock3 },
   { to: '/admin/kegiatan-ujian', label: 'Ujian & Kegiatan', icon: FileText },
-  { to: '/admin/recap', label: 'Rekap Kehadiran', icon: BarChart3 },
+  { to: '/admin/presensi/rekap', label: 'Rekap Kehadiran', icon: BarChart3 },
   { to: '/admin/settings', label: 'Pengaturan', icon: Settings }
 ];
 
@@ -49,7 +49,7 @@ const bottomNav = [
   { to: '/admin', label: 'Beranda', icon: LayoutDashboard, end: true },
   { to: '/admin/presensi', label: 'Presensi', icon: Clock3, end: false },
   { to: '/admin/studio/kartu', label: 'Kartu QR', icon: QrCode, end: false },
-  { to: '/admin/recap', label: 'Laporan', icon: BarChart3, end: false }
+  { to: '/admin/presensi/rekap', label: 'Laporan', icon: BarChart3, end: false }
 ];
 
 export function AdminLayout() {

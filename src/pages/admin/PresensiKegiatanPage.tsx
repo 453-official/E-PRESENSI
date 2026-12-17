@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ChevronDown, Download, Plus, QrCode, Save, Settings2, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronDown, Plus, QrCode, Save, Settings2, Trash2 } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -11,7 +12,6 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  StatCard,
   TextInput
 } from '../../components/ui';
 import { QrScanner } from '../../components/QrScanner';
@@ -20,7 +20,6 @@ import { useAuth } from '../../hooks/useAuth';
 import {
   getActivities,
   getActivityAttendance,
-  getActivityAttendanceAll,
   getActivityParticipants,
   getClasses,
   getStudents,
@@ -36,15 +35,6 @@ import {
   statusValueFromLabel
 } from '../../lib/attendanceConfig';
 import { groupActivityParticipants, groupDisplayLabel, type GroupSection } from '../../lib/groups';
-import {
-  activityRecapLongRows,
-  activityRecapMatrixRows,
-  activityRecapSummaryRows,
-  activityStatusLabel,
-  buildActivityRecap
-} from '../../lib/activityRecap';
-import { archiveToDriveInBackground } from '../../lib/googleDrive';
-import { datedDriveFileName, recapFolderFor } from '../../lib/driveTaxonomy';
 import { errorMessage } from '../../lib/supabase';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
 import type {
@@ -80,11 +70,6 @@ export function PresensiKegiatanPage() {
   const [tick, setTick] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [recapRows, setRecapRows] = useState<ActivityAttendance[]>([]);
-  const [recapLoading, setRecapLoading] = useState(false);
-  const [recapError, setRecapError] = useState<string | null>(null);
-  const [recapExportBusy, setRecapExportBusy] = useState(false);
-  const [recapTick, setRecapTick] = useState(0);
 
   const [scanning, setScanning] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
@@ -145,29 +130,6 @@ export function PresensiKegiatanPage() {
   const fields = config.fields ?? [];
   const layout = config.layout ?? 'ringkas';
 
-  useEffect(() => {
-    if (!activity) {
-      setRecapRows([]);
-      return;
-    }
-    let cancelled = false;
-    setRecapLoading(true);
-    setRecapError(null);
-    getActivityAttendanceAll(activity.id)
-      .then((rows) => {
-        if (!cancelled) setRecapRows(rows);
-      })
-      .catch((caught) => {
-        if (!cancelled) setRecapError(errorMessage(caught));
-      })
-      .finally(() => {
-        if (!cancelled) setRecapLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activity, recapTick]);
-
   const studentById = useMemo(() => {
     const map = new Map<string, Student>();
     data?.students.forEach((student) => map.set(student.id, student));
@@ -196,75 +158,6 @@ export function PresensiKegiatanPage() {
       return { ...section, items };
     })
     .filter((section) => section.items.length > 0);
-
-  const recapParticipantInfos = useMemo(
-    () =>
-      participants.map((item) => ({
-        id: item.id,
-        participantNumber: item.participant_number,
-        name: participantName(item),
-        origin: participantOrigin(item),
-        groupName: item.group_name
-      })),
-    // participantName/Origin membaca studentById & classes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [participants, studentById, data?.classes]
-  );
-
-  const recap = useMemo(
-    () =>
-      buildActivityRecap({
-        participants: recapParticipantInfos,
-        rows: recapRows,
-        statuses,
-        fields
-      }),
-    [recapParticipantInfos, recapRows, statuses, fields]
-  );
-
-  const exportRecapExcel = async () => {
-    if (!activity || recapExportBusy) return;
-    setRecapExportBusy(true);
-    setRecapError(null);
-    try {
-      const XLSX = await import('xlsx');
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(
-        workbook,
-        XLSX.utils.aoa_to_sheet(activityRecapSummaryRows(recap, activity.name, activity.code)),
-        'Ringkasan'
-      );
-      XLSX.utils.book_append_sheet(
-        workbook,
-        XLSX.utils.aoa_to_sheet(activityRecapMatrixRows(recap)),
-        'Detail per Peserta'
-      );
-      XLSX.utils.book_append_sheet(
-        workbook,
-        XLSX.utils.aoa_to_sheet(activityRecapLongRows(recap)),
-        'Detail per Tanggal'
-      );
-      const firstDate = recap.dates[0] ?? date;
-      const lastDate = recap.dates[recap.dates.length - 1] ?? date;
-      const safeCode = activity.code.replace(/[^\w-]+/g, '-') || 'kegiatan';
-      const fileName = `rekap-kegiatan-${safeCode}-${firstDate}-sd-${lastDate}.xlsx`;
-      const buffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as unknown as ArrayBuffer;
-      const blob = new Blob([buffer], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = fileName;
-      anchor.click();
-      URL.revokeObjectURL(url);
-      archiveToDriveInBackground(blob, recapFolderFor(firstDate), datedDriveFileName(firstDate, fileName));
-    } catch (caught) {
-      setRecapError(errorMessage(caught));
-    } finally {
-      setRecapExportBusy(false);
-    }
-  };
 
   const setRow = (id: string, patch: Partial<DraftRow>) => {
     setDraft((prev) => ({ ...prev, [id]: { ...(prev[id] ?? emptyRow), ...patch } }));
@@ -324,7 +217,6 @@ export function PresensiKegiatanPage() {
         )
       );
       setSaved(draft);
-      setRecapTick((value) => value + 1);
       setMessage(`${rows.length} presensi tersimpan.`);
     } catch (caught) {
       window.alert(errorMessage(caught));
@@ -353,7 +245,6 @@ export function PresensiKegiatanPage() {
       });
       setRow(participant.id, { status });
       setSaved((prev) => ({ ...prev, [participant.id]: { status, meta: (draft[participant.id] ?? emptyRow).meta } }));
-      setRecapTick((value) => value + 1);
       setScanMessage(`Tercatat ${statusLabel(config, status)}: ${participantName(participant)} (${participant.participant_number}).`);
     } catch (caught) {
       setScanMessage(errorMessage(caught));
@@ -475,9 +366,9 @@ export function PresensiKegiatanPage() {
                 )}
                 {activity.location && <span>· {activity.location}</span>}
                 <span>· {participants.length} peserta</span>
-                <a href="#rekap-kegiatan" className="font-semibold text-brand-700 underline-offset-2 hover:underline">
-                  Lihat rekap ↓
-                </a>
+                <Link to={`/admin/presensi/rekap?kegiatan=${activity.id}`} className="font-semibold text-brand-700 underline-offset-2 hover:underline">
+                  Lihat rekap →
+                </Link>
               </p>
             )}
             {scanning && (
@@ -685,178 +576,6 @@ export function PresensiKegiatanPage() {
                   <Button onClick={saveAll} disabled={saving} loading={saving}>
                     <Save className="h-4 w-4" /> Simpan sekarang
                   </Button>
-                </div>
-              )}
-            </Card>
-          )}
-
-          {activity && (
-            <Card id="rekap-kegiatan" className="scroll-mt-24">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-semibold text-slate-900">Rekap Presensi Kegiatan</h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    {activity.name} · seluruh tanggal tercatat ({recap.dates.length} tanggal)
-                    {recap.dates.length > 0
-                      ? ` · ${formatDisplayDate(recap.dates[0])} s.d. ${formatDisplayDate(recap.dates[recap.dates.length - 1])}`
-                      : ''}
-                  </p>
-                </div>
-                <Button onClick={() => void exportRecapExcel()} loading={recapExportBusy} disabled={recap.totalRows === 0}>
-                  <Download className="h-4 w-4" /> Unduh Excel Rekap
-                </Button>
-              </div>
-              <ErrorBanner message={recapError} />
-              {recapLoading ? (
-                <LoadingState label="Memuat rekap…" />
-              ) : recap.totalRows === 0 ? (
-                <EmptyState
-                  title="Belum ada catatan presensi"
-                  description="Rekap akan terisi setelah presensi peserta disimpan untuk kegiatan ini."
-                />
-              ) : (
-                <div className="mt-4 space-y-5">
-                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <StatCard label="Total peserta" value={recap.totalParticipants} />
-                    <StatCard label="Tanggal tercatat" value={recap.dates.length} />
-                    <StatCard
-                      label="Sel terisi"
-                      value={`${recap.filledCells}/${recap.expectedCells}`}
-                      hint={
-                        recap.expectedCells > 0
-                          ? `${Math.round((recap.filledCells / recap.expectedCells) * 1000) / 10}% dari target peserta × tanggal`
-                          : undefined
-                      }
-                    />
-                    <StatCard label="Belum dicatat" value={recap.expectedCells - recap.filledCells} />
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800">Per status (seluruh tanggal)</h3>
-                    <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                      {recap.perStatus.map((item) => (
-                        <div key={item.value} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-sm">
-                          <span className="font-medium text-slate-700">{item.label}</span>
-                          <strong className="tabular-nums">
-                            {item.count} <span className="font-normal text-slate-400">({item.percent}%)</span>
-                          </strong>
-                        </div>
-                      ))}
-                      <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-sm">
-                        <span className="font-medium text-slate-700">Belum dicatat</span>
-                        <strong className="tabular-nums">
-                          {recap.expectedCells - recap.filledCells}{' '}
-                          <span className="font-normal text-slate-400">
-                            ({recap.expectedCells > 0 ? Math.round(((recap.expectedCells - recap.filledCells) / recap.expectedCells) * 1000) / 10 : 0}%)
-                          </span>
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800">Per tanggal</h3>
-                    <div className="mt-2 overflow-x-auto">
-                      <table className="w-full min-w-[520px] text-left text-sm">
-                        <thead className="text-xs uppercase text-slate-500">
-                          <tr>
-                            <th className="py-2">Tanggal</th>
-                            <th className="py-2">Terisi</th>
-                            <th className="py-2">Belum</th>
-                            {recap.perStatus.map((item) => (
-                              <th key={item.value} className="py-2">{item.label}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {recap.perDate.map((row) => (
-                            <tr key={row.date}>
-                              <td className="py-2 font-medium">{formatDisplayDate(row.date)}</td>
-                              <td className="py-2 tabular-nums">{row.filled} peserta</td>
-                              <td className="py-2 tabular-nums">{row.empty} peserta</td>
-                              {recap.perStatus.map((item) => (
-                                <td key={item.value} className="py-2 tabular-nums">{row.counts[item.value] ?? 0}</td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800">Per kelompok</h3>
-                    <div className="mt-2 overflow-x-auto">
-                      <table className="w-full min-w-[520px] text-left text-sm">
-                        <thead className="text-xs uppercase text-slate-500">
-                          <tr>
-                            <th className="py-2">Kelompok</th>
-                            <th className="py-2">Peserta</th>
-                            <th className="py-2">Terisi</th>
-                            <th className="py-2">Belum</th>
-                            {recap.perStatus.map((item) => (
-                              <th key={item.value} className="py-2">{item.label}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {recap.perGroup.map((group) => (
-                            <tr key={group.key}>
-                              <td className="py-2 font-medium">{groupDisplayLabel(group.name)}</td>
-                              <td className="py-2 tabular-nums">{group.participantCount} peserta</td>
-                              <td className="py-2 tabular-nums">{group.filled}</td>
-                              <td className="py-2 tabular-nums">{group.empty}</td>
-                              {recap.perStatus.map((item) => (
-                                <td key={item.value} className="py-2 tabular-nums">{group.counts[item.value] ?? 0}</td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800">Detail peserta × tanggal</h3>
-                    <div className="mt-2 overflow-x-auto">
-                      <table className="w-full min-w-[640px] text-left text-sm">
-                        <thead className="text-xs uppercase text-slate-500">
-                          <tr>
-                            <th className="py-2">No. peserta</th>
-                            <th className="py-2">Nama</th>
-                            <th className="py-2">Asal</th>
-                            <th className="py-2">Kelompok</th>
-                            {recap.dates.map((day) => (
-                              <th key={day} className="py-2" title={formatDisplayDate(day)}>
-                                {day.slice(8, 10)}/{day.slice(5, 7)}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {recap.participantInfos.map((participant) => (
-                            <tr key={participant.id}>
-                              <td className="py-2 font-mono text-xs font-semibold">{participant.participantNumber}</td>
-                              <td className="py-2 font-medium">{participant.name}</td>
-                              <td className="py-2">{participant.origin || '–'}</td>
-                              <td className="py-2">{groupDisplayLabel(participant.groupName)}</td>
-                              {recap.dates.map((day) => {
-                                const value = recap.statusByParticipantDate.get(participant.id)?.get(day) ?? '';
-                                return (
-                                  <td key={day} className="py-2">
-                                    {value ? activityStatusLabel(recap, value) : <span className="text-slate-300">–</span>}
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    <p className="mt-1.5 text-[11px] text-slate-400">
-                      Kolom tambahan per peserta ada di sheet “Detail per Tanggal” pada file Excel.
-                    </p>
-                  </div>
                 </div>
               )}
             </Card>
