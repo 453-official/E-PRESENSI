@@ -270,6 +270,10 @@ export function PresensiKegiatanPage() {
     setDraft((prev) => ({ ...prev, [id]: { ...(prev[id] ?? emptyRow), ...patch } }));
   };
 
+  /** Jumlah anggota kelompok yang sudah punya status di draf. */
+  const filledCount = (items: ActivityParticipant[]): number =>
+    items.filter((item) => (draft[item.id] ?? emptyRow).status).length;
+
   /** Mengisi status bawaan untuk seluruh anggota satu kelompok sekaligus. */
   const fillSectionStatus = (section: GroupSection<ActivityParticipant>, status: string) => {
     if (!status) return;
@@ -281,6 +285,8 @@ export function PresensiKegiatanPage() {
       return next;
     });
   };
+
+  const unfilledCount = participants.filter((item) => !(draft[item.id] ?? emptyRow).status).length;
 
   const changedCount = participants.filter((item) => {
     const current = draft[item.id] ?? emptyRow;
@@ -518,9 +524,15 @@ export function PresensiKegiatanPage() {
                 </div>
               )}
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-                  Peserta · {date}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Peserta · {date}</h2>
+                  {participants.length > 0 && (
+                    <Badge tone={unfilledCount > 0 ? 'warning' : 'success'}>
+                      {unfilledCount > 0 ? `Belum diisi ${unfilledCount}` : 'Semua terisi'}
+                    </Badge>
+                  )}
+                  {changedCount > 0 && <Badge tone="info">{changedCount} perubahan</Badge>}
+                </div>
                 <Button onClick={saveAll} disabled={saving || changedCount === 0}>
                   <Save className="h-4 w-4" /> {saving ? 'Menyimpan…' : `Simpan presensi${changedCount ? ` (${changedCount})` : ''}`}
                 </Button>
@@ -545,6 +557,9 @@ export function PresensiKegiatanPage() {
                             <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
                             <span className="truncate">
                               {groupDisplayLabel(section.name)} · {section.items.length} peserta
+                            </span>
+                            <span className="shrink-0 text-[11px] font-medium text-slate-500">
+                              {filledCount(section.items)}/{section.items.length} terisi
                             </span>
                           </button>
                           <button
@@ -615,6 +630,9 @@ export function PresensiKegiatanPage() {
                                   <ChevronDown className={`h-4 w-4 shrink-0 transition ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
                                   {groupDisplayLabel(section.name)} · {section.items.length} peserta
                                 </button>
+                                <span className="text-[11px] font-medium text-slate-500">
+                                  {filledCount(section.items)}/{section.items.length} terisi
+                                </span>
                                 <button
                                   type="button"
                                   onClick={() => fillSectionStatus(section, statuses[0]?.value ?? 'present')}
@@ -657,6 +675,16 @@ export function PresensiKegiatanPage() {
                       })}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {changedCount > 0 && (
+                <div className="sticky bottom-3 z-10 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-100 bg-white/95 px-3 py-2 shadow-card backdrop-blur">
+                  <p className="text-xs font-medium text-slate-600">
+                    {changedCount} perubahan belum disimpan
+                  </p>
+                  <Button onClick={saveAll} disabled={saving} loading={saving}>
+                    <Save className="h-4 w-4" /> Simpan sekarang
+                  </Button>
                 </div>
               )}
             </Card>

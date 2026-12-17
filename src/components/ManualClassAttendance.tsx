@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCheck, Search } from 'lucide-react';
+import { CheckCheck, ClipboardCheck, Search } from 'lucide-react';
 import { Badge, Button, Card, ErrorBanner, InfoBanner, SelectInput, TextInput } from './ui';
 import {
   buildManualAttendanceInput,
@@ -31,6 +31,36 @@ const TAP_STATUSES: Array<{ value: AttendanceStatus; label: string; activeClass:
   { value: 'sick', label: 'Sakit', activeClass: 'bg-violet-600 text-white' },
   { value: 'absent', label: 'Alpa', activeClass: 'bg-rose-600 text-white' }
 ];
+
+/** Inisial nama siswa untuk avatar ringkas. */
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+/** Warna avatar mengikuti status tercatat siswa. */
+function avatarTone(status: AttendanceStatus | 'pending' | null): string {
+  switch (status) {
+    case 'present':
+      return 'bg-emerald-50 text-emerald-700 ring-emerald-200';
+    case 'late':
+      return 'bg-amber-50 text-amber-700 ring-amber-200';
+    case 'excused':
+      return 'bg-sky-50 text-sky-700 ring-sky-200';
+    case 'sick':
+      return 'bg-violet-50 text-violet-700 ring-violet-200';
+    case 'absent':
+      return 'bg-rose-50 text-rose-700 ring-rose-200';
+    case 'pending':
+      return 'bg-slate-100 text-slate-600 ring-slate-200';
+    default:
+      return 'bg-slate-50 text-slate-400 ring-slate-200';
+  }
+}
 
 function nextSyncId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -283,15 +313,22 @@ export function ManualClassAttendance({
     }
   };
 
+  const recordedCount = roster.length - counts.empty;
+  const progressPct = roster.length > 0 ? Math.round((recordedCount / roster.length) * 100) : 0;
+
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="font-semibold text-slate-900">Absensi kelas manual (tanpa kartu)</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Untuk presensi harian di kelas: ketuk status tiap siswa. Kartu QR tetap dipakai untuk kegiatan di luar
-            sekolah dan agenda khusus lewat halaman scanner.
-          </p>
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+            <ClipboardCheck className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <h2 className="font-semibold text-slate-900">Absensi kelas manual</h2>
+            <p className="mt-0.5 text-sm text-slate-500">
+              Tanpa kartu: pilih kelas, lalu ketuk status tiap siswa. Kartu QR tetap untuk kegiatan luar sekolah.
+            </p>
+          </div>
         </div>
         <Badge tone={online ? 'success' : 'warning'}>{online ? 'Online' : 'Offline · antre'}</Badge>
       </div>
@@ -303,21 +340,25 @@ export function ManualClassAttendance({
       )}
       <ErrorBanner message={localError} />
 
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <div className="min-w-[200px]">
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <div className="min-w-[200px] flex-1 sm:max-w-xs">
           <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="manual-class-select">
             Kelas
           </label>
           <SelectInput id="manual-class-select" value={classId} onChange={(event) => setClassId(event.target.value)}>
             <option value="">Pilih kelas</option>
-            {classes.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
+            {classes.map((item) => {
+              const total = students.filter((student) => student.is_active && student.class_id === item.id).length;
+              return (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                  {total > 0 ? ` · ${total} siswa` : ''}
+                </option>
+              );
+            })}
           </SelectInput>
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="max-w-md text-xs text-slate-500">
           {schedule
             ? `Jadwal ${sessionLabel(sessionType).toLowerCase()}: mulai ${schedule.expected_at} WIB${
                 schedule.late_threshold_at ? ` · batas terlambat ${schedule.late_threshold_at} WIB` : ''
@@ -326,15 +367,36 @@ export function ManualClassAttendance({
         </p>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-        <Badge tone="success">Hadir {counts.present}</Badge>
-        {counts.late > 0 && <Badge tone="warning">Terlambat {counts.late}</Badge>}
-        <Badge tone="info">Izin {counts.excused}</Badge>
-        <Badge tone="neutral">Sakit {counts.sick}</Badge>
-        <Badge tone="danger">Alpa {counts.absent}</Badge>
-        {counts.pending > 0 && <Badge tone="warning">Antre offline {counts.pending}</Badge>}
-        <Badge tone="neutral">Belum {counts.empty} dari {roster.length} siswa</Badge>
-      </div>
+      {roster.length > 0 && (
+        <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold text-slate-600">
+            <span>
+              {recordedCount} dari {roster.length} siswa tercatat
+            </span>
+            <span className="flex flex-wrap gap-x-1.5 text-[11px] font-bold">
+              <span className="text-emerald-700">Hadir {counts.present}</span>
+              {counts.late > 0 && <span className="text-amber-700">· Terlambat {counts.late}</span>}
+              <span className="text-sky-700">· Izin {counts.excused}</span>
+              <span className="text-violet-700">· Sakit {counts.sick}</span>
+              <span className="text-rose-700">· Alpa {counts.absent}</span>
+              {counts.pending > 0 && <span className="text-amber-700">· Antre {counts.pending}</span>}
+            </span>
+          </div>
+          <div
+            className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"
+            role="progressbar"
+            aria-label="Kemajuan absensi manual"
+            aria-valuenow={progressPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-700 transition-all"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       {roster.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -378,7 +440,7 @@ export function ManualClassAttendance({
           Tidak ada siswa yang cocok dengan pencarian atau filter.
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-slate-100">
+        <ul className="mt-3 space-y-2">
           {visibleRoster.map((student) => {
             const record = recordByStudent.get(student.id);
             const queued = pendingByStudent.get(student.id);
@@ -387,23 +449,46 @@ export function ManualClassAttendance({
               : queued
                 ? 'pending'
                 : null;
+            const metaText = record
+              ? `${statusLabel(record.status)} · ${formatTimeJakarta(record.recorded_at)} · ${
+                  record.source === 'manual'
+                    ? 'manual'
+                    : record.source === 'scanner' || record.source === 'sync'
+                      ? 'kartu'
+                      : record.source
+                }`
+              : queued
+                ? `Antre offline (${statusLabel(queued.manual_status ?? 'present')})`
+                : 'Belum dicatat';
             return (
-              <li key={student.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-800">{student.full_name}</p>
-                  <p className="text-xs text-slate-500">
-                    {student.nis ? `NIS ${student.nis} · ` : ''}
-                    {record
-                      ? `${statusLabel(record.status)} · ${formatTimeJakarta(record.recorded_at)} · ${record.source === 'manual' ? 'manual' : record.source === 'scanner' || record.source === 'sync' ? 'kartu' : record.source}`
-                      : queued
-                        ? `Antre offline (${statusLabel(queued.manual_status ?? 'present')})`
-                        : 'Belum dicatat'}
-                  </p>
+              <li
+                key={student.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white px-3 py-2.5 transition hover:border-slate-200 hover:shadow-sm"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-[11px] font-bold ring-1 ${avatarTone(current)}`}
+                    aria-hidden
+                  >
+                    {initialsOf(student.full_name)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-800">{student.full_name}</p>
+                    <p className="truncate text-xs text-slate-500">
+                      {student.nis ? `NIS ${student.nis} · ` : ''}
+                      {metaText}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1" role="group" aria-label={`Status ${student.full_name}`}>
+                <div
+                  className="flex w-full items-center gap-1.5 sm:w-auto"
+                  role="group"
+                  aria-label={`Status ${student.full_name}`}
+                >
                   {TAP_STATUSES.map((option) => {
                     const isActive =
-                      current === option.value || (current === 'pending' && (queued?.manual_status ?? 'present') === option.value);
+                      current === option.value ||
+                      (current === 'pending' && (queued?.manual_status ?? 'present') === option.value);
                     return (
                       <button
                         key={option.value}
@@ -411,8 +496,10 @@ export function ManualClassAttendance({
                         disabled={!isToday || bulkBusy || busyId === student.id}
                         aria-pressed={isActive}
                         onClick={() => void tapStatus(student, option.value)}
-                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                          isActive ? option.activeClass : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        className={`flex-1 rounded-xl px-2.5 py-2 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none ${
+                          isActive
+                            ? `${option.activeClass} shadow-sm ring-1 ring-black/10 ring-inset`
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                         }`}
                       >
                         {busyId === student.id ? '…' : option.label}
@@ -428,3 +515,4 @@ export function ManualClassAttendance({
     </Card>
   );
 }
+
