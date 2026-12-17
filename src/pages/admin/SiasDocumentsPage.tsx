@@ -379,6 +379,7 @@ export function SiasDocumentsPage() {
   const [detailDoc, setDetailDoc] = useState<SiasDocument | null>(null);
   const [previewModal, setPreviewModal] = useState<{ title: string; snapshot: DocSnapshot; doc: SiasDocument | null } | null>(null);
   const [previewModalZoom, setPreviewModalZoom] = useState(100);
+  const [samplePdf, setSamplePdf] = useState<{ title: string; url: string | null } | null>(null);
   const [detailAttachments, setDetailAttachments] = useState<import('../../lib/siasDocuments').DocAttachment[]>([]);
   const [versionsFor, setVersionsFor] = useState<DocTemplate | null>(null);
   const [versions, setVersions] = useState<import('../../lib/siasDocuments').DocTemplateVersion[]>([]);
@@ -1022,6 +1023,50 @@ export function SiasDocumentsPage() {
     });
   };
 
+  const closeSamplePdf = () => {
+    setSamplePdf((prev) => {
+      if (prev?.url) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+  };
+
+  /** Contoh PDF template dengan data simulasi, ditampilkan langsung di aplikasi. */
+  const openSamplePdf = async (tpl: DocTemplate) => {
+    const snapshot = sampleSnapshotForTemplate(tpl);
+    setSamplePdf({ title: tpl.name, url: null });
+    setPrintSnapshot(snapshot);
+    await wait(300);
+    const el = document.querySelector<HTMLElement>('.sias-doc-page');
+    if (!el) {
+      setSamplePdf(null);
+      setPrintSnapshot(null);
+      setActionError('Lembar contoh belum siap. Coba lagi.');
+      return;
+    }
+    document.body.classList.add('pdf-exporting');
+    try {
+      await wait(80);
+      const { toJpeg } = await import('html-to-image');
+      const { jsPDF } = await import('jspdf');
+      const { widthMm, heightMm } = snapshot.paper;
+      const img = await toJpeg(el, { pixelRatio: 2, quality: 0.92, backgroundColor: '#ffffff' });
+      const pdf = new jsPDF({
+        orientation: widthMm >= heightMm ? 'landscape' : 'portrait',
+        unit: 'mm',
+        format: [widthMm, heightMm]
+      });
+      pdf.addImage(img, 'JPEG', 0, 0, widthMm, heightMm);
+      const url = URL.createObjectURL(pdf.output('blob'));
+      setSamplePdf((prev) => (prev ? { ...prev, url } : prev));
+    } catch (caught) {
+      setSamplePdf(null);
+      setActionError(errorMessage(caught));
+    } finally {
+      document.body.classList.remove('pdf-exporting');
+      setPrintSnapshot(null);
+    }
+  };
+
   const liveSnapshot = selectedTemplate ? currentSnapshot(editingDocId ? (documents.find((d) => d.id === editingDocId)?.letter_number ?? null) : null) : null;
   const issuedCount = documents.filter((d) => d.status === 'issued').length;
   const draftCount = documents.filter((d) => d.status === 'draft').length;
@@ -1341,6 +1386,9 @@ export function SiasDocumentsPage() {
                             }}
                           >
                             <Eye className="h-3.5 w-3.5" aria-hidden /> Pratinjau
+                          </Button>
+                          <Button variant="secondary" onClick={() => void openSamplePdf(tpl)}>
+                            <Download className="h-3.5 w-3.5" aria-hidden /> Contoh PDF
                           </Button>
                           <Button onClick={() => openCreateForTemplate(tpl)} disabled={!tpl.is_active}>
                             <FileText className="h-3.5 w-3.5" aria-hidden /> Gunakan
@@ -2149,6 +2197,35 @@ export function SiasDocumentsPage() {
           ))}
         </div>
       </Modal>
+
+      {samplePdf && (
+        <Modal title={`Contoh PDF · ${samplePdf.title}`} open onClose={closeSamplePdf}>
+          <div className="mb-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-amber-800 ring-1 ring-amber-200 ring-inset">
+            Contoh template · Data simulasi · Belum berlaku sebagai dokumen resmi
+          </div>
+          {samplePdf.url ? (
+            <iframe
+              title={`Contoh PDF ${samplePdf.title}`}
+              src={samplePdf.url}
+              className="h-[65vh] w-full rounded-xl border border-slate-200"
+            />
+          ) : (
+            <LoadingState label="Menyiapkan contoh PDF…" />
+          )}
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            {samplePdf.url && (
+              <a
+                href={samplePdf.url}
+                download={`contoh-${samplePdf.title.replace(/[^\w-]+/g, '-')}.pdf`}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+              >
+                <Download className="h-4 w-4" aria-hidden /> Unduh PDF contoh
+              </a>
+            )}
+            <Button variant="secondary" onClick={closeSamplePdf}>Tutup</Button>
+          </div>
+        </Modal>
+      )}
 
       {printSnapshot &&
         createPortal(
