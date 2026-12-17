@@ -91,6 +91,7 @@ import { archiveToDriveInBackground } from '../../lib/googleDrive';
 import { siasFolderFor, datedDriveFileName } from '../../lib/driveTaxonomy';
 import { schoolLogoUrl } from '../../lib/school';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
+import { GUIDED_STEPS, fieldHelp, guidedProgress } from '../../lib/siasGuided';
 import { todayInJakarta } from '../../lib/time';
 import type { SiasStaff } from '../../lib/sias';
 
@@ -949,21 +950,21 @@ export function SiasDocumentsPage() {
     const label = field.required ? `${field.label} *` : field.label;
     if (field.type === 'textarea') {
       return (
-        <Field key={field.key} label={label}>
+        <Field key={field.key} label={label} hint={fieldHelp(field)}>
           <TextareaInput rows={4} value={value} placeholder={field.placeholder} onChange={(e) => set(e.target.value)} />
         </Field>
       );
     }
     if (field.type === 'date') {
       return (
-        <Field key={field.key} label={label}>
+        <Field key={field.key} label={label} hint={fieldHelp(field)}>
           <TextInput type="date" value={value} onChange={(e) => set(e.target.value)} />
         </Field>
       );
     }
     if (field.type === 'number') {
       return (
-        <Field key={field.key} label={label}>
+        <Field key={field.key} label={label} hint={fieldHelp(field)}>
           <TextInput type="number" value={value} placeholder={field.placeholder} onChange={(e) => set(e.target.value)} />
         </Field>
       );
@@ -971,7 +972,7 @@ export function SiasDocumentsPage() {
     if (field.type === 'select' || field.type === 'student' || field.type === 'teacher') {
       const options = field.type === 'student' ? studentOptions : field.type === 'teacher' ? teacherOptions : field.options ?? [];
       return (
-        <Field key={field.key} label={label}>
+        <Field key={field.key} label={label} hint={fieldHelp(field)}>
           <SelectInput value={value} onChange={(e) => set(e.target.value)}>
             <option value="">— Pilih —</option>
             {options.map((opt) => (
@@ -984,7 +985,7 @@ export function SiasDocumentsPage() {
       );
     }
     return (
-      <Field key={field.key} label={label}>
+      <Field key={field.key} label={label} hint={fieldHelp(field)}>
         <TextInput value={value} placeholder={field.placeholder} onChange={(e) => set(e.target.value)} />
       </Field>
     );
@@ -1066,6 +1067,8 @@ export function SiasDocumentsPage() {
       setPrintSnapshot(null);
     }
   };
+
+  const guided = guidedProgress(selectedTemplate?.fields_schema ?? [], dataValues);
 
   const liveSnapshot = selectedTemplate ? currentSnapshot(editingDocId ? (documents.find((d) => d.id === editingDocId)?.letter_number ?? null) : null) : null;
   const issuedCount = documents.filter((d) => d.status === 'issued').length;
@@ -1253,6 +1256,46 @@ export function SiasDocumentsPage() {
                       <TextInput value={docAttachment} onChange={(e) => setDocAttachment(e.target.value)} placeholder="Sesuai keperluan" />
                     </Field>
                   </div>
+                  {selectedTemplate && (
+                    <div className="rounded-xl border border-slate-200 bg-white p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600">
+                        <span>Kelengkapan kolom wajib</span>
+                        <span>
+                          {guided.filled}/{guided.total} · {guided.percent}%
+                        </span>
+                      </div>
+                      <div
+                        className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"
+                        role="progressbar"
+                        aria-label="Kelengkapan kolom wajib"
+                        aria-valuenow={guided.percent}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                      >
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-700 transition-all"
+                          style={{ width: `${guided.percent}%` }}
+                        />
+                      </div>
+                      {guided.missing.length > 0 ? (
+                        <p className="mt-1.5 text-[11px] font-medium text-amber-700">
+                          Belum diisi: {guided.missing.join(', ')}
+                        </p>
+                      ) : (
+                        <p className="mt-1.5 text-[11px] font-medium text-emerald-700">
+                          Semua kolom wajib sudah terisi.
+                        </p>
+                      )}
+                      <details className="mt-2 text-[11px] text-slate-500">
+                        <summary className="cursor-pointer font-semibold">Langkah pengisian</summary>
+                        <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+                          {GUIDED_STEPS.map((step) => (
+                            <li key={step}>{step}</li>
+                          ))}
+                        </ol>
+                      </details>
+                    </div>
+                  )}
                   {selectedTemplate && (
                     <div className="grid gap-3 sm:grid-cols-2">
                       {(selectedTemplate.fields_schema ?? []).map((field) => renderDocField(field))}
