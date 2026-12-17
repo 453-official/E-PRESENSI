@@ -7,8 +7,11 @@ import type {
   AcademicYear,
   Activity,
   ActivityAttendance,
+  ActivityAdminDocument,
   ActivityAttendanceStatus,
   ActivityBudgetItem,
+  ActivityCommitteeMember,
+  ActivityLegalReference,
   ActivityKind,
   ActivityParticipant,
   Assessment,
@@ -770,6 +773,154 @@ export async function getActivityAttendance(activityId: string, date: string): P
       .eq('activity_id', activityId)
       .eq('attendance_date', date)
   );
+}
+
+export async function getActivityAdminDocuments(activityId: string): Promise<ActivityAdminDocument[]> {
+  return unwrap<ActivityAdminDocument[]>(
+    requireSupabase()
+      .from('activity_admin_documents')
+      .select('*')
+      .eq('activity_id', activityId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true })
+  );
+}
+
+export async function insertActivityAdminDocuments(
+  rows: Array<Omit<ActivityAdminDocument, 'id' | 'created_at' | 'updated_at'>>
+): Promise<void> {
+  if (rows.length === 0) return;
+  const { error } = await requireSupabase().from('activity_admin_documents').insert(rows);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function updateActivityAdminDocument(
+  id: string,
+  patch: Partial<Pick<ActivityAdminDocument, 'category' | 'title' | 'status' | 'note' | 'sort_order'>>
+): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('activity_admin_documents')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function deleteActivityAdminDocument(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('activity_admin_documents').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getActivityCommitteeMembers(activityId: string): Promise<ActivityCommitteeMember[]> {
+  return unwrap<ActivityCommitteeMember[]>(
+    requireSupabase()
+      .from('activity_committee_members')
+      .select('*')
+      .eq('activity_id', activityId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true })
+  );
+}
+
+export async function createActivityCommitteeMember(input: {
+  activityId: string;
+  position: string;
+  name: string;
+  duties: string;
+}): Promise<ActivityCommitteeMember> {
+  return unwrap<ActivityCommitteeMember>(
+    requireSupabase()
+      .from('activity_committee_members')
+      .insert({
+        activity_id: input.activityId,
+        position: input.position,
+        name: input.name,
+        duties: input.duties
+      })
+      .select()
+      .single()
+  );
+}
+
+export async function updateActivityCommitteeMember(
+  id: string,
+  patch: Partial<Pick<ActivityCommitteeMember, 'position' | 'name' | 'duties' | 'sort_order'>>
+): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('activity_committee_members')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function deleteActivityCommitteeMember(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('activity_committee_members').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getActivityLegalReferences(activityId: string): Promise<ActivityLegalReference[]> {
+  return unwrap<ActivityLegalReference[]>(
+    requireSupabase()
+      .from('activity_legal_references')
+      .select('*')
+      .eq('activity_id', activityId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true })
+  );
+}
+
+export async function createActivityLegalReference(input: {
+  activityId: string;
+  kind: string;
+  number: string;
+  year: string;
+  title: string;
+  about: string;
+  institution: string;
+  status: string;
+  sourceUrl: string;
+  verifiedOn: string | null;
+  note: string;
+}): Promise<ActivityLegalReference> {
+  return unwrap<ActivityLegalReference>(
+    requireSupabase()
+      .from('activity_legal_references')
+      .insert({
+        activity_id: input.activityId,
+        kind: input.kind,
+        number: input.number,
+        year: input.year,
+        title: input.title,
+        about: input.about,
+        institution: input.institution,
+        status: input.status,
+        source_url: input.sourceUrl,
+        verified_on: input.verifiedOn,
+        note: input.note
+      })
+      .select()
+      .single()
+  );
+}
+
+export async function updateActivityLegalReference(
+  id: string,
+  patch: Partial<
+    Pick<
+      ActivityLegalReference,
+      'kind' | 'number' | 'year' | 'title' | 'about' | 'institution' | 'status' | 'source_url' | 'verified_on' | 'note'
+    >
+  >
+): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('activity_legal_references')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function deleteActivityLegalReference(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('activity_legal_references').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
 }
 
 export async function getActivityBudgetItems(activityId: string): Promise<ActivityBudgetItem[]> {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CalendarDays, ChevronDown, IdCard, ListChecks, Plus, Printer, Search, Trash2, Users, Wallet } from 'lucide-react';
+import { CalendarDays, ChevronDown, ClipboardList, IdCard, ListChecks, Plus, Printer, Search, Trash2, Users, Wallet } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -15,6 +15,7 @@ import {
 } from '../../components/ui';
 import { ActivityAttendanceSheet } from '../../components/ActivityAttendanceSheet';
 import { ActivityBudgetPanel } from '../../components/ActivityBudgetPanel';
+import { ActivityAdministrationPanel } from '../../components/ActivityAdministrationPanel';
 import { ExamCardSheet } from '../../components/ExamCardSheet';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import {
@@ -45,7 +46,7 @@ import type {
   Student
 } from '../../lib/types';
 
-type Tab = 'kegiatan' | 'peserta' | 'anggaran' | 'cetak';
+type Tab = 'kegiatan' | 'peserta' | 'anggaran' | 'administrasi' | 'cetak';
 
 const ACTIVITY_KIND_SUGGESTIONS = [
   'MPLS',
@@ -61,6 +62,7 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof CalendarDays }> = [
   { id: 'kegiatan', label: 'Kegiatan', icon: CalendarDays },
   { id: 'peserta', label: 'Peserta', icon: Users },
   { id: 'anggaran', label: 'Anggaran', icon: Wallet },
+  { id: 'administrasi', label: 'Administrasi', icon: ClipboardList },
   { id: 'cetak', label: 'Cetak', icon: Printer }
 ];
 
@@ -685,6 +687,19 @@ export function ActivitiesPage() {
 
           {activity && tab === 'anggaran' && (
             <ActivityBudgetPanel
+              activity={activity}
+              identity={{
+                schoolName: data?.schoolName ?? '',
+                foundationName: data?.foundationName ?? '',
+                address: data?.address ?? '',
+                principalName: data?.principalName ?? '',
+                logoUrl: data?.logoUrl ?? null
+              }}
+            />
+          )}
+
+          {activity && tab === 'administrasi' && (
+            <ActivityAdministrationPanel
               activity={activity}
               identity={{
                 schoolName: data?.schoolName ?? '',

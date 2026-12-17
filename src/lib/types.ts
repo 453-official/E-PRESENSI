@@ -190,6 +190,61 @@ export interface ActivityBudgetItem {
   updated_at: string;
 }
 
+/** Status checklist administrasi kegiatan. */
+export type AdminDocStatus =
+  | 'belum'
+  | 'diisi'
+  | 'draft'
+  | 'periksa'
+  | 'revisi'
+  | 'disetujui'
+  | 'ditandatangani'
+  | 'selesai'
+  | 'arsip';
+
+export interface ActivityAdminDocument {
+  id: string;
+  activity_id: string;
+  category: string;
+  title: string;
+  status: AdminDocStatus;
+  note: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ActivityCommitteeMember {
+  id: string;
+  activity_id: string;
+  position: string;
+  name: string;
+  duties: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export type LegalReferenceStatus = 'berlaku' | 'diubah' | 'dicabut' | 'perlu-verifikasi';
+
+export interface ActivityLegalReference {
+  id: string;
+  activity_id: string;
+  kind: string;
+  number: string;
+  year: string;
+  title: string;
+  about: string;
+  institution: string;
+  status: LegalReferenceStatus;
+  source_url: string;
+  verified_on: string | null;
+  note: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Nilai status bisa kustom per kegiatan; bawaan: present, late, absent, sick, excused. */
 export type ActivityAttendanceStatus = string;
 
