@@ -526,6 +526,17 @@ export function CertificatesPage() {
         subtitle="Buat piagam penghargaan A4 lanskap per siswa lengkap dengan logo sekolah dan tanda tangan."
         action={
           <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setPanel('desain');
+                requestAnimationFrame(() =>
+                  document.getElementById('cert-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                );
+              }}
+            >
+              <Palette className="h-4 w-4" aria-hidden /> 50 model piagam
+            </Button>
             <Button variant="secondary" onClick={() => setVaultOpen(true)} disabled={!data}>
               <FolderOpen className="h-4 w-4" aria-hidden /> Brankas{data ? ` (${data.certificates.length})` : ''}
             </Button>
