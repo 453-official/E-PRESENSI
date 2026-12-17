@@ -8,6 +8,7 @@ import {
   normalizeFieldsSchema,
   renderBodyLines,
   slugifyFieldKey,
+  snapshotToDocxLines,
   type DocTemplate
 } from '../lib/siasDocuments';
 
@@ -119,6 +120,37 @@ describe('render badan dan snapshot', () => {
     expect(snap.data.nama_kepala_sekolah).toBe('Kepala Z');
     expect(snap.bodyLines[0].text).toContain('Budi');
     expect(snap.templateVersion).toBe(3);
+  });
+
+  it('kop menyertakan baris identitas dan kontak bila diisi', () => {
+    const snap = buildDocumentSnapshot({
+      template,
+      categoryName: 'Surat Tugas',
+      data: {},
+      settings: {
+        schoolName: 'SMP X',
+        foundationName: 'Yayasan Y',
+        identityLine: 'NPSN : 12345678    TERAKREDITASI',
+        address: 'Lamongan',
+        phone: '0812 3456',
+        email: 'smp@x.id',
+        website: 'smp.x.id',
+        principalName: 'Kepala Z',
+        logoUrl: null
+      },
+      letterNumber: null,
+      docDate: '2026-12-17',
+      place: 'Lamongan',
+      title: 'Uji kop',
+      attachment: '',
+      recipient: '',
+      signatory: { name: 'Kepala Z', role: 'Kepala Sekolah', nip: '' }
+    });
+    expect(snap.kop.identityLine).toContain('TERAKREDITASI');
+    expect(snap.kop.phone).toBe('0812 3456');
+    const docxLines = snapshotToDocxLines(snap).map((line) => line.text);
+    expect(docxLines).toContain('NPSN : 12345678    TERAKREDITASI');
+    expect(docxLines.some((line) => line.includes('Email: smp@x.id') && line.includes('Website: smp.x.id'))).toBe(true);
   });
 });
 

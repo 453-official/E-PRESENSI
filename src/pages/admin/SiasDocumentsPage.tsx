@@ -138,7 +138,19 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
               <p className="font-bold uppercase" style={{ fontSize: '1.3em', lineHeight: 1.25 }}>
                 {snapshot.kop.schoolName}
               </p>
+              {snapshot.kop.identityLine && <p style={{ fontSize: '0.8em' }}>{snapshot.kop.identityLine}</p>}
               {snapshot.kop.address && <p style={{ fontSize: '0.8em' }}>{snapshot.kop.address}</p>}
+              {(snapshot.kop.phone || snapshot.kop.email || snapshot.kop.website) && (
+                <p style={{ fontSize: '0.78em' }}>
+                  {[
+                    snapshot.kop.phone ? `Telp. ${snapshot.kop.phone}` : '',
+                    snapshot.kop.email ? `Email: ${snapshot.kop.email}` : '',
+                    snapshot.kop.website ? `Website: ${snapshot.kop.website}` : ''
+                  ]
+                    .filter(Boolean)
+                    .join('  ·  ')}
+                </p>
+              )}
             </div>
             {snapshot.kop.logoUrl && <div style={{ width: '18mm' }} aria-hidden />}
           </div>
@@ -380,7 +392,11 @@ export function SiasDocumentsPage() {
   const [settingsForm, setSettingsForm] = useState({
     school_name: '',
     foundation_name: '',
+    doc_header_identity: '',
     address: '',
+    phone: '',
+    email: '',
+    website: '',
     principal_name: '',
     doc_institution_code: 'SMP.45.3',
     doc_default_paper: 'A4'
@@ -405,7 +421,11 @@ export function SiasDocumentsPage() {
     () => ({
       schoolName: data?.settings?.school_name ?? '',
       foundationName: data?.settings?.foundation_name ?? '',
+      identityLine: data?.settings?.doc_header_identity ?? '',
       address: data?.settings?.address ?? '',
+      phone: data?.settings?.phone ?? '',
+      email: data?.settings?.email ?? '',
+      website: data?.settings?.website ?? '',
       principalName: data?.settings?.principal_name ?? '',
       logoUrl: schoolLogoUrl(data?.settings?.logo_path ?? null, data?.settings?.updated_at)
     }),
@@ -417,7 +437,11 @@ export function SiasDocumentsPage() {
     setSettingsForm({
       school_name: data.settings.school_name,
       foundation_name: data.settings.foundation_name ?? '',
+      doc_header_identity: data.settings.doc_header_identity ?? '',
       address: data.settings.address ?? '',
+      phone: data.settings.phone ?? '',
+      email: data.settings.email ?? '',
+      website: data.settings.website ?? '',
       principal_name: data.settings.principal_name ?? '',
       doc_institution_code: data.settings.doc_institution_code ?? 'SMP.45.3',
       doc_default_paper: data.settings.doc_default_paper ?? 'A4'
@@ -846,10 +870,11 @@ export function SiasDocumentsPage() {
         doc_institution_code: settingsForm.doc_institution_code.trim() || 'SMP.45.3',
         doc_default_paper: settingsForm.doc_default_paper,
         address: settingsForm.address.trim() || null,
+        doc_header_identity: settingsForm.doc_header_identity.trim(),
         npsn: current?.npsn ?? null,
-        phone: current?.phone ?? null,
-        email: current?.email ?? null,
-        website: current?.website ?? null,
+        phone: settingsForm.phone.trim() || null,
+        email: settingsForm.email.trim() || null,
+        website: settingsForm.website.trim() || null,
         logo_path: current?.logo_path ?? null,
         school_lat: current?.school_lat ?? null,
         school_lng: current?.school_lng ?? null,
@@ -1789,6 +1814,18 @@ export function SiasDocumentsPage() {
                   </Field>
                   <Field label="Alamat">
                     <TextInput value={settingsForm.address} onChange={(e) => setSettingsForm((p) => ({ ...p, address: e.target.value }))} disabled={!canManage} />
+                  </Field>
+                  <Field label="Baris identitas kop" hint="Contoh: NSS : … NDS : … NIS : … NPSN : … TERAKREDITASI">
+                    <TextInput value={settingsForm.doc_header_identity} onChange={(e) => setSettingsForm((p) => ({ ...p, doc_header_identity: e.target.value }))} disabled={!canManage} />
+                  </Field>
+                  <Field label="Telepon">
+                    <TextInput value={settingsForm.phone} onChange={(e) => setSettingsForm((p) => ({ ...p, phone: e.target.value }))} disabled={!canManage} />
+                  </Field>
+                  <Field label="Email">
+                    <TextInput type="email" value={settingsForm.email} onChange={(e) => setSettingsForm((p) => ({ ...p, email: e.target.value }))} disabled={!canManage} />
+                  </Field>
+                  <Field label="Website">
+                    <TextInput value={settingsForm.website} onChange={(e) => setSettingsForm((p) => ({ ...p, website: e.target.value }))} disabled={!canManage} />
                   </Field>
                   <Field label="Nama kepala sekolah">
                     <TextInput value={settingsForm.principal_name} onChange={(e) => setSettingsForm((p) => ({ ...p, principal_name: e.target.value }))} disabled={!canManage} />

@@ -165,7 +165,11 @@ export interface DocSnapshot {
   kop: {
     foundationName: string;
     schoolName: string;
+    identityLine: string;
     address: string;
+    phone: string;
+    email: string;
+    website: string;
     logoUrl: string | null;
   };
   letterNumber: string | null;
@@ -302,7 +306,11 @@ export function normalizeFieldsSchema(input: unknown): DocFieldDef[] {
 export interface DocSettingsLite {
   schoolName: string;
   foundationName: string;
+  identityLine?: string;
   address: string;
+  phone?: string;
+  email?: string;
+  website?: string;
   principalName: string;
   logoUrl: string | null;
 }
@@ -398,7 +406,11 @@ export function buildDocumentSnapshot(input: BuildSnapshotInput): DocSnapshot {
     kop: {
       foundationName: input.settings.foundationName,
       schoolName: input.settings.schoolName,
+      identityLine: input.settings.identityLine ?? '',
       address: input.settings.address,
+      phone: input.settings.phone ?? '',
+      email: input.settings.email ?? '',
+      website: input.settings.website ?? '',
       logoUrl: input.settings.logoUrl
     },
     letterNumber: input.letterNumber,
@@ -429,7 +441,16 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
   if (snapshot.style.headerEnabled) {
     if (snapshot.kop.foundationName) lines.push({ text: snapshot.kop.foundationName, align: 'center', sizePt: 10 });
     lines.push({ text: snapshot.kop.schoolName.toUpperCase(), bold: true, align: 'center', sizePt: 16 });
+    if (snapshot.kop.identityLine) lines.push({ text: snapshot.kop.identityLine, align: 'center', sizePt: 10 });
     if (snapshot.kop.address) lines.push({ text: snapshot.kop.address, align: 'center', sizePt: 10 });
+    const contact = [
+      snapshot.kop.phone ? `Telp. ${snapshot.kop.phone}` : '',
+      snapshot.kop.email ? `Email: ${snapshot.kop.email}` : '',
+      snapshot.kop.website ? `Website: ${snapshot.kop.website}` : ''
+    ]
+      .filter(Boolean)
+      .join('  ·  ');
+    if (contact) lines.push({ text: contact, align: 'center', sizePt: 9 });
     lines.push({ text: '' });
   }
   if (snapshot.letterNumber) lines.push({ text: `Nomor: ${snapshot.letterNumber}`, align: 'center', bold: true });

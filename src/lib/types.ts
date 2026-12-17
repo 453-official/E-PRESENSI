@@ -283,6 +283,7 @@ export interface SchoolSettings {
   principal_name: string;
   doc_institution_code: string;
   doc_default_paper: string;
+  doc_header_identity: string;
   npsn: string | null;
   address: string | null;
   phone: string | null;
