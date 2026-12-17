@@ -1,8 +1,12 @@
 import { useNavigate } from 'react-router-dom';
-import { BarChart3, CalendarDays, FileText, Palette } from 'lucide-react';
-import { PageHeader } from '../../components/ui';
+import { BarChart3, CalendarDays, ChevronRight, Clock3, FileText, Palette } from 'lucide-react';
+import { Badge, LoadingState, PageHeader, StatCard } from '../../components/ui';
+import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
 import { canAccessAdminPath, type AccessSubject } from '../../lib/access';
+import { getActivities, getDocTemplates, getSiasDocuments } from '../../lib/api';
+import { DOC_WORKFLOW_STATUSES, workflowStatusOf } from '../../lib/siasWorkflow';
+import { formatDisplayDate, todayInJakarta } from '../../lib/time';
 
 const LINKS = [
   {
@@ -35,7 +39,7 @@ const LINKS = [
   }
 ];
 
-/** Pintu masuk modul administrasi: kartu berikon ke tiap ruang kerja. */
+/** Pintu masuk modul administrasi: ringkasan keadaan dan kartu berikon ke tiap ruang kerja. */
 export function AdministrasiPage() {
   const navigate = useNavigate();
   const { profile } = useAuth();
@@ -46,6 +50,33 @@ export function AdministrasiPage() {
     is_super_admin: profile?.is_super_admin
   };
   const links = LINKS.filter((item) => canAccessAdminPath(subject, item.access));
+  const canActivities = canAccessAdminPath(subject, '/admin/kegiatan-ujian/kegiatan');
+  const canDocs = canAccessAdminPath(subject, '/admin/sias/dokumen');
+
+  const { data, loading } = useAsyncData(async () => {
+    const [activities, documents, templates] = await Promise.all([
+      canActivities ? getActivities().catch(() => []) : Promise.resolve([]),
+      canDocs ? getSiasDocuments().catch(() => []) : Promise.resolve([]),
+      canDocs ? getDocTemplates().catch(() => []) : Promise.resolve([])
+    ]);
+    return { activities, documents, templates };
+  }, [canActivities, canDocs]);
+
+  const today = todayInJakarta();
+  const activities = data?.activities ?? [];
+  const documents = data?.documents ?? [];
+  const templates = data?.templates ?? [];
+  const activeActivities = activities.filter(
+    (item) => (item.start_date ?? '') <= today && (!item.end_date || item.end_date >= today)
+  );
+  const upcomingActivities = activities
+    .filter((item) => (item.start_date ?? '') >= today)
+    .sort((a, b) => (a.start_date ?? '').localeCompare(b.start_date ?? ''))
+    .slice(0, 5);
+  const drafts = documents.filter((doc) => doc.status === 'draft');
+  const issued = documents.filter((doc) => doc.status === 'issued');
+  const submitted = documents.filter((doc) => workflowStatusOf(doc) === 'submitted');
+  const needsAction = submitted.length + drafts.length;
 
   return (
     <>
@@ -53,6 +84,118 @@ export function AdministrasiPage() {
         title="Administrasi"
         subtitle="Pusat administrasi program, kegiatan, dokumen, dan laporan sekolah."
       />
+
+      {(canActivities || canDocs) && (
+        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {canActivities && (
+            <>
+              <StatCard label="Kegiatan aktif" value={activeActivities.length} hint={`${activities.length} kegiatan tercatat`} />
+              <StatCard label="Kegiatan mendatang" value={upcomingActivities.length} />
+            </>
+          )}
+          {canDocs && (
+            <>
+              <StatCard label="Dokumen draft" value={drafts.length} />
+              <StatCard
+                label="Menunggu pemeriksaan"
+                value={submitted.length}
+                hint={`${issued.length} dokumen terbit`}
+              />
+              <StatCard label="Template aktif" value={templates.filter((tpl) => tpl.is_active).length} />
+            </>
+          )}
+        </div>
+      )}
+
+      {loading ? (
+        <LoadingState label="Memuat ringkasan administrasi…" />
+      ) : (
+        <div className="mb-5 grid items-start gap-4 lg:grid-cols-2">
+          {canDocs && (
+            <section className="rounded-3xl border border-white/70 bg-white/85 p-4 shadow-card ring-1 ring-brand-950/5 backdrop-blur-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-heading text-sm font-bold text-slate-900">Perlu tindakan</h2>
+                <Badge tone={needsAction > 0 ? 'warning' : 'success'}>
+                  {needsAction > 0 ? `${needsAction} dokumen` : 'Bersih'}
+                </Badge>
+              </div>
+              {submitted.length === 0 && drafts.length === 0 ? (
+                <p className="mt-2 text-sm text-slate-500">Tidak ada dokumen yang menunggu tindakan.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-slate-100">
+                  {submitted.slice(0, 4).map((doc) => (
+                    <li key={doc.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/admin/sias/dokumen')}
+                        className="flex w-full items-center justify-between gap-2 py-2 text-left hover:text-brand-800"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold">{doc.title || doc.template_name}</span>
+                          <span className="block text-xs text-slate-500">
+                            {doc.letter_number ?? 'Belum bernomor'} · {formatDisplayDate(doc.doc_date)}
+                          </span>
+                        </span>
+                        <Badge tone={DOC_WORKFLOW_STATUSES[workflowStatusOf(doc)].tone}>
+                          {DOC_WORKFLOW_STATUSES[workflowStatusOf(doc)].label}
+                        </Badge>
+                      </button>
+                    </li>
+                  ))}
+                  {drafts.length > 0 && (
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/admin/sias/dokumen')}
+                        className="flex w-full items-center justify-between gap-2 py-2 text-left hover:text-brand-800"
+                      >
+                        <span className="text-sm font-medium">{drafts.length} draft belum diterbitkan</span>
+                        <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden />
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {canActivities && (
+            <section className="rounded-3xl border border-white/70 bg-white/85 p-4 shadow-card ring-1 ring-brand-950/5 backdrop-blur-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-heading text-sm font-bold text-slate-900">Jadwal terdekat</h2>
+                <Clock3 className="h-4 w-4 text-slate-400" aria-hidden />
+              </div>
+              {upcomingActivities.length === 0 ? (
+                <p className="mt-2 text-sm text-slate-500">Belum ada kegiatan yang akan datang.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-slate-100">
+                  {upcomingActivities.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/admin/kegiatan-ujian/kegiatan')}
+                        className="flex w-full items-center justify-between gap-2 py-2 text-left hover:text-brand-800"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold">{item.name}</span>
+                          <span className="block text-xs text-slate-500">
+                            {item.kind}
+                            {item.location ? ` · ${item.location}` : ''}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-xs font-semibold text-slate-600">
+                          {item.start_date ? formatDisplayDate(item.start_date) : '–'}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {links.map(({ to, label, description, icon: Icon }) => (
           <button
