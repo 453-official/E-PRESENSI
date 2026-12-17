@@ -247,16 +247,49 @@ export function saveCertificateTemplate(
   return normalized;
 }
 
+export type CertPresetCategory =
+  | 'penghargaan'
+  | 'akademik'
+  | 'nonakademik'
+  | 'beasiswa'
+  | 'organisasi'
+  | 'peserta'
+  | 'kegiatan'
+  | 'ldks'
+  | 'osis'
+  | 'pramuka'
+  | 'phbn'
+  | 'phbi'
+  | 'kokurikuler';
+
+export const CERT_PRESET_CATEGORIES: Array<{ id: CertPresetCategory | 'semua'; label: string }> = [
+  { id: 'semua', label: 'Semua' },
+  { id: 'penghargaan', label: 'Penghargaan' },
+  { id: 'akademik', label: 'Prestasi Akademik' },
+  { id: 'nonakademik', label: 'Prestasi Nonakademik' },
+  { id: 'beasiswa', label: 'Beasiswa' },
+  { id: 'organisasi', label: 'Organisasi' },
+  { id: 'peserta', label: 'Peserta Kegiatan' },
+  { id: 'kegiatan', label: 'Kegiatan Sekolah' },
+  { id: 'ldks', label: 'LDKS' },
+  { id: 'osis', label: 'OSIS' },
+  { id: 'pramuka', label: 'Pramuka' },
+  { id: 'phbn', label: 'PHBN' },
+  { id: 'phbi', label: 'PHBI' },
+  { id: 'kokurikuler', label: 'Kokurikuler' }
+];
+
 export interface CertificatePreset {
   id: string;
   label: string;
   description: string;
+  category: CertPresetCategory;
   swatch: [string, string];
   patch: Partial<CertificateTemplate>;
 }
 
 /** Model piagam bawaan berbasis data: lanskap dan potret, beragam warna dan gaya bingkai. */
-export const CERTIFICATE_PRESETS: CertificatePreset[] = [
+const LEGACY_CERTIFICATE_PRESETS: Array<Omit<CertificatePreset, 'category'>> = [
   {
     id: 'royal-lanskap',
     label: 'Royal Lanskap',
@@ -419,6 +452,173 @@ export const CERTIFICATE_PRESETS: CertificatePreset[] = [
       logoSizeMm: 18
     }
   }
+];
+
+/** Susunan blok bawaan dengan penyesuaian per model (geser/skala/rotasi). */
+export function certBlockLayout(
+  patch: Partial<Record<CertBlockId, Partial<CertBlockTransform>>> = {}
+): Record<CertBlockId, CertBlockTransform> {
+  const base = DEFAULT_CERTIFICATE_TEMPLATE.blockTransforms;
+  const result = { ...base };
+  for (const [id, value] of Object.entries(patch) as Array<[CertBlockId, Partial<CertBlockTransform>]>) {
+    result[id] = { ...base[id], ...value };
+  }
+  return result;
+}
+
+interface PresetSpec {
+  id: string;
+  label: string;
+  description: string;
+  category: CertPresetCategory;
+  swatch: [string, string];
+  orientation?: CertOrientation;
+  bg: string;
+  bgTo?: string;
+  gradient?: boolean;
+  border: string;
+  borderWidth?: number;
+  borderStyle?: CertBorderStyle;
+  heading: string;
+  text: string;
+  muted: string;
+  font: CertFontKey;
+  kop?: CertKopLayout;
+  logo?: number;
+  showLogo?: boolean;
+  layout?: Partial<Record<CertBlockId, Partial<CertBlockTransform>>>;
+}
+
+function makePreset(spec: PresetSpec): CertificatePreset {
+  return {
+    id: spec.id,
+    label: spec.label,
+    description: spec.description,
+    category: spec.category,
+    swatch: spec.swatch,
+    patch: {
+      orientation: spec.orientation ?? 'landscape',
+      kopLayout: spec.kop ?? 'center',
+      backgroundStyle: spec.gradient ? 'gradient' : 'solid',
+      backgroundColor: spec.bg,
+      backgroundGradientTo: spec.bgTo ?? spec.bg,
+      borderColor: spec.border,
+      borderWidth: spec.borderWidth ?? 2,
+      borderStyle: spec.borderStyle ?? 'double',
+      headingColor: spec.heading,
+      textColor: spec.text,
+      mutedTextColor: spec.muted,
+      fontKey: spec.font,
+      showLogo: spec.showLogo ?? true,
+      logoSizeMm: spec.logo ?? 18,
+      blockTransforms: certBlockLayout(spec.layout)
+    }
+  };
+}
+
+const LEGACY_PRESET_CATEGORIES: Record<string, CertPresetCategory> = {
+  'royal-lanskap': 'penghargaan',
+  'potret-emas': 'penghargaan',
+  'modern-biru': 'akademik',
+  'minimal-putih': 'peserta',
+  'neon-malam': 'nonakademik',
+  'senja-ceria': 'nonakademik',
+  'pergamen-klasik': 'kegiatan',
+  'samudra-hijau': 'akademik'
+};
+
+/** Pustaka model piagam: 50 desain berbeda kategori, warna, font, dan komposisi. */
+const LIBRARY_CERTIFICATE_PRESETS: CertificatePreset[] = [
+  // Penghargaan
+  makePreset({ id: 'piagam-klasik-emas', label: 'Piagam Klasik Emas', category: 'penghargaan', description: 'Krem hangat, bingkai emas ganda, serif klasik.', swatch: ['#fffdf5', '#b45309'], bg: '#fffdf5', border: '#b45309', heading: '#78350f', text: '#292524', muted: '#78716c', font: 'klasik', layout: { title: { y: -3, scale: 1.05 } } }),
+  makePreset({ id: 'piagam-kerajaan-navy', label: 'Piagam Kerajaan Navy', category: 'penghargaan', description: 'Navy gelap dengan aksen emas, potret megah.', swatch: ['#0f1e46', '#d4af37'], orientation: 'portrait', gradient: true, bg: '#0f1e46', bgTo: '#16295e', border: '#d4af37', heading: '#f5e6b8', text: '#e8edf7', muted: '#b9c4da', font: 'serifElegan', layout: { name: { scale: 1.08 } } }),
+  makePreset({ id: 'penghargaan-elegan-hijau', label: 'Penghargaan Elegan Hijau', category: 'penghargaan', description: 'Hijau zamrud tenang dengan serif elegan.', swatch: ['#f2fbf5', '#047857'], bg: '#f2fbf5', border: '#047857', heading: '#064e3b', text: '#134e4a', muted: '#6b7280', font: 'serifElegan' }),
+  makePreset({ id: 'penghargaan-modern-ungu', label: 'Penghargaan Modern Ungu', category: 'penghargaan', description: 'Gradasi ungu lembut, sans modern.', swatch: ['#f5f3ff', '#6d28d9'], gradient: true, bg: '#f5f3ff', bgTo: '#ede9fe', border: '#6d28d9', heading: '#4c1d95', text: '#1e1b4b', muted: '#6b7280', font: 'sansModern' }),
+  makePreset({ id: 'penghargaan-minimal-charcoal', label: 'Penghargaan Minimal Charcoal', category: 'penghargaan', description: 'Putih bersih, garis arang tipis, hemat tinta.', swatch: ['#ffffff', '#334155'], bg: '#ffffff', border: '#334155', borderWidth: 1, borderStyle: 'single', heading: '#0f172a', text: '#334155', muted: '#64748b', font: 'sansModern', logo: 14 }),
+  makePreset({ id: 'penghargaan-merah-putih', label: 'Penghargaan Merah Putih', category: 'penghargaan', description: 'Semangat nasional merah bersih.', swatch: ['#fff1f2', '#dc2626'], gradient: true, bg: '#fff1f2', bgTo: '#ffffff', border: '#dc2626', heading: '#991b1b', text: '#1f2937', muted: '#6b7280', font: 'sansModern' }),
+
+  // Prestasi akademik
+  makePreset({ id: 'akademik-biru-emas', label: 'Akademik Biru Emas', category: 'akademik', description: 'Biru akademik dengan bingkai emas.', swatch: ['#eff6ff', '#1d4ed8'], gradient: true, bg: '#eff6ff', bgTo: '#dbeafe', border: '#1d4ed8', heading: '#1e3a8a', text: '#0f172a', muted: '#475569', font: 'serifElegan' }),
+  makePreset({ id: 'akademik-hijau-segar', label: 'Akademik Hijau Segar', category: 'akademik', description: 'Hijau segar untuk juara kelas.', swatch: ['#ecfdf5', '#059669'], gradient: true, bg: '#ecfdf5', bgTo: '#d1fae5', border: '#059669', heading: '#065f46', text: '#064e3b', muted: '#047857', font: 'sansModern' }),
+  makePreset({ id: 'akademik-putih-bersih', label: 'Akademik Putih Bersih', category: 'akademik', description: 'Minimalis abu-biru, fokus pada teks.', swatch: ['#ffffff', '#94a3b8'], bg: '#ffffff', border: '#94a3b8', borderWidth: 1, borderStyle: 'single', heading: '#0f172a', text: '#1e293b', muted: '#64748b', font: 'sansModern', logo: 14, layout: { title: { scale: 0.95 }, body: { scale: 0.95 } } }),
+  makePreset({ id: 'akademik-navy-cerah', label: 'Akademik Navy Cerah', category: 'akademik', description: 'Indigo cerah untuk olimpiade.', swatch: ['#e0e7ff', '#312e81'], gradient: true, bg: '#e0e7ff', bgTo: '#c7d2fe', border: '#312e81', heading: '#1e1b4b', text: '#111827', muted: '#4b5563', font: 'serifElegan' }),
+  makePreset({ id: 'akademik-ungu-muda', label: 'Akademik Ungu Muda', category: 'akademik', description: 'Ungu lembut untuk lomba literasi.', swatch: ['#faf5ff', '#7e22ce'], gradient: true, bg: '#faf5ff', bgTo: '#f3e8ff', border: '#7e22ce', heading: '#581c87', text: '#1e1b4b', muted: '#6b7280', font: 'serifElegan' }),
+  makePreset({ id: 'akademik-teal', label: 'Akademik Teal', category: 'akademik', description: 'Teal tenang untuk kompetisi sains.', swatch: ['#f0fdfa', '#0f766e'], gradient: true, bg: '#f0fdfa', bgTo: '#ccfbf1', border: '#0f766e', heading: '#134e4a', text: '#042f2e', muted: '#0f766e', font: 'sansModern' }),
+
+  // Prestasi nonakademik
+  makePreset({ id: 'nonakademik-oranye-ceria', label: 'Nonakademik Oranye Ceria', category: 'nonakademik', description: 'Oranye hangat untuk lomba seni.', swatch: ['#fff7ed', '#ea580c'], gradient: true, bg: '#fff7ed', bgTo: '#ffedd5', border: '#ea580c', heading: '#9a3412', text: '#431407', muted: '#9a3412', font: 'sansModern' }),
+  makePreset({ id: 'nonakademik-pink-lembut', label: 'Nonakademik Pink Lembut', category: 'nonakademik', description: 'Pink lembut untuk festival budaya.', swatch: ['#fdf2f8', '#db2777'], gradient: true, bg: '#fdf2f8', bgTo: '#fce7f3', border: '#db2777', heading: '#831843', text: '#3b0764', muted: '#9d174d', font: 'serifElegan' }),
+  makePreset({ id: 'nonakademik-sunset', label: 'Nonakademik Sunset', category: 'nonakademik', description: 'Gradasi senja hangat untuk panggung.', swatch: ['#fff1e6', '#f97316'], gradient: true, bg: '#fff1e6', bgTo: '#ffe4e6', border: '#f97316', heading: '#7c2d12', text: '#431407', muted: '#9a3412', font: 'sansModern' }),
+  makePreset({ id: 'nonakademik-hijau-limau', label: 'Nonakademik Hijau Limau', category: 'nonakademik', description: 'Hijau limau segar untuk olahraga.', swatch: ['#f7fee7', '#65a30d'], gradient: true, bg: '#f7fee7', bgTo: '#ecfccb', border: '#65a30d', heading: '#365314', text: '#1a2e05', muted: '#4d7c0f', font: 'sansModern' }),
+  makePreset({ id: 'nonakademik-biru-laut', label: 'Nonakademik Biru Laut', category: 'nonakademik', description: 'Biru laut dalam untuk ekstrakurikuler.', swatch: ['#ecfeff', '#0891b2'], gradient: true, bg: '#ecfeff', bgTo: '#cffafe', border: '#0891b2', heading: '#164e63', text: '#083344', muted: '#0e7490', font: 'serifElegan' }),
+
+  // Beasiswa
+  makePreset({ id: 'beasiswa-emas-biru', label: 'Beasiswa Emas Biru', category: 'beasiswa', description: 'Krem emas dengan judul biru prestasi.', swatch: ['#fffbeb', '#d97706'], gradient: true, bg: '#fffbeb', bgTo: '#fef3c7', border: '#d97706', heading: '#1e3a8a', text: '#1f2937', muted: '#92400e', font: 'serifElegan' }),
+  makePreset({ id: 'beasiswa-hijau-harapan', label: 'Beasiswa Hijau Harapan', category: 'beasiswa', description: 'Hijau harapan untuk penerima beasiswa.', swatch: ['#f0fdf4', '#16a34a'], gradient: true, bg: '#f0fdf4', bgTo: '#dcfce7', border: '#16a34a', heading: '#14532d', text: '#052e16', muted: '#15803d', font: 'sansModern' }),
+  makePreset({ id: 'beasiswa-ungu-elegan', label: 'Beasiswa Ungu Elegan', category: 'beasiswa', description: 'Ungu elegan untuk beasiswa prestasi.', swatch: ['#f5f3ff', '#8b5cf6'], gradient: true, bg: '#f5f3ff', bgTo: '#ede9fe', border: '#8b5cf6', heading: '#4c1d95', text: '#1e1b4b', muted: '#6d28d9', font: 'serifElegan' }),
+  makePreset({ id: 'beasiswa-cream-warm', label: 'Beasiswa Krem Hangat', category: 'beasiswa', description: 'Krem klasik untuk beasiswa yayasan.', swatch: ['#fffaf0', '#a16207'], bg: '#fffaf0', border: '#a16207', heading: '#713f12', text: '#292524', muted: '#78716c', font: 'klasik' }),
+
+  // Organisasi
+  makePreset({ id: 'osis-biru-tegas', label: 'OSIS Biru Tegas', category: 'osis', description: 'Biru tegas untuk pengurus OSIS.', swatch: ['#eff6ff', '#1d4ed8'], gradient: true, bg: '#eff6ff', bgTo: '#e0e7ff', border: '#1d4ed8', heading: '#172554', text: '#111827', muted: '#475569', font: 'sansModern' }),
+  makePreset({ id: 'osis-merah-putih', label: 'OSIS Merah Putih', category: 'osis', description: 'Merah putih untuk kepengurusan OSIS.', swatch: ['#fef2f2', '#b91c1c'], gradient: true, bg: '#fef2f2', bgTo: '#fee2e2', border: '#b91c1c', heading: '#7f1d1d', text: '#1f2937', muted: '#991b1b', font: 'sansModern' }),
+  makePreset({ id: 'pramuka-coklat-hijau', label: 'Pramuka Coklat Hijau', category: 'pramuka', description: 'Coklat-hijau khas kepramukaan.', swatch: ['#fefce8', '#854d0e'], gradient: true, bg: '#fefce8', bgTo: '#ecfccb', border: '#854d0e', heading: '#365314', text: '#1a2e05', muted: '#4d7c0f', font: 'sansModern' }),
+  makePreset({ id: 'organisasi-ungu-modern', label: 'Organisasi Ungu Modern', category: 'organisasi', description: 'Ungu modern untuk pengurus ekstrakurikuler.', swatch: ['#faf5ff', '#6d28d9'], gradient: true, bg: '#faf5ff', bgTo: '#ede9fe', border: '#6d28d9', heading: '#3b0764', text: '#1e1b4b', muted: '#7e22ce', font: 'sansModern' }),
+
+  // Peserta kegiatan
+  makePreset({ id: 'peserta-bersih-biru', label: 'Peserta Bersih Biru', category: 'peserta', description: 'Biru bersih untuk sertifikat peserta.', swatch: ['#ffffff', '#2563eb'], bg: '#ffffff', border: '#2563eb', borderWidth: 1, borderStyle: 'single', heading: '#1e3a8a', text: '#0f172a', muted: '#64748b', font: 'sansModern', logo: 14 }),
+  makePreset({ id: 'peserta-hangat', label: 'Peserta Hangat', category: 'peserta', description: 'Kuning hangat untuk seminar.', swatch: ['#fff7ed', '#d97706'], gradient: true, bg: '#fff7ed', bgTo: '#fef3c7', border: '#d97706', heading: '#92400e', text: '#431407', muted: '#b45309', font: 'sansModern' }),
+  makePreset({ id: 'peserta-alam', label: 'Peserta Alam', category: 'peserta', description: 'Hijau alam untuk kegiatan luar sekolah.', swatch: ['#f0fdf4', '#15803d'], gradient: true, bg: '#f0fdf4', bgTo: '#ecfdf5', border: '#15803d', heading: '#14532d', text: '#052e16', muted: '#166534', font: 'serifElegan' }),
+  makePreset({ id: 'peserta-minimal', label: 'Peserta Minimal', category: 'peserta', description: 'Minimal abu untuk cetak hemat tinta.', swatch: ['#ffffff', '#cbd5e1'], bg: '#ffffff', border: '#cbd5e1', borderWidth: 1, borderStyle: 'single', heading: '#334155', text: '#0f172a', muted: '#64748b', font: 'sansModern', logo: 12 }),
+
+  // Kegiatan sekolah
+  makePreset({ id: 'kegiatan-nasional-merah', label: 'Kegiatan Nasional Merah', category: 'kegiatan', description: 'Merah nasional untuk upacara dan PHBN.', swatch: ['#fff1f2', '#dc2626'], gradient: true, bg: '#fff1f2', bgTo: '#ffe4e6', border: '#dc2626', heading: '#7f1d1d', text: '#1f2937', muted: '#991b1b', font: 'sansModern' }),
+  makePreset({ id: 'kegiatan-islami-hijau-emas', label: 'Kegiatan Islami Hijau Emas', category: 'kegiatan', description: 'Hijau-emas untuk kegiatan keagamaan.', swatch: ['#f0fdf4', '#047857'], gradient: true, bg: '#f0fdf4', bgTo: '#ecfdf5', border: '#047857', heading: '#78350f', text: '#064e3b', muted: '#047857', font: 'serifElegan' }),
+  makePreset({ id: 'kegiatan-batik-coklat', label: 'Kegiatan Batik Coklat', category: 'kegiatan', description: 'Coklat batik untuk kegiatan budaya.', swatch: ['#fdf6ec', '#92400e'], gradient: true, bg: '#fdf6ec', bgTo: '#f5e6cc', border: '#92400e', heading: '#78350f', text: '#292524', muted: '#78716c', font: 'klasik' }),
+  makePreset({ id: 'kegiatan-sekolah-navy', label: 'Kegiatan Sekolah Navy', category: 'kegiatan', description: 'Navy resmi untuk kegiatan sekolah.', swatch: ['#eef2ff', '#1e40af'], gradient: true, bg: '#eef2ff', bgTo: '#e0e7ff', border: '#1e40af', heading: '#1e3a8a', text: '#111827', muted: '#475569', font: 'sansModern' }),
+
+  // LDKS
+  makePreset({ id: 'ldks-kepemimpinan-emas', label: 'LDKS Kepemimpinan Emas', category: 'ldks', description: 'Gelap berwibawa dengan aksen emas kepemimpinan.', swatch: ['#0b1220', '#f59e0b'], gradient: true, bg: '#0b1220', bgTo: '#1e293b', border: '#f59e0b', heading: '#fde68a', text: '#f8fafc', muted: '#cbd5e1', font: 'sansModern', layout: { title: { y: -2, scale: 1.1 }, name: { scale: 1.06 } } }),
+  makePreset({ id: 'ldks-modern-biru', label: 'LDKS Modern Biru', category: 'ldks', description: 'Biru modern untuk peserta LDKS.', swatch: ['#eff6ff', '#2563eb'], gradient: true, bg: '#eff6ff', bgTo: '#dbeafe', border: '#2563eb', heading: '#1e3a8a', text: '#0f172a', muted: '#475569', font: 'sansModern' }),
+
+  // PHBN
+  makePreset({ id: 'phbn-kemerdekaan', label: 'PHBN Kemerdekaan', category: 'phbn', description: 'Merah putih untuk Hari Kemerdekaan.', swatch: ['#fff1f2', '#b91c1c'], gradient: true, bg: '#fff1f2', bgTo: '#fee2e2', border: '#b91c1c', heading: '#7f1d1d', text: '#1f2937', muted: '#991b1b', font: 'sansModern' }),
+  makePreset({ id: 'phbn-pendidikan', label: 'PHBN Hari Pendidikan', category: 'phbn', description: 'Hijau pendidikan untuk Hardiknas.', swatch: ['#ecfdf5', '#059669'], gradient: true, bg: '#ecfdf5', bgTo: '#d1fae5', border: '#059669', heading: '#064e3b', text: '#022c22', muted: '#047857', font: 'serifElegan' }),
+  makePreset({ id: 'phbn-sumpah-pemuda', label: 'PHBN Sumpah Pemuda', category: 'phbn', description: 'Kuning semangat untuk Sumpah Pemuda.', swatch: ['#fefce8', '#ca8a04'], gradient: true, bg: '#fefce8', bgTo: '#fef9c3', border: '#ca8a04', heading: '#713f12', text: '#422006', muted: '#a16207', font: 'sansModern' }),
+
+  // PHBI
+  makePreset({ id: 'phbi-maulid', label: 'PHBI Maulid Nabi', category: 'phbi', description: 'Hijau Islami untuk Maulid Nabi.', swatch: ['#f0fdf4', '#15803d'], gradient: true, bg: '#f0fdf4', bgTo: '#dcfce7', border: '#15803d', heading: '#14532d', text: '#052e16', muted: '#166534', font: 'serifElegan' }),
+  makePreset({ id: 'phbi-ramadhan', label: 'PHBI Ramadhan', category: 'phbi', description: 'Malam ungu untuk kegiatan Ramadhan.', swatch: ['#1e1b4b', '#c4b5fd'], gradient: true, bg: '#1e1b4b', bgTo: '#312e81', border: '#c4b5fd', heading: '#ede9fe', text: '#e0e7ff', muted: '#c7d2fe', font: 'serifElegan', layout: { title: { scale: 1.08 } } }),
+
+  // Kokurikuler
+  makePreset({ id: 'kokurikuler-hijau', label: 'Kokurikuler Hijau', category: 'kokurikuler', description: 'Hijau pembiasaan karakter.', swatch: ['#f7fee7', '#4d7c0f'], gradient: true, bg: '#f7fee7', bgTo: '#ecfccb', border: '#4d7c0f', heading: '#1a2e05', text: '#1a2e05', muted: '#3f6212', font: 'sansModern' }),
+  makePreset({ id: 'kokurikuler-biru', label: 'Kokurikuler Biru', category: 'kokurikuler', description: 'Biru tenang untuk kegiatan pembiasaan.', swatch: ['#f0f9ff', '#0369a1'], gradient: true, bg: '#f0f9ff', bgTo: '#e0f2fe', border: '#0369a1', heading: '#082f49', text: '#082f49', muted: '#075985', font: 'sansModern' })
+];
+
+export const CERTIFICATE_PRESETS: CertificatePreset[] = [
+  ...LEGACY_CERTIFICATE_PRESETS.map((preset) => ({
+    ...preset,
+    category: LEGACY_PRESET_CATEGORIES[preset.id] ?? 'penghargaan'
+  })),
+  ...LIBRARY_CERTIFICATE_PRESETS
+];
+
+export interface CertificateTextPreset {
+  id: string;
+  label: string;
+  category: CertPresetCategory;
+  bodyText: string;
+}
+
+/** Contoh kalimat isi piagam siap pakai (tetap dapat diedit). */
+export const CERTIFICATE_TEXT_PRESETS: CertificateTextPreset[] = [
+  { id: 'penghargaan', label: 'Penghargaan umum', category: 'penghargaan', bodyText: 'Diberikan sebagai bentuk penghargaan dan apresiasi atas dedikasi, partisipasi, serta kontribusi yang telah diberikan dalam kegiatan {achievement}.' },
+  { id: 'akademik', label: 'Prestasi akademik', category: 'akademik', bodyText: 'Diberikan kepada yang bersangkutan atas prestasi dan pencapaian luar biasa dalam bidang akademik sebagai {achievement}.' },
+  { id: 'nonakademik', label: 'Prestasi nonakademik', category: 'nonakademik', bodyText: 'Diberikan sebagai penghargaan atas prestasi dan kemampuan yang telah ditunjukkan dalam bidang {achievement}.' },
+  { id: 'beasiswa', label: 'Penerima beasiswa', category: 'beasiswa', bodyText: 'Diberikan kepada yang bersangkutan sebagai penerima beasiswa {achievement} atas prestasi, dedikasi, dan/atau kriteria yang telah ditetapkan.' },
+  { id: 'pengurus', label: 'Pengurus organisasi', category: 'organisasi', bodyText: 'Diberikan sebagai bentuk pengakuan atas kepercayaan dan tanggung jawab yang telah diemban sebagai pengurus {achievement}.' },
+  { id: 'anggota', label: 'Anggota organisasi', category: 'organisasi', bodyText: 'Diberikan kepada yang bersangkutan sebagai anggota {achievement} yang telah berpartisipasi dan berkontribusi dalam kegiatan organisasi.' },
+  { id: 'peserta', label: 'Peserta kegiatan', category: 'peserta', bodyText: 'Diberikan kepada yang bersangkutan atas partisipasi dan keikutsertaannya sebagai peserta dalam kegiatan {achievement}.' },
+  { id: 'panitia', label: 'Kepanitiaan', category: 'kegiatan', bodyText: 'Diberikan kepada yang bersangkutan atas dedikasi dan tanggung jawab sebagai panitia dalam penyelenggaraan kegiatan {achievement}.' }
 ];
 
 /** Format nomor sertifikat berikutnya dari pengaturan template (sequence mulai dari 1). */

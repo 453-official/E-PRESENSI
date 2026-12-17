@@ -48,6 +48,8 @@ export const STORAGE_KEYS = {
   displayMode: 'presensi-display-mode-v1',
   cardTemplate: 'presensi-card-template-v1',
   certificateTemplate: 'presensi-certificate-template-v1',
+  certPresetFavorites: 'presensi-cert-preset-favorites-v1',
+  certPresetRecent: 'presensi-cert-preset-recent-v1',
   studioCurrent: 'presensi-studio-current-v1',
   studioMyPresets: 'presensi-card-model-saya-v1',
   cardProjects: 'presensi-card-projects-v1',

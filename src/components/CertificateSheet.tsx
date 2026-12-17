@@ -55,9 +55,19 @@ export function CertificateSheet({
     ...cardTextVariables({ schoolName, student, classNameLabel }),
     achievement: achievement.trim() || '-',
     number: certNumber.trim() || '-',
+    nomor_sertifikat: certNumber.trim() || '-',
     date: formatCardDate(certDate, 'long'),
-    signer: signers[0]?.name ?? template.signerName
+    tanggal: formatCardDate(certDate, 'long'),
+    signer: signers[0]?.name ?? template.signerName,
+    jabatan: signers[0]?.title ?? '',
+    nama_sekolah: schoolName,
+    nama_kepala_sekolah: signers[0]?.name ?? template.signerName,
+    nama_kegiatan: achievement.trim() || '',
+    peringkat: achievement.trim() || '',
+    kelas: classNameLabel
   };
+  // Placeholder tanpa data dihapus agar tidak tampil sebagai {kurung} mentah.
+  const fillText = (text: string) => renderCardText(text, variables).replace(/\{\w+\}/g, '');
   const background =
     template.backgroundStyle === 'gradient'
       ? `linear-gradient(150deg, ${template.backgroundColor}, ${template.backgroundGradientTo})`
@@ -104,7 +114,7 @@ export function CertificateSheet({
           lineHeight: 1.2
         }}
       >
-        {renderCardText('{school}', variables)}
+        {fillText('{school}')}
       </div>
       <div
         aria-hidden
@@ -228,7 +238,7 @@ export function CertificateSheet({
             textTransform: 'uppercase'
           }}
         >
-          {renderCardText(template.titleText, variables)}
+          {fillText(template.titleText)}
         </div>
 
         {template.subtitleText.trim() && (
@@ -242,7 +252,7 @@ export function CertificateSheet({
               color: template.mutedTextColor
             }}
           >
-            {renderCardText(template.subtitleText, variables)}
+            {fillText(template.subtitleText)}
           </div>
         )}
 
@@ -273,7 +283,7 @@ export function CertificateSheet({
             color: template.textColor
           }}
         >
-          {renderCardText(template.bodyText, variables)}
+          {fillText(template.bodyText)}
         </div>
 
         <div
@@ -297,7 +307,7 @@ export function CertificateSheet({
               ...blockStyle('closing', 'top left')
             }}
           >
-            {renderCardText(template.closingText, variables)}
+            {fillText(template.closingText)}
           </div>
 
           <div
@@ -320,7 +330,7 @@ export function CertificateSheet({
                     color: template.mutedTextColor
                   }}
                 >
-                  {renderCardText(signer.title, variables)}
+                  {fillText(signer.title)}
                 </div>
                 <div
                   style={{
@@ -379,7 +389,7 @@ export function CertificateSheet({
                     color: template.textColor
                   }}
                 >
-                  {renderCardText(signer.name, variables)}
+                  {fillText(signer.name)}
                 </div>
               </div>
             ))}
