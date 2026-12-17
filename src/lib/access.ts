@@ -56,6 +56,7 @@ export const ADMIN_PATHS = {
   dashboard: '/admin',
   data: '/admin/data',
   sias: '/admin/sias',
+  administrasi: '/admin/administrasi',
   siproks: '/admin/siproks',
   academic: '/admin/academic',
   studio: '/admin/studio',
@@ -65,21 +66,21 @@ export const ADMIN_PATHS = {
   settings: '/admin/settings'
 } as const;
 
-const { dashboard, data, sias, siproks, academic, studio, presensi, kegiatan, recap } = ADMIN_PATHS;
+const { dashboard, data, sias, siproks, academic, studio, presensi, kegiatan, recap, administrasi } = ADMIN_PATHS;
 
 const ADMIN_PATHS_BY_CATEGORY: Record<StaffCategory, string[]> = {
   guru: [],
-  wali_kelas: [dashboard, data, siproks, presensi, recap, studio],
-  waka_kurikulum: [dashboard, data, siproks, academic, presensi, kegiatan, recap, studio],
-  waka_kesiswaan: [dashboard, data, presensi, kegiatan, recap, sias, siproks, studio],
-  wakil_kepala: [dashboard, data, sias, siproks, academic, presensi, kegiatan, recap, studio],
-  kepala_sekolah: [dashboard, data, sias, siproks, academic, presensi, kegiatan, recap, studio],
-  kepala_tu: [dashboard, data, sias, siproks, studio],
-  kepala_lab: [dashboard, data, sias, studio],
-  kepala_perpus: [dashboard, data, sias, studio],
-  operator: [dashboard, data, studio],
-  tendik: [dashboard, sias, studio],
-  admin: [dashboard, data, sias, siproks, academic, presensi, kegiatan, recap, studio]
+  wali_kelas: [dashboard, administrasi, data, siproks, presensi, recap, studio],
+  waka_kurikulum: [dashboard, administrasi, data, siproks, academic, presensi, kegiatan, recap, studio],
+  waka_kesiswaan: [dashboard, administrasi, data, presensi, kegiatan, recap, sias, siproks, studio],
+  wakil_kepala: [dashboard, administrasi, data, sias, siproks, academic, presensi, kegiatan, recap, studio],
+  kepala_sekolah: [dashboard, administrasi, data, sias, siproks, academic, presensi, kegiatan, recap, studio],
+  kepala_tu: [dashboard, administrasi, data, sias, siproks, studio],
+  kepala_lab: [dashboard, administrasi, data, sias, studio],
+  kepala_perpus: [dashboard, administrasi, data, sias, studio],
+  operator: [dashboard, administrasi, data, studio],
+  tendik: [dashboard, administrasi, sias, studio],
+  admin: [dashboard, administrasi, data, sias, siproks, academic, presensi, kegiatan, recap, studio]
 };
 
 /** Normalisasi nilai kategori dari database/input menjadi kategori yang dikenal. */
@@ -95,7 +96,7 @@ export function isSuperAdmin(subject: AccessSubject): boolean {
   return subject.role === 'administrator' && subject.is_super_admin === true;
 }
 
-const REGULAR_ADMIN_PATHS = [dashboard, data, sias, siproks, academic, presensi, kegiatan, recap, studio];
+const REGULAR_ADMIN_PATHS = [dashboard, administrasi, data, sias, siproks, academic, presensi, kegiatan, recap, studio];
 
 /** Semua path admin yang boleh dibuka subjek (kategori utama + tugas tambahan). */
 export function adminPathsFor(subject: AccessSubject): string[] {

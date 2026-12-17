@@ -31,6 +31,7 @@ const ActivitiesPage = lazyPage(() => import('./pages/admin/ActivitiesPage'), 'A
 const PresensiKelasPage = lazyPage(() => import('./pages/admin/PresensiKelasPage'), 'PresensiKelasPage');
 const PresensiKegiatanPage = lazyPage(() => import('./pages/admin/PresensiKegiatanPage'), 'PresensiKegiatanPage');
 const PresensiRekapPage = lazyPage(() => import('./pages/admin/PresensiRekapPage'), 'PresensiRekapPage');
+const AdministrasiPage = lazyPage(() => import('./pages/admin/AdministrasiPage'), 'AdministrasiPage');
 const AcademicPage = lazyPage(() => import('./pages/admin/AcademicPage'), 'AcademicPage');
 const SiasPage = lazyPage(() => import('./pages/admin/SiasPage'), 'SiasPage');
 const SiproksPage = lazyPage(() => import('./pages/admin/SiproksPage'), 'SiproksPage');
@@ -100,6 +101,7 @@ export default function App() {
                 <Route path="academic-years" element={<Navigate to="/admin/data/tahun" replace />} />
                 <Route path="sias" element={<SiasPage />} />
                 <Route path="sias/dokumen" element={<SiasDocumentsPage />} />
+                <Route path="administrasi" element={<AdministrasiPage />} />
                 <Route path="siproks" element={<SiproksPage />} />
                 <Route path="academic" element={<AcademicPage />} />
                 <Route path="studio" element={<StudioLayout />}>
