@@ -5,6 +5,7 @@ import { CertificateVisualEditor } from '../../components/CertificateVisualEdito
 import { CertificateSheet, type CertificateSheetProps } from '../../components/CertificateSheet';
 import { ensureGoogleFonts } from '../../lib/fontLoader';
 import {
+  Badge,
   Button,
   Card,
   ColorField,
@@ -526,17 +527,6 @@ export function CertificatesPage() {
         subtitle="Buat piagam penghargaan A4 lanskap per siswa lengkap dengan logo sekolah dan tanda tangan."
         action={
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setPanel('desain');
-                requestAnimationFrame(() =>
-                  document.getElementById('cert-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                );
-              }}
-            >
-              <Palette className="h-4 w-4" aria-hidden /> 50 model piagam
-            </Button>
             <Button variant="secondary" onClick={() => setVaultOpen(true)} disabled={!data}>
               <FolderOpen className="h-4 w-4" aria-hidden /> Brankas{data ? ` (${data.certificates.length})` : ''}
             </Button>
@@ -565,6 +555,127 @@ export function CertificatesPage() {
       {!loading && data && activeStudents.length > 0 && sheetProps && (
         <div className="grid items-start gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
           <div id="cert-panel" className="order-2 min-w-0 space-y-5 scroll-mt-20 xl:order-1 xl:scroll-mt-6">
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-semibold text-slate-900">Jenis piagam</h2>
+                <Badge tone="info">{CERTIFICATE_PRESETS.length} model</Badge>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                Pilih jenis piagam di sini; warna, bingkai, font, orientasi, dan komposisi ikut menyesuaikan.
+              </p>
+              <Field
+                label="Model sertifikat"
+                hint="Model membawa orientasi, warna, bingkai, dan komposisi bawaannya. Penandatangan dan logo tambahan tidak berubah."
+              >
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    aria-hidden
+                  />
+                  <TextInput
+                    value={certPresetQuery}
+                    onChange={(event) => setCertPresetQuery(event.target.value)}
+                    placeholder="Cari model (mis. emas, OSIS, potret)…"
+                    aria-label="Cari model sertifikat"
+                    className="pl-9"
+                  />
+                </div>
+              </Field>
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Filter kategori model">
+                {CERT_PRESET_CATEGORIES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={certPresetCategory === item.id}
+                    onClick={() => setCertPresetCategory(item.id)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      certPresetCategory === item.id
+                        ? 'bg-brand-600 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  aria-pressed={certPresetFavOnly}
+                  onClick={() => setCertPresetFavOnly((value) => !value)}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                    certPresetFavOnly ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <Star className={`h-3 w-3 ${certPresetFavOnly ? 'fill-white' : ''}`} aria-hidden /> Favorit
+                </button>
+              </div>
+              {certPresetRecent.length > 0 && (
+                <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                  <span className="font-semibold">Terakhir:</span>
+                  {certPresetRecent.slice(0, 4).map((id) => {
+                    const preset = CERTIFICATE_PRESETS.find((item) => item.id === id);
+                    if (!preset) return null;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => applyCertPreset(preset)}
+                        className="rounded-full bg-slate-100 px-2 py-0.5 font-medium hover:bg-slate-200"
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </p>
+              )}
+              <div className="mt-2 grid max-h-80 gap-2 overflow-y-auto pr-1 grid-cols-2">
+                {filteredCertPresets.map((preset) => (
+                  <div key={preset.id} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => applyCertPreset(preset)}
+                      aria-pressed={certPresetPick === preset.id}
+                      className={`w-full overflow-hidden rounded-xl border p-2 text-left transition ${
+                        certPresetPick === preset.id
+                          ? 'border-brand-500 ring-2 ring-brand-200'
+                          : 'border-slate-200 hover:border-brand-300 hover:shadow-sm'
+                      }`}
+                    >
+                      <span
+                        className="block h-8 rounded-lg"
+                        style={{ background: `linear-gradient(135deg, ${preset.swatch[0]}, ${preset.swatch[1]})` }}
+                        aria-hidden
+                      />
+                      <span className="mt-1.5 block truncate text-xs font-semibold text-slate-800">{preset.label}</span>
+                      <span className="block truncate text-[10px] text-slate-500">
+                        {certCategoryLabel(preset.category)} · {preset.patch.orientation === 'portrait' ? 'Potret' : 'Lanskap'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleCertPresetFavorite(preset.id)}
+                      aria-label={`${certPresetFavorites.includes(preset.id) ? 'Hapus dari' : 'Tambah ke'} favorit ${preset.label}`}
+                      aria-pressed={certPresetFavorites.includes(preset.id)}
+                      className="absolute top-1 right-1 rounded-full bg-white/90 p-1 shadow-sm"
+                    >
+                      <Star
+                        className={`h-3.5 w-3.5 ${
+                          certPresetFavorites.includes(preset.id) ? 'fill-amber-400 text-amber-500' : 'text-slate-400'
+                        }`}
+                        aria-hidden
+                      />
+                    </button>
+                  </div>
+                ))}
+                {filteredCertPresets.length === 0 && (
+                  <p className="col-span-full rounded-xl bg-slate-50 px-3 py-6 text-center text-sm text-slate-500">
+                    Tidak ada model yang cocok dengan pencarian atau filter.
+                  </p>
+                )}
+              </div>
+              {selectedCertPreset && <p className="mt-2 text-xs text-slate-500">{selectedCertPreset.description}</p>}
+            
+            </Card>
+
             <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Menu editor sertifikat">
               {CERT_PANELS.map((item) => {
                 const Icon = item.icon;
@@ -826,118 +937,6 @@ export function CertificatesPage() {
                 <Button variant="secondary" onClick={reset}>
                   <RotateCcw className="h-4 w-4" aria-hidden /> Kembalikan bawaan
                 </Button>
-              </div>
-              <div className="mt-3">
-                <Field
-                  label="Model sertifikat"
-                  hint="Model membawa orientasi, warna, bingkai, dan komposisi bawaannya. Penandatangan dan logo tambahan tidak berubah."
-                >
-                  <div className="relative">
-                    <Search
-                      className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                      aria-hidden
-                    />
-                    <TextInput
-                      value={certPresetQuery}
-                      onChange={(event) => setCertPresetQuery(event.target.value)}
-                      placeholder="Cari model (mis. emas, OSIS, potret)…"
-                      aria-label="Cari model sertifikat"
-                      className="pl-9"
-                    />
-                  </div>
-                </Field>
-                <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Filter kategori model">
-                  {CERT_PRESET_CATEGORIES.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-pressed={certPresetCategory === item.id}
-                      onClick={() => setCertPresetCategory(item.id)}
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                        certPresetCategory === item.id
-                          ? 'bg-brand-600 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    aria-pressed={certPresetFavOnly}
-                    onClick={() => setCertPresetFavOnly((value) => !value)}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                      certPresetFavOnly ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    <Star className={`h-3 w-3 ${certPresetFavOnly ? 'fill-white' : ''}`} aria-hidden /> Favorit
-                  </button>
-                </div>
-                {certPresetRecent.length > 0 && (
-                  <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                    <span className="font-semibold">Terakhir:</span>
-                    {certPresetRecent.slice(0, 4).map((id) => {
-                      const preset = CERTIFICATE_PRESETS.find((item) => item.id === id);
-                      if (!preset) return null;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => applyCertPreset(preset)}
-                          className="rounded-full bg-slate-100 px-2 py-0.5 font-medium hover:bg-slate-200"
-                        >
-                          {preset.label}
-                        </button>
-                      );
-                    })}
-                  </p>
-                )}
-                <div className="mt-2 grid max-h-80 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
-                  {filteredCertPresets.map((preset) => (
-                    <div key={preset.id} className="relative">
-                      <button
-                        type="button"
-                        onClick={() => applyCertPreset(preset)}
-                        aria-pressed={certPresetPick === preset.id}
-                        className={`w-full overflow-hidden rounded-xl border p-2 text-left transition ${
-                          certPresetPick === preset.id
-                            ? 'border-brand-500 ring-2 ring-brand-200'
-                            : 'border-slate-200 hover:border-brand-300 hover:shadow-sm'
-                        }`}
-                      >
-                        <span
-                          className="block h-8 rounded-lg"
-                          style={{ background: `linear-gradient(135deg, ${preset.swatch[0]}, ${preset.swatch[1]})` }}
-                          aria-hidden
-                        />
-                        <span className="mt-1.5 block truncate text-xs font-semibold text-slate-800">{preset.label}</span>
-                        <span className="block truncate text-[10px] text-slate-500">
-                          {certCategoryLabel(preset.category)} · {preset.patch.orientation === 'portrait' ? 'Potret' : 'Lanskap'}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleCertPresetFavorite(preset.id)}
-                        aria-label={`${certPresetFavorites.includes(preset.id) ? 'Hapus dari' : 'Tambah ke'} favorit ${preset.label}`}
-                        aria-pressed={certPresetFavorites.includes(preset.id)}
-                        className="absolute top-1 right-1 rounded-full bg-white/90 p-1 shadow-sm"
-                      >
-                        <Star
-                          className={`h-3.5 w-3.5 ${
-                            certPresetFavorites.includes(preset.id) ? 'fill-amber-400 text-amber-500' : 'text-slate-400'
-                          }`}
-                          aria-hidden
-                        />
-                      </button>
-                    </div>
-                  ))}
-                  {filteredCertPresets.length === 0 && (
-                    <p className="col-span-full rounded-xl bg-slate-50 px-3 py-6 text-center text-sm text-slate-500">
-                      Tidak ada model yang cocok dengan pencarian atau filter.
-                    </p>
-                  )}
-                </div>
-                {selectedCertPreset && <p className="mt-2 text-xs text-slate-500">{selectedCertPreset.description}</p>}
               </div>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <Field label="Jenis latar">
