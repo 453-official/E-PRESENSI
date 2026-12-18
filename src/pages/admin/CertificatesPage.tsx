@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { FolderOpen, Minus, Palette, PenTool, Plus, Printer, RotateCcw, Save, Type, UserRound } from 'lucide-react';
+import { Download, FolderOpen, Minus, Palette, PenTool, Plus, Printer, RotateCcw, Save, Trash2, Type, UserRound } from 'lucide-react';
 import { CertificateVisualEditor } from '../../components/CertificateVisualEditor';
 import { CertificateModelLibrary } from '../../components/CertificateModelLibrary';
 import { CertificateSheet, type CertificateSheetProps } from '../../components/CertificateSheet';
@@ -66,6 +66,14 @@ import {
 import { errorMessage } from '../../lib/supabase';
 import { compressDataUrl, imageFileToDataUrl } from '../../lib/cardImage';
 import { todayInJakarta } from '../../lib/time';
+import { readText, writeText, STORAGE_KEYS } from '../../lib/storage';
+
+interface CertSavedTemplate {
+  id: string;
+  name: string;
+  template: CertificateTemplate;
+  savedAt: string;
+}
 
 const CERT_PANELS = [
   { id: 'penerima', label: 'Penerima', icon: UserRound },
@@ -112,7 +120,9 @@ function CertificatePrintSheet(props: CertificateSheetProps) {
   return createPortal(
     <div className="print-sheet-root">
       <style>{`@page { size: ${CERT_SIZES[props.template.sizeId].widthMm}mm ${CERT_SIZES[props.template.sizeId].heightMm}mm; margin: 0; }`}</style>
-      <CertificateSheet {...props} />
+      <div className="cert-export-sheet">
+        <CertificateSheet {...props} />
+      </div>
     </div>,
     document.body
   );
@@ -228,8 +238,18 @@ export function CertificatesPage() {
   const [savingAch, setSavingAch] = useState(false);
   const [sigError, setSigError] = useState<string | null>(null);
   const [certPresetPick, setCertPresetPick] = useState('');
+  const [savedName, setSavedName] = useState('');
+  const [savedTemplates, setSavedTemplates] = useState<CertSavedTemplate[]>(() => {
+    try {
+      const raw = readText(STORAGE_KEYS.certSavedTemplates);
+      return raw ? (JSON.parse(raw) as CertSavedTemplate[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [vaultOpen, setVaultOpen] = useState(false);
   const [savingVault, setSavingVault] = useState(false);
+  const [exporting, setExporting] = useState<'pdf' | 'png' | null>(null);
   const [batchPrinting, setBatchPrinting] = useState(false);
   const [batchItems, setBatchItems] = useState<CertificateSheetProps[]>([]);
 
@@ -282,6 +302,35 @@ export function CertificatesPage() {
     : '';
 
   const selectedCertPreset = CERTIFICATE_PRESETS.find((preset) => preset.id === certPresetPick) ?? null;
+
+  const persistSavedTemplates = (next: CertSavedTemplate[]) => {
+    setSavedTemplates(next);
+    writeText(STORAGE_KEYS.certSavedTemplates, JSON.stringify(next));
+  };
+
+  const saveAsTemplate = () => {
+    const name = savedName.trim() || `Model ${savedTemplates.length + 1}`;
+    const next: CertSavedTemplate[] = [
+      {
+        id: `simpan-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        template,
+        savedAt: new Date().toISOString()
+      },
+      ...savedTemplates
+    ].slice(0, 30);
+    persistSavedTemplates(next);
+    setSavedName('');
+  };
+
+  const applySavedTemplate = (saved: CertSavedTemplate) => {
+    setCertPresetPick('');
+    update(saved.template);
+    previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const deleteSavedTemplate = (id: string) =>
+    persistSavedTemplates(savedTemplates.filter((item) => item.id !== id));
 
   const applyCertPreset = (preset: CertificatePreset) => {
     setCertPresetPick(preset.id);
@@ -479,6 +528,45 @@ export function CertificatesPage() {
     }
   };
 
+  /** Ekspor piagam ke PDF/PNG dengan ukuran kertas persis seperti pratinjau. */
+  const exportCertificate = async (mode: 'pdf' | 'png') => {
+    if (!student || exporting) return;
+    setExporting(mode);
+    setSigError(null);
+    document.body.classList.add('pdf-exporting');
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const el = document.querySelector<HTMLElement>('.cert-export-sheet');
+      if (!el) throw new Error('Lembar piagam belum siap. Coba lagi.');
+      const size = CERT_SIZES[template.sizeId] ?? CERT_SIZES['a4-landscape'];
+      const safeName = (student.full_name || 'siswa').replace(/[^\w-]+/g, '-');
+      if (mode === 'png') {
+        const { toPng } = await import('html-to-image');
+        const dataUrl = await toPng(el, { pixelRatio: 3, backgroundColor: '#ffffff' });
+        const anchor = document.createElement('a');
+        anchor.href = dataUrl;
+        anchor.download = `piagam-${safeName}.png`;
+        anchor.click();
+      } else {
+        const { toJpeg } = await import('html-to-image');
+        const { jsPDF } = await import('jspdf');
+        const img = await toJpeg(el, { pixelRatio: 2.5, quality: 0.95, backgroundColor: '#ffffff' });
+        const pdf = new jsPDF({
+          orientation: size.widthMm >= size.heightMm ? 'landscape' : 'portrait',
+          unit: 'mm',
+          format: [size.widthMm, size.heightMm]
+        });
+        pdf.addImage(img, 'JPEG', 0, 0, size.widthMm, size.heightMm);
+        pdf.save(`piagam-${safeName}.pdf`);
+      }
+    } catch (caught) {
+      setSigError(errorMessage(caught));
+    } finally {
+      document.body.classList.remove('pdf-exporting');
+      setExporting(null);
+    }
+  };
+
   const sheetProps: CertificateSheetProps | null = student
     ? { template, schoolName, logoUrl, student, classNameLabel, achievement: achievementText, certNumber, certDate }
     : null;
@@ -498,6 +586,12 @@ export function CertificatesPage() {
             </Button>
             <Button variant="secondary" onClick={printClassCertificates} disabled={!student?.class_id}>
               Cetak Sekelas
+            </Button>
+            <Button variant="secondary" onClick={() => void exportCertificate('pdf')} loading={exporting === 'pdf'} disabled={!student || exporting !== null}>
+              <Download className="h-4 w-4" aria-hidden /> PDF
+            </Button>
+            <Button variant="secondary" onClick={() => void exportCertificate('png')} loading={exporting === 'png'} disabled={!student || exporting !== null}>
+              <Download className="h-4 w-4" aria-hidden /> PNG
             </Button>
             <Button onClick={() => window.print()} disabled={!student}>
               <Printer className="h-4 w-4" aria-hidden /> Cetak piagam
@@ -530,6 +624,51 @@ export function CertificatesPage() {
                 <CertificateModelLibrary selectedId={certPresetPick} onSelect={applyCertPreset} />
                 {selectedCertPreset && <p className="mt-2 text-xs text-slate-500">{selectedCertPreset.description}</p>}
               </div>
+              <details className="mt-3 rounded-2xl border border-slate-200 p-3">
+                <summary className="cursor-pointer text-sm font-semibold text-slate-700">
+                  Model saya ({savedTemplates.length})
+                </summary>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <TextInput
+                    value={savedName}
+                    onChange={(event) => setSavedName(event.target.value)}
+                    placeholder="Nama model…"
+                    aria-label="Nama model yang disimpan"
+                    className="max-w-52"
+                  />
+                  <Button variant="secondary" onClick={saveAsTemplate}>
+                    <Save className="h-4 w-4" aria-hidden /> Simpan desain ini
+                  </Button>
+                </div>
+                <ul className="mt-2 space-y-1">
+                  {savedTemplates.length === 0 ? (
+                    <li className="text-xs text-slate-500">
+                      Belum ada model tersimpan. Desain saat ini bisa disimpan untuk dipakai lagi.
+                    </li>
+                  ) : (
+                    savedTemplates.map((saved) => (
+                      <li key={saved.id} className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs">
+                        <span className="min-w-0 flex-1 truncate font-semibold text-slate-700">{saved.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => applySavedTemplate(saved)}
+                          className="rounded-md px-2 py-1 font-semibold text-brand-700 hover:bg-brand-50"
+                        >
+                          Pakai
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteSavedTemplate(saved.id)}
+                          aria-label={`Hapus model ${saved.name}`}
+                          className="rounded-md p-1 text-rose-500 hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                        </button>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </details>
             </Card>
 
             <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Menu editor sertifikat">
