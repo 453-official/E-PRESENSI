@@ -1,17 +1,19 @@
 import { useState } from 'react';
-import { ClipboardList, Package, Scale, Users } from 'lucide-react';
+import { CalendarDays, ClipboardList, Package, Scale, Users } from 'lucide-react';
 import type { Activity } from '../lib/types';
 import type { ActivityAdminIdentity } from './ActivityAdminPrintSheet';
 import { ActivityDocumentsPanel } from './ActivityDocumentsPanel';
 import { ActivityCommitteePanel } from './ActivityCommitteePanel';
 import { ActivityLegalPanel } from './ActivityLegalPanel';
 import { ActivityDocumentPackagePanel } from './ActivityDocumentPackagePanel';
+import { ActivityAgendaPanel } from './ActivityAgendaPanel';
 
-type AdminTab = 'dokumen' | 'paket' | 'panitia' | 'hukum';
+type AdminTab = 'dokumen' | 'paket' | 'jadwal' | 'panitia' | 'hukum';
 
 const TABS: Array<{ id: AdminTab; label: string; icon: typeof ClipboardList }> = [
   { id: 'dokumen', label: 'Dokumen', icon: ClipboardList },
   { id: 'paket', label: 'Paket Dokumen', icon: Package },
+  { id: 'jadwal', label: 'Jadwal', icon: CalendarDays },
   { id: 'panitia', label: 'Panitia', icon: Users },
   { id: 'hukum', label: 'Dasar Hukum', icon: Scale }
 ];
@@ -51,6 +53,7 @@ export function ActivityAdministrationPanel({
       </div>
       {tab === 'dokumen' && <ActivityDocumentsPanel activity={activity} identity={identity} />}
       {tab === 'paket' && <ActivityDocumentPackagePanel activity={activity} identity={identity} />}
+      {tab === 'jadwal' && <ActivityAgendaPanel activity={activity} identity={identity} />}
       {tab === 'panitia' && <ActivityCommitteePanel activity={activity} identity={identity} />}
       {tab === 'hukum' && <ActivityLegalPanel activity={activity} identity={identity} />}
     </>
