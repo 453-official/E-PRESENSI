@@ -5,7 +5,7 @@ export function SetupPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl items-center px-4 py-10">
       <Card className="w-full">
-        <p className="text-sm font-semibold text-brand-700">Presensi Digital</p>
+        <p className="text-sm font-semibold text-brand-700">SiKANDA 45-3</p>
         <h1 className="mt-2 text-2xl font-bold text-slate-900">Supabase belum dikonfigurasi</h1>
         <p className="mt-3 text-sm leading-relaxed text-slate-600">
           Aplikasi {SCHOOL_NAME} memerlukan Project URL dan anon/public key Supabase. Keduanya

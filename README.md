@@ -43,7 +43,7 @@ Alamat web publik: https://453-official.github.io/E-PRESENSI/ — repository `45
 | Desktop di komputer ini | `http://localhost:5173/` | Kamera diizinkan (localhost dianggap aman). |
 | HP satu Wi-Fi | `http://192.168.1.28:5173/` | Ganti IP sesuai alamat LAN komputer. Jika tidak bisa, izinkan port 5173 di Windows Firewall. **Kamera tidak aktif** karena HTTP bukan localhost. |
 | HP lewat HTTPS sementara | alamat `*.trycloudflare.com` dari cloudflared | Kamera aktif karena HTTPS. URL berubah setiap kali tunnel dijalankan. |
-| HP/desktop mana saja (produksi) | `https://453-official.github.io/E-PRESENSI/` | HTTPS permanen. Deploy otomatis lewat GitHub Actions setiap push ke `main`. |
+| HP/desktop mana saja (produksi) | `https://453-official.github.io/SiKANDA-45-3/` | HTTPS permanen. Deploy otomatis lewat GitHub Actions setiap push ke `main`. |
 
 Menjalankan tunnel HTTPS sementara (cloudflared sudah terpasang):
 

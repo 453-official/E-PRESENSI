@@ -57,7 +57,7 @@ npx supabase secrets set \
   GOOGLE_CLIENT_SECRET="<client-secret>" \
   GOOGLE_TOKEN_ENC_KEY="<hasil-openssl-pertama>" \
   DRIVE_WORKER_SECRET="<hasil-openssl-kedua>" \
-  GOOGLE_DRIVE_REDIRECT_URL="https://453-official.github.io/E-PRESENSI/admin/settings?tab=sistem"
+  GOOGLE_DRIVE_REDIRECT_URL="https://453-official.github.io/SiKANDA-45-3/admin/settings?tab=sistem"
 npx supabase functions deploy google-drive
 ```
 

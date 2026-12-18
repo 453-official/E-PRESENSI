@@ -26,7 +26,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          PAGES_BASE: /E-PRESENSI/
+          PAGES_BASE: /SiKANDA-45-3/
           # Konfigurasi Supabase dari Actions Variables (Settings > Secrets and
           # variables > Actions > Variables); fallback di bawah adalah publishable
           # key publik yang sama (client publik, dilindungi RLS — bukan service_role)

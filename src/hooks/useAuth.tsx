@@ -44,7 +44,7 @@ async function fetchProfile(userId: string): Promise<Profile> {
   if (!data) throw new Error('Akun ini belum memiliki profil. Hubungi administrator.');
 
   const mappedRole = mappedEpresensiRole((data as { role?: unknown }).role);
-  if (!mappedRole) throw new Error('Akun ini tidak memiliki akses E-PRESENSI. Gunakan portal sekolah.');
+  if (!mappedRole) throw new Error('Akun ini tidak memiliki akses SiKANDA. Gunakan portal sekolah.');
   const profile = mapProfileRow(data as unknown as Record<string, unknown>);
   if (!profile.is_active) throw new Error('Akun ini sedang nonaktif. Hubungi administrator.');
   return profile;

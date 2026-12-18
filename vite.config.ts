@@ -36,9 +36,9 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Presensi Digital SMP EMPAT LIMA 3 KEDUNGPRING',
-        short_name: 'Presensi 45 3',
-        description: 'Aplikasi presensi digital SMP EMPAT LIMA 3 KEDUNGPRING',
+        name: 'SiKANDA 45-3 — Sistem Informasi Kerja, Administrasi, dan Absensi',
+        short_name: 'SiKANDA',
+        description: 'Sistem Informasi Kerja, Administrasi, dan Absensi SMP Empat Lima 3 Kedungpring',
         lang: 'id',
         start_url: base,
         scope: base,

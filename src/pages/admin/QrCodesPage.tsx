@@ -622,7 +622,7 @@ export function QrCodesPage() {
         qr: {
           id: 'preview',
           student_id: student.id,
-          payload: 'E-PRESENSI',
+          payload: 'SiKANDA 45-3',
           is_active: true,
           issued_at: new Date().toISOString()
         } as unknown as QrCodeRow,

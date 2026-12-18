@@ -185,7 +185,7 @@ export function SettingsPage() {
     try {
       const parsed = JSON.parse(await file.text()) as unknown;
       if (!isBackupData(parsed)) {
-        setError('Berkas bukan cadangan E-PRESENSI yang valid.');
+        setError('Berkas bukan cadangan SiKANDA yang valid.');
         return;
       }
       setPendingBackup(parsed);

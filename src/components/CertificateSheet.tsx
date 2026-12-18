@@ -35,7 +35,7 @@ function signerQrValue(
   input: { certNumber: string; certDate: string; studentName: string; achievement: string }
 ): string {
   return [
-    'TTD ELEKTRONIK E-PRESENSI',
+    'TTD ELEKTRONIK SiKANDA 45-3',
     `Nama: ${signer.name}`,
     `Jabatan: ${signer.title || '-'}`,
     `Nomor: ${input.certNumber.trim() || '-'}`,

@@ -181,7 +181,7 @@ export function LoginPage() {
                 <SchoolLogo logoUrl={logoUrl} schoolName={schoolName} className="h-14 w-14 shrink-0" />
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-brand-200/90">
-                    Presensi Digital
+                    SiKANDA 45-3
                   </p>
                   <p className="mt-0.5 text-sm font-semibold text-white">{schoolName}</p>
                 </div>
@@ -232,7 +232,7 @@ export function LoginPage() {
               <SchoolLogo logoUrl={logoUrl} schoolName={schoolName} className="h-12 w-12 shrink-0" />
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-brand-100/90">
-                  Presensi Digital
+                  SiKANDA 45-3
                 </p>
                 <p className="truncate text-sm font-bold text-white">{schoolName}</p>
               </div>
@@ -345,7 +345,7 @@ export function LoginPage() {
             </div>
 
             <p className="mt-6 text-center text-xs text-slate-400">
-              © {new Date().getFullYear()} Presensi Digital · {schoolName}
+              © {new Date().getFullYear()} SiKANDA 45-3 · {schoolName}
             </p>
           </div>
         </section>

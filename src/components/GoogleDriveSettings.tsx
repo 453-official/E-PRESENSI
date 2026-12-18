@@ -54,7 +54,7 @@ export function GoogleDriveSettings() {
         'state-tidak-valid': 'Sesi penghubungan tidak valid. Silakan klik Hubungkan lagi.',
         'state-kedaluwarsa': 'Sesi penghubungan kedaluwarsa (10 menit). Silakan klik Hubungkan lagi.',
         'tukar-token-gagal': 'Penukaran kode dengan Google gagal. Periksa GOOGLE_CLIENT_SECRET dan redirect URI di Google Cloud, lalu coba lagi.',
-        'tukar-token-gagal-invalid_client': 'Client ID/Secret tidak cocok dengan OAuth Client di Google Cloud. Salin ulang KEDUANYA dari halaman detail client E-Presensi yang sama (menu Klien), perbarui di Supabase, lalu coba lagi.',
+        'tukar-token-gagal-invalid_client': 'Client ID/Secret tidak cocok dengan OAuth Client di Google Cloud. Salin ulang KEDUANYA dari halaman detail client SiKANDA yang sama (menu Klien), perbarui di Supabase, lalu coba lagi.',
         'tukar-token-gagal-redirect_uri_mismatch': 'Redirect URI tidak sama persis. Di menu Klien, pastikan redirect URI persis: https://przyzadovuauxyzotrpn.supabase.co/functions/v1/google-drive?action=callback lalu tunggu beberapa menit.',
         'tukar-token-gagal-invalid_grant': 'Kode persetujuan kedaluwarsa atau sudah terpakai. Klik Hubungkan lagi dan selesaikan persetujuan Google dengan cepat.',
         'tukar-token-gagal-unauthorized_client': 'Tipe client salah. OAuth Client harus bertipe Web application di menu Klien Google Cloud.',

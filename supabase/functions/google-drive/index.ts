@@ -73,7 +73,7 @@ function redirectUri(): string {
 }
 
 function appRedirectUrl(): string {
-  return env('GOOGLE_DRIVE_REDIRECT_URL') || 'https://453-official.github.io/E-PRESENSI/admin/settings?tab=sistem';
+  return env('GOOGLE_DRIVE_REDIRECT_URL') || 'https://453-official.github.io/SiKANDA-45-3/admin/settings?tab=sistem';
 }
 
 // ---------- kripto (state HMAC + enkripsi refresh token AES-GCM) ----------
