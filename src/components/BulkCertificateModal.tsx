@@ -397,6 +397,24 @@ export function BulkCertificateModal({
             <p className="mt-1">
               Maksimal {BATCH_LIMIT} piagam per batch. Kali ini: <strong>{limited.length}</strong> piagam.
             </p>
+            <p className="mt-1 flex flex-wrap items-center gap-1">
+              <span className="font-semibold">Penandatangan:</span>
+              {(template.signers ?? []).length === 0 ? (
+                <span className="text-amber-700">belum ada penandatangan di template.</span>
+              ) : (
+                (template.signers ?? []).map((signer) => (
+                  <Badge key={signer.id} tone="info">
+                    {signer.name || 'Tanpa nama'} ·{' '}
+                    {signer.mode === 'qr' ? 'QR' : signer.mode === 'image' ? 'TTD gambar' : 'tulisan'}
+                  </Badge>
+                ))
+              )}
+            </p>
+            {(template.signers ?? []).some((signer) => signer.mode === 'qr') && (
+              <p className="mt-1 text-[11px] text-slate-500">
+                QR tanda tangan elektronik dibuat per penerima dari nomor piagam, tanggal, nama, dan prestasi.
+              </p>
+            )}
           </div>
 
           {loadingSource ? (
