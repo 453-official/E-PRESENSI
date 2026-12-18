@@ -31,6 +31,7 @@ import {
   createStudentAchievement,
   deleteCertificate,
   deleteStudentAchievement,
+  getCertificateBatches,
   getCertificates,
   getClasses,
   getStudentAchievements,
@@ -44,7 +45,7 @@ import {
   pushSyncedTemplate,
   shouldApplyRemote
 } from '../../lib/templateSync';
-import type { CertificateRow, StudentAchievementRow } from '../../lib/types';
+import type { CertificateBatch, CertificateRow, StudentAchievementRow } from '../../lib/types';
 import {
   CERTIFICATE_PRESETS,
   CERTIFICATE_TEXT_PRESETS,
@@ -149,8 +150,9 @@ export function CertificatesPage() {
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [students, classes] = await Promise.all([getStudents(), getClasses()]);
     const certificates = await getCertificates().catch(() => [] as CertificateRow[]);
+    const certificateBatches = await getCertificateBatches().catch(() => [] as CertificateBatch[]);
     const achievements = await getStudentAchievements().catch(() => [] as StudentAchievementRow[]);
-    return { students, classes, certificates, achievements };
+    return { students, classes, certificates, certificateBatches, achievements };
   }, []);
   const { schoolName, logoUrl, settings } = useSchoolSettings();
 
@@ -249,6 +251,7 @@ export function CertificatesPage() {
     }
   });
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [vaultBatchFilter, setVaultBatchFilter] = useState('');
   const [savingVault, setSavingVault] = useState(false);
   const [exporting, setExporting] = useState<'pdf' | 'png' | null>(null);
   const [batchPrinting, setBatchPrinting] = useState(false);
@@ -1386,18 +1389,57 @@ export function CertificatesPage() {
         </div>
       )}
 
-      <Modal open={vaultOpen} title="Brankas Sertifikat" onClose={() => setVaultOpen(false)}>
+      <Modal open={vaultOpen} title="Brankas Sertifikat" onClose={() => { setVaultOpen(false); setVaultBatchFilter(''); }}>
         <div className="space-y-3">
           <p className="text-sm text-slate-500">
             Piagam yang tersimpan terhubung ke data siswa dan dapat dibuka lagi kapan saja.
           </p>
+          {(data?.certificateBatches ?? []).length > 0 && (
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Batch penerbitan</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={!vaultBatchFilter}
+                  onClick={() => setVaultBatchFilter('')}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                    !vaultBatchFilter ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  Semua ({data?.certificates.length ?? 0})
+                </button>
+                {(data?.certificateBatches ?? []).map((batch) => (
+                  <button
+                    key={batch.id}
+                    type="button"
+                    aria-pressed={vaultBatchFilter === batch.id}
+                    onClick={() => setVaultBatchFilter(batch.id)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      vaultBatchFilter === batch.id
+                        ? 'bg-brand-600 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {batch.title} · {batch.count} · {formatDisplayDate(batch.created_at.slice(0, 10))}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {data && data.certificates.length === 0 ? (
             <EmptyState
               title="Brankas masih kosong"
               description="Klik “Simpan ke brankas” untuk menyimpan piagam yang sedang dibuat."
             />
+          ) : (data?.certificates ?? []).filter((record) => !vaultBatchFilter || record.batch_id === vaultBatchFilter).length === 0 ? (
+            <EmptyState
+              title="Tidak ada piagam pada batch ini"
+              description="Pilih Semua untuk melihat seluruh brankas."
+            />
           ) : (
-            (data?.certificates ?? []).map((record) => {
+            (data?.certificates ?? [])
+              .filter((record) => !vaultBatchFilter || record.batch_id === vaultBatchFilter)
+              .map((record) => {
               const recStudent = data?.students.find((item) => item.id === record.student_id);
               return (
                 <div

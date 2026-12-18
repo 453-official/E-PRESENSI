@@ -283,6 +283,17 @@ export interface CertificateRow {
   achievement: string;
   issued_on: string;
   payload: Record<string, unknown>;
+  batch_id?: string | null;
+  created_at: string;
+}
+
+/** Satu batch penerbitan piagam massal. */
+export interface CertificateBatch {
+  id: string;
+  title: string;
+  template_name: string;
+  count: number;
+  created_by: string | null;
   created_at: string;
 }
 

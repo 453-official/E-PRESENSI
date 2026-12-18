@@ -26,6 +26,7 @@ import type {
   AttendanceSchedule,
   AttendanceSource,
   AttendanceStatus,
+  CertificateBatch,
   CertificateRow,
   ClassRow,
   Device,
@@ -104,6 +105,16 @@ export async function createCertificate(input: {
 }): Promise<CertificateRow> {
   return unwrap<CertificateRow>(
     requireSupabase().from('certificates').insert(input).select('*').single()
+  );
+}
+
+export async function getCertificateBatches(): Promise<CertificateBatch[]> {
+  return unwrap<CertificateBatch[]>(
+    requireSupabase()
+      .from('certificate_batches')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100)
   );
 }
 
