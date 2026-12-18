@@ -253,6 +253,16 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
     commitUpdate({ elements: list });
   };
 
+  const moveElementTo = (id: string, to: 'front' | 'back') => {
+    const list = [...template.elements];
+    const index = list.findIndex((item) => item.id === id);
+    if (index < 0) return;
+    const [element] = list.splice(index, 1);
+    if (to === 'front') list.push(element);
+    else list.unshift(element);
+    commitUpdate({ elements: list });
+  };
+
   const duplicateElement = (id: string) => {
     const source = template.elements.find((item) => item.id === id);
     if (!source) return;
@@ -925,6 +935,18 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           </Button>
           <Button variant="secondary" onClick={() => moveElement(element.id, -1)} disabled={index <= 0}>
             Mundur
+          </Button>
+          <Button variant="secondary" onClick={() => moveElementTo(element.id, 'front')} disabled={index >= template.elements.length - 1}>
+            Paling depan
+          </Button>
+          <Button variant="secondary" onClick={() => moveElementTo(element.id, 'back')} disabled={index <= 0}>
+            Paling belakang
+          </Button>
+          <Button variant="secondary" onClick={() => commitUpdate(patchElement(element.id, { x: 0 }))}>
+            Tengah X
+          </Button>
+          <Button variant="secondary" onClick={() => commitUpdate(patchElement(element.id, { y: 0 }))}>
+            Tengah Y
           </Button>
           <Button variant="secondary" onClick={() => duplicateElement(element.id)}>Duplikat</Button>
           <Button variant="secondary" onClick={() => commitUpdate(patchElement(element.id, { locked: !element.locked }))}>
