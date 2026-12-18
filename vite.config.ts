@@ -34,7 +34,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon-32.png', 'favicon-64.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'SiKANDA 45-3 — Sistem Informasi Kerja, Administrasi, dan Absensi',
         short_name: 'SiKANDA',
