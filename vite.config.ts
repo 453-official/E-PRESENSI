@@ -48,10 +48,10 @@ export default defineConfig({
         background_color: '#0a1533',
         theme_color: '#1e4fd6',
         icons: [
-          { src: `${base}icon-192.png?v=sikanda2`, sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: `${base}icon-512.png?v=sikanda2`, sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: `${base}icon-maskable-192.png?v=sikanda2`, sizes: '192x192', type: 'image/png', purpose: 'maskable' },
-          { src: `${base}icon-maskable-512.png?v=sikanda2`, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+          { src: `${base}icon-192.png?v=sikanda3`, sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: `${base}icon-512.png?v=sikanda3`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: `${base}icon-maskable-192.png?v=sikanda3`, sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+          { src: `${base}icon-maskable-512.png?v=sikanda3`, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ],
         // Tekan lama ikon aplikasi di layar utama: langsung ke aksi yang sering dipakai.
         shortcuts: [
@@ -60,21 +60,21 @@ export default defineConfig({
             short_name: 'Masuk',
             description: 'Buka sesi presensi masuk',
             url: `${base}admin/check-in`,
-            icons: [{ src: `${base}icon-192.png?v=sikanda2`, sizes: '192x192', type: 'image/png' }]
+            icons: [{ src: `${base}icon-192.png?v=sikanda3`, sizes: '192x192', type: 'image/png' }]
           },
           {
             name: 'Scanner QR',
             short_name: 'Scanner',
             description: 'Pindai QR presensi',
             url: `${base}teacher/scanner`,
-            icons: [{ src: `${base}icon-192.png?v=sikanda2`, sizes: '192x192', type: 'image/png' }]
+            icons: [{ src: `${base}icon-192.png?v=sikanda3`, sizes: '192x192', type: 'image/png' }]
           },
           {
             name: 'Rekap Kehadiran',
             short_name: 'Rekap',
             description: 'Rekapitulasi kehadiran',
             url: `${base}admin/recap`,
-            icons: [{ src: `${base}icon-192.png?v=sikanda2`, sizes: '192x192', type: 'image/png' }]
+            icons: [{ src: `${base}icon-192.png?v=sikanda3`, sizes: '192x192', type: 'image/png' }]
           }
         ]
       },
