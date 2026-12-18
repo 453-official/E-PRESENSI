@@ -709,19 +709,157 @@ export interface CertificateTextPreset {
   id: string;
   label: string;
   category: CertPresetCategory;
+  title?: string;
+  subtitle?: string;
   bodyText: string;
 }
 
 /** Contoh kalimat isi piagam siap pakai (tetap dapat diedit). */
 export const CERTIFICATE_TEXT_PRESETS: CertificateTextPreset[] = [
-  { id: 'penghargaan', label: 'Penghargaan umum', category: 'penghargaan', bodyText: 'Diberikan sebagai bentuk penghargaan dan apresiasi atas dedikasi, partisipasi, serta kontribusi yang telah diberikan dalam kegiatan {achievement}.' },
-  { id: 'akademik', label: 'Prestasi akademik', category: 'akademik', bodyText: 'Diberikan kepada yang bersangkutan atas prestasi dan pencapaian luar biasa dalam bidang akademik sebagai {achievement}.' },
-  { id: 'nonakademik', label: 'Prestasi nonakademik', category: 'nonakademik', bodyText: 'Diberikan sebagai penghargaan atas prestasi dan kemampuan yang telah ditunjukkan dalam bidang {achievement}.' },
-  { id: 'beasiswa', label: 'Penerima beasiswa', category: 'beasiswa', bodyText: 'Diberikan kepada yang bersangkutan sebagai penerima beasiswa {achievement} atas prestasi, dedikasi, dan/atau kriteria yang telah ditetapkan.' },
-  { id: 'pengurus', label: 'Pengurus organisasi', category: 'organisasi', bodyText: 'Diberikan sebagai bentuk pengakuan atas kepercayaan dan tanggung jawab yang telah diemban sebagai pengurus {achievement}.' },
-  { id: 'anggota', label: 'Anggota organisasi', category: 'organisasi', bodyText: 'Diberikan kepada yang bersangkutan sebagai anggota {achievement} yang telah berpartisipasi dan berkontribusi dalam kegiatan organisasi.' },
-  { id: 'peserta', label: 'Peserta kegiatan', category: 'peserta', bodyText: 'Diberikan kepada yang bersangkutan atas partisipasi dan keikutsertaannya sebagai peserta dalam kegiatan {achievement}.' },
-  { id: 'panitia', label: 'Kepanitiaan', category: 'kegiatan', bodyText: 'Diberikan kepada yang bersangkutan atas dedikasi dan tanggung jawab sebagai panitia dalam penyelenggaraan kegiatan {achievement}.' }
+  {
+    id: 'penghargaan',
+    label: 'Penghargaan umum',
+    category: 'penghargaan',
+    title: 'PIAGAM PENGHARGAAN',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan sebagai bentuk penghargaan dan apresiasi atas dedikasi, partisipasi, serta kontribusi yang telah diberikan dalam kegiatan {achievement}.'
+  },
+  {
+    id: 'siswa-teladan',
+    label: 'Siswa teladan',
+    category: 'penghargaan',
+    title: 'PIAGAM PENGHARGAAN',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan sebagai penghargaan atas keteladanan, kedisiplinan, dan sikap positif yang telah ditunjukkan selama mengikuti kegiatan di {school}.'
+  },
+  {
+    id: 'akademik',
+    label: 'Prestasi akademik',
+    category: 'akademik',
+    title: 'SERTIFIKAT PRESTASI AKADEMIK',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan atas prestasi dan pencapaian luar biasa dalam bidang akademik sebagai {achievement}.'
+  },
+  {
+    id: 'nonakademik',
+    label: 'Prestasi nonakademik',
+    category: 'nonakademik',
+    title: 'SERTIFIKAT PRESTASI',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan sebagai penghargaan atas prestasi dan kemampuan yang telah ditunjukkan dalam bidang {achievement}.'
+  },
+  {
+    id: 'juara-lomba',
+    label: 'Juara lomba',
+    category: 'akademik',
+    title: 'SERTIFIKAT JUARA',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan sebagai penghargaan atas keberhasilan meraih {achievement} dalam kegiatan lomba yang diselenggarakan oleh {school}.'
+  },
+  {
+    id: 'beasiswa',
+    label: 'Penerima beasiswa',
+    category: 'beasiswa',
+    title: 'SERTIFIKAT BEASISWA',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan sebagai penerima beasiswa {achievement} atas prestasi, dedikasi, dan/atau kriteria yang telah ditetapkan.'
+  },
+  {
+    id: 'pengurus',
+    label: 'Pengurus organisasi',
+    category: 'organisasi',
+    title: 'SERTIFIKAT',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan sebagai bentuk pengakuan atas kepercayaan dan tanggung jawab yang telah diemban sebagai pengurus {achievement}.'
+  },
+  {
+    id: 'anggota',
+    label: 'Anggota organisasi',
+    category: 'organisasi',
+    title: 'SERTIFIKAT KEANGGOTAAN',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan kepada yang bersangkutan sebagai anggota {achievement} yang telah berpartisipasi dan berkontribusi dalam kegiatan organisasi.'
+  },
+  {
+    id: 'peserta',
+    label: 'Peserta kegiatan',
+    category: 'peserta',
+    title: 'SERTIFIKAT',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan atas partisipasi dan keikutsertaan sebagai peserta dalam kegiatan {achievement}.'
+  },
+  {
+    id: 'panitia',
+    label: 'Kepanitiaan',
+    category: 'kegiatan',
+    title: 'SERTIFIKAT KEPANITIAAN',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan atas dedikasi dan tanggung jawab sebagai panitia dalam penyelenggaraan kegiatan {achievement}.'
+  },
+  {
+    id: 'narasumber',
+    label: 'Narasumber',
+    category: 'kegiatan',
+    title: 'SERTIFIKAT',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan atas dedikasi dan kontribusi sebagai narasumber dalam kegiatan {achievement}.'
+  },
+  {
+    id: 'pembimbing',
+    label: 'Pembimbing',
+    category: 'kegiatan',
+    title: 'SERTIFIKAT',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan atas peran dan kontribusi sebagai pembimbing dalam kegiatan {achievement}.'
+  },
+  {
+    id: 'pelatih',
+    label: 'Pelatih',
+    category: 'kegiatan',
+    title: 'SERTIFIKAT',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan atas peran dan dedikasi sebagai pelatih dalam kegiatan {achievement}.'
+  },
+  {
+    id: 'juri',
+    label: 'Juri',
+    category: 'kegiatan',
+    title: 'SERTIFIKAT',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan atas peran dan tanggung jawab sebagai juri dalam kegiatan {achievement}.'
+  },
+  {
+    id: 'fasilitator',
+    label: 'Fasilitator',
+    category: 'kegiatan',
+    title: 'SERTIFIKAT',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan atas peran dan kontribusi sebagai fasilitator dalam kegiatan {achievement}.'
+  },
+  {
+    id: 'penyelesaian-program',
+    label: 'Penyelesaian program',
+    category: 'kegiatan',
+    title: 'SERTIFIKAT PENYELESAIAN',
+    subtitle: 'Diberikan kepada:',
+    bodyText:
+      'Diberikan atas keberhasilan menyelesaikan program {achievement} dengan baik dan penuh tanggung jawab.'
+  }
 ];
 
 /** Format nomor sertifikat berikutnya dari pengaturan template (sequence mulai dari 1). */

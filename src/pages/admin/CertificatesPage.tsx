@@ -903,12 +903,17 @@ export function CertificatesPage() {
                     onChange={(event) => update({ subtitleText: event.target.value })}
                   />
                 </Field>
-                <Field label="Contoh kalimat isi piagam" hint="Mengisi paragraf di bawah; tetap bisa diedit bebas.">
+                <Field label="Contoh kalimat resmi" hint="Mengisi judul, baris pembuka, dan paragraf isi; tetap bisa diedit bebas.">
                   <SelectInput
                     value=""
                     onChange={(event) => {
                       const preset = CERTIFICATE_TEXT_PRESETS.find((item) => item.id === event.target.value);
-                      if (preset) update({ bodyText: preset.bodyText });
+                      if (!preset) return;
+                      update({
+                        ...(preset.title ? { titleText: preset.title } : {}),
+                        ...(preset.subtitle ? { subtitleText: preset.subtitle } : {}),
+                        bodyText: preset.bodyText
+                      });
                     }}
                   >
                     <option value="">Pilih contoh…</option>
