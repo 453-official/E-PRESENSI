@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Download, FolderOpen, Minus, Palette, PenTool, Plus, Printer, RotateCcw, Save, Trash2, Type, UserRound } from 'lucide-react';
 import { CertificateVisualEditor } from '../../components/CertificateVisualEditor';
 import { CertificateModelLibrary } from '../../components/CertificateModelLibrary';
+import { BulkCertificateModal } from '../../components/BulkCertificateModal';
 import { CertificateSheet, type CertificateSheetProps } from '../../components/CertificateSheet';
 import { ensureGoogleFonts } from '../../lib/fontLoader';
 import {
@@ -282,6 +283,7 @@ export function CertificatesPage() {
   const [vaultMsg, setVaultMsg] = useState<string | null>(null);
   const [panel, setPanel] = useState<CertPanelId>('penerima');
   const [certEditorOpen, setCertEditorOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [certZoom, setCertZoom] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 1280
       ? Math.min(1, Math.max(0.28, (window.innerWidth - 48) / 1150))
@@ -589,6 +591,9 @@ export function CertificatesPage() {
         subtitle="Buat piagam penghargaan A4 lanskap per siswa lengkap dengan logo sekolah dan tanda tangan."
         action={
           <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setBulkOpen(true)} disabled={!data || !student}>
+              <Printer className="h-4 w-4" aria-hidden /> Massal
+            </Button>
             <Button variant="secondary" onClick={() => setVaultOpen(true)} disabled={!data}>
               <FolderOpen className="h-4 w-4" aria-hidden /> Brankas{data ? ` (${data.certificates.length})` : ''}
             </Button>
@@ -1433,6 +1438,21 @@ export function CertificatesPage() {
         />
       )}
       {batchPrinting && <CertificateBatchPrintSheet items={batchItems} />}
+      {bulkOpen && sheetProps && (
+        <BulkCertificateModal
+          open
+          onClose={() => setBulkOpen(false)}
+          template={template}
+          schoolName={schoolName}
+          logoUrl={logoUrl}
+          students={activeStudents}
+          classes={data?.classes ?? []}
+          existingNumbers={(data?.certificates ?? []).map((row) => row.number).filter(Boolean)}
+          defaultAchievement={achievementText}
+          certDate={certDate}
+          onIssued={reload}
+        />
+      )}
       {sheetProps && <CertificatePrintSheet {...sheetProps} />}
     </>
   );

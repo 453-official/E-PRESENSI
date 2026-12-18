@@ -107,6 +107,41 @@ export async function createCertificate(input: {
   );
 }
 
+export async function createCertificateBatch(input: {
+  title: string;
+  templateName: string;
+  count: number;
+  createdBy: string | null;
+}): Promise<{ id: string }> {
+  return unwrap<{ id: string }>(
+    requireSupabase()
+      .from('certificate_batches')
+      .insert({
+        title: input.title,
+        template_name: input.templateName,
+        count: input.count,
+        created_by: input.createdBy
+      })
+      .select('id')
+      .single()
+  );
+}
+
+export async function createCertificatesBulk(
+  rows: Array<{
+    student_id: string;
+    number: string;
+    achievement: string;
+    issued_on: string;
+    payload: Record<string, unknown>;
+    batch_id: string;
+  }>
+): Promise<void> {
+  if (rows.length === 0) return;
+  const { error } = await requireSupabase().from('certificates').insert(rows);
+  if (error) throw new Error(errorMessage(error));
+}
+
 export async function deleteCertificate(id: string): Promise<void> {
   const { error } = await requireSupabase().from('certificates').delete().eq('id', id);
   if (error) throw new Error(errorMessage(error));
