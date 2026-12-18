@@ -189,6 +189,24 @@ export interface ActivityAgenda {
   updated_at: string;
 }
 
+/** Referensi hukum global (perpustakaan regulasi) yang dapat dipakai ulang. */
+export interface LegalReference {
+  id: string;
+  kind: string;
+  number: string;
+  year: string;
+  title: string;
+  about: string;
+  institution: string;
+  status: LegalReferenceStatus;
+  source_url: string;
+  verified_on: string | null;
+  tags: string[];
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Satu baris RAB kegiatan: rencana (volume x harga) dan realisasi. */
 export interface ActivityBudgetItem {
   id: string;

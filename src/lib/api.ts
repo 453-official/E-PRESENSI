@@ -30,6 +30,7 @@ import type {
   CertificateRow,
   ClassRow,
   Device,
+  LegalReference,
   Profile,
   QrCodeRow,
   SchoolSettings,
@@ -901,6 +902,72 @@ export async function updateActivityCommitteeMember(
 
 export async function deleteActivityCommitteeMember(id: string): Promise<void> {
   const { error } = await requireSupabase().from('activity_committee_members').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getLegalReferences(): Promise<LegalReference[]> {
+  return unwrap<LegalReference[]>(
+    requireSupabase()
+      .from('legal_references')
+      .select('*')
+      .order('kind', { ascending: true })
+      .order('year', { ascending: false })
+      .limit(500)
+  );
+}
+
+export async function createLegalReference(input: {
+  kind: string;
+  number: string;
+  year: string;
+  title: string;
+  about: string;
+  institution: string;
+  status: string;
+  sourceUrl: string;
+  verifiedOn: string | null;
+  tags: string[];
+  note: string;
+}): Promise<LegalReference> {
+  return unwrap<LegalReference>(
+    requireSupabase()
+      .from('legal_references')
+      .insert({
+        kind: input.kind,
+        number: input.number,
+        year: input.year,
+        title: input.title,
+        about: input.about,
+        institution: input.institution,
+        status: input.status,
+        source_url: input.sourceUrl,
+        verified_on: input.verifiedOn,
+        tags: input.tags,
+        note: input.note
+      })
+      .select()
+      .single()
+  );
+}
+
+export async function updateLegalReference(
+  id: string,
+  patch: Partial<
+    Pick<
+      LegalReference,
+      'kind' | 'number' | 'year' | 'title' | 'about' | 'institution' | 'status' | 'source_url' | 'verified_on' | 'tags' | 'note'
+    >
+  >
+): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('legal_references')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function deleteLegalReference(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('legal_references').delete().eq('id', id);
   if (error) throw new Error(errorMessage(error));
 }
 

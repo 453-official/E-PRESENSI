@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { BarChart3, CalendarDays, ChevronRight, Clock3, FileText, Palette } from 'lucide-react';
+import { BarChart3, CalendarDays, ChevronRight, Clock3, FileText, Palette, Scale } from 'lucide-react';
 import { Badge, LoadingState, PageHeader, StatCard } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
@@ -22,6 +22,13 @@ const LINKS = [
     description: 'Template, generator, penomoran, arsip, contoh PDF, dan pemeriksaan dokumen.',
     icon: FileText,
     access: '/admin/sias/dokumen'
+  },
+  {
+    to: '/admin/sias/regulasi',
+    label: 'Perpustakaan Regulasi',
+    description: 'Dasar hukum pendidikan terpusat dengan status verifikasi dan tag rekomendasi.',
+    icon: Scale,
+    access: '/admin/sias'
   },
   {
     to: '/admin/presensi/rekap',
