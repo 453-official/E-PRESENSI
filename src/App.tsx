@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminLayout } from './components/AdminLayout';
 import { homeFor } from './lib/access';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { ApkInstallBanner } from './components/ApkInstallBanner';
 import { TeacherLayout } from './components/TeacherLayout';
 import { LoadingState } from './components/ui';
 import { AuthProvider, useAuth } from './hooks/useAuth';
@@ -151,6 +152,7 @@ export default function App() {
           </Routes>
           </Suspense>
         </BrowserRouter>
+        <ApkInstallBanner />
         </OrientationFrame>
       </SchoolSettingsProvider>
     </AuthProvider>
