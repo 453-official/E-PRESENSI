@@ -1476,7 +1476,7 @@ export async function uploadDocAttachment(
   uploadedBy: string | null
 ): Promise<import('./siasDocuments').DocAttachment> {
   const client = requireSupabase();
-  const safeName = file.name.replace(/[^\w.\-]+/g, '_');
+  const safeName = file.name.replace(/[^\w.-]+/g, '_');
   const path = `${documentId}/${Date.now()}-${safeName}`;
   const { error: uploadError } = await client.storage
     .from('sias-documents')

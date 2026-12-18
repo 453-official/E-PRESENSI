@@ -32,6 +32,7 @@ export interface QrResolution {
 
 /** Membersihkan karakter tak terlihat yang kadang ikut terbaca kamera. */
 export function normalizeQrPayload(value: string): string {
+  // eslint-disable-next-line no-control-regex -- sengaja menyaring karakter kontrol
   return value.trim().replace(/[\u0000-\u001f\u007f]/g, '');
 }
 

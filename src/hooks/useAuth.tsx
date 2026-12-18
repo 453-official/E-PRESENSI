@@ -66,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Salinan perangkat dipakai hanya saat jaringan benar-benar tidak ada;
   // kegagalan lain (akun nonaktif dll.) tetap berperilaku seperti semula.
-  const useCachedProfile = useCallback((userId: string): boolean => {
+  const restoreCachedProfile = useCallback((userId: string): boolean => {
     const cached = readOfflineProfile(userId);
     if (!cached) return false;
     setProfile(cached.profile);
@@ -83,12 +83,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       acceptProfile(await fetchProfile(nextSession.user.id), nextSession.user);
     } catch (error) {
-      if (isOfflineLikeError(error) && useCachedProfile(nextSession.user.id)) return;
+      if (isOfflineLikeError(error) && restoreCachedProfile(nextSession.user.id)) return;
       setProfile(null);
       await requireSupabase().auth.signOut();
       throw error;
     }
-  }, [acceptProfile, useCachedProfile]);
+  }, [acceptProfile, restoreCachedProfile]);
 
   // Begitu internet kembali saat sesi berasal dari salinan, muat ulang
   // halaman agar sesi Supabase asli dipulihkan dengan bersih.
@@ -156,7 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         })
         .catch((caught) => {
           if (!active) return;
-          if (isOfflineLikeError(caught) && useCachedProfile(nextSession.user.id)) {
+          if (isOfflineLikeError(caught) && restoreCachedProfile(nextSession.user.id)) {
             setLoading(false);
             return;
           }
@@ -198,10 +198,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       acceptProfile(await fetchProfile(session.user.id), session.user);
     } catch (caught) {
-      if (isOfflineLikeError(caught) && useCachedProfile(session.user.id)) return;
+      if (isOfflineLikeError(caught) && restoreCachedProfile(session.user.id)) return;
       throw caught;
     }
-  }, [session?.user, acceptProfile, useCachedProfile]);
+  }, [session?.user, acceptProfile, restoreCachedProfile]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

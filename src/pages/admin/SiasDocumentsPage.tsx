@@ -129,7 +129,7 @@ function statusTone(status: SiasDocument['status']): 'success' | 'warning' | 'da
 }
 
 function sanitizeFileName(name: string): string {
-  return name.replace(/[^\w.\-]+/g, '_').slice(0, 80) || 'dokumen';
+  return name.replace(/[^\w.-]+/g, '_').slice(0, 80) || 'dokumen';
 }
 
 /** Isi kertas dokumen (kop, nomor, badan, tanda tangan) untuk lebar kertas berapa pun. */

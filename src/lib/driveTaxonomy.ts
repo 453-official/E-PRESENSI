@@ -10,13 +10,14 @@ export const DRIVE_ROOT_FOLDER = 'SMP EMPAT LIMA 3 KEDUNGPRING';
 export function sanitizeDriveSegment(name: string): string {
   const cleaned = name
     .replace(/[/\\]+/g, '-')
+    // eslint-disable-next-line no-control-regex -- sengaja menyaring karakter kontrol
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .replace(/[:*?"<>|]/g, '-')
     .trim()
-    .replace(/^[.\-]+/, '')
+    .replace(/^[.-]+/, '')
     .slice(0, 120)
     .trim()
-    .replace(/^[.\-]+/, '');
+    .replace(/^[.-]+/, '');
   return cleaned || 'Umum';
 }
 

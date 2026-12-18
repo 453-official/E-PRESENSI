@@ -97,7 +97,7 @@ export async function buildBackup(): Promise<BackupData> {
     examParticipants.push(...(participants ?? []));
   }
 
-  let certificateTemplate: unknown = null;
+  let certificateTemplate: unknown;
   try {
     const { loadCertificateTemplate } = await import('./certificateTemplate');
     certificateTemplate = loadCertificateTemplate();

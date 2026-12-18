@@ -194,7 +194,7 @@ function parseIsoDate(value: string): { value: string | null; error: string | nu
   if (match) {
     [, year, month, day] = match.map(Number);
   } else {
-    match = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+    match = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
     if (match) {
       day = Number(match[1]);
       month = Number(match[2]);
