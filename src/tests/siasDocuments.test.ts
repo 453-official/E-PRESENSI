@@ -8,6 +8,7 @@ import {
   formatTanggalPanjang,
   normalizeFieldsSchema,
   prefillTemplateFields,
+  classifyOfficialLine,
   renderBodyLines,
   schoolLevelLabel,
   slugifyFieldKey,
@@ -157,6 +158,20 @@ describe('render badan dan snapshot', () => {
     expect(docxLines).toContain('NPSN : 12345678');
     expect(docxLines).toContain('TERAKREDITASI');
     expect(docxLines.some((line) => line.includes('Email: smp@x.id') && line.includes('Website: smp.x.id'))).toBe(true);
+  });
+});
+
+describe('klasifikasi baris naskah dinas', () => {
+  it('mengenali konsiderans, MEMUTUSKAN, dan diktum SK', () => {
+    expect(classifyOfficialLine('Menimbang: bahwa ...')).toBe('label');
+    expect(classifyOfficialLine('Mengingat: 1. Undang-Undang ...')).toBe('label');
+    expect(classifyOfficialLine('Memperhatikan: surat ...')).toBe('label');
+    expect(classifyOfficialLine('Menetapkan: KEPUTUSAN ...')).toBe('label');
+    expect(classifyOfficialLine('MEMUTUSKAN:')).toBe('decision');
+    expect(classifyOfficialLine('KESATU: Membentuk panitia ...')).toBe('diktum');
+    expect(classifyOfficialLine('KEDUA: Panitia bertanggung jawab ...')).toBe('diktum');
+    expect(classifyOfficialLine('Dengan hormat,')).toBe('normal');
+    expect(classifyOfficialLine('- daftar biasa')).toBe('normal');
   });
 });
 

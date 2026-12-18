@@ -392,7 +392,8 @@ export function buildDocumentVariables(input: BuildSnapshotInput): Record<string
     nama_penandatangan: input.signatory.name,
     nip_penandatangan: input.signatory.nip,
     perihal: input.title,
-    lampiran: input.attachment
+    lampiran: input.attachment,
+    tempat_surat: input.place
   };
 }
 
@@ -409,6 +410,26 @@ export function prefillTemplateFields(
     else if (field.type === 'select') values[field.key] = field.options?.[0] ?? '';
   }
   return values;
+}
+
+export type OfficialLineKind = 'normal' | 'label' | 'decision' | 'diktum';
+
+/**
+ * Mengenali baris struktural naskah dinas (khususnya SK):
+ * label konsiderans, MEMUTUSKAN, dan diktum KESATU/KEDUA/...
+ */
+export function classifyOfficialLine(text: string): OfficialLineKind {
+  const value = text.trim();
+  if (/^MEMUTUSKAN\s*:/i.test(value)) return 'decision';
+  if (/^(menimbang|mengingat|memperhatikan|menetapkan)\s*:/i.test(value)) return 'label';
+  if (
+    /^(kesatu|kedua|ketiga|keempat|kelima|keenam|ketujuh|kedelapan|kesembilan|kesepuluh|kesebelas|kedua belas)\s*:/i.test(
+      value
+    )
+  ) {
+    return 'diktum';
+  }
+  return 'normal';
 }
 
 /** Merender badan template menjadi baris paragraf/bullet setelah substitusi variabel. */
@@ -525,7 +546,14 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
     lines.push({ text: '' });
   }
   for (const line of snapshot.bodyLines) {
-    lines.push({ text: line.text, bullet: line.kind === 'bullet', align: snapshot.style.alignment, sizePt: snapshot.style.fontSize });
+    const official = classifyOfficialLine(line.text);
+    lines.push({
+      text: line.text,
+      bullet: line.kind === 'bullet',
+      bold: official === 'decision' ? true : undefined,
+      align: official === 'decision' ? 'center' : snapshot.style.alignment,
+      sizePt: snapshot.style.fontSize
+    });
   }
   lines.push({ text: '' });
   const tanggalLine = [snapshot.place, formatTanggalPanjang(snapshot.docDate, snapshot.style.dateFormat)]

@@ -76,6 +76,7 @@ import {
   DOC_PAPER_SIZES,
   DOC_VARIABLES,
   formatLetterNumber,
+  classifyOfficialLine,
   formatTanggalPanjang,
   schoolLevelLabel,
   normalizeFieldsSchema,
@@ -202,20 +203,49 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
         </div>
       )}
       <div className="space-y-[0.6em]">
-        {snapshot.bodyLines.map((line, index) =>
-          line.kind === 'bullet' ? (
-            <div key={index} className="flex gap-[0.6em]">
-              <span aria-hidden>•</span>
-              <p className="flex-1" style={{ textAlign: 'left' }}>
+        {snapshot.bodyLines.map((line, index) => {
+          if (line.kind === 'bullet') {
+            return (
+              <div key={index} className="flex gap-[0.6em]">
+                <span aria-hidden>•</span>
+                <p className="flex-1" style={{ textAlign: 'left' }}>
+                  {line.text}
+                </p>
+              </div>
+            );
+          }
+          const kind = classifyOfficialLine(line.text);
+          if (kind === 'decision') {
+            return (
+              <p key={index} className="font-bold" style={{ textAlign: 'center', letterSpacing: '0.08em' }}>
                 {line.text}
               </p>
-            </div>
-          ) : (
+            );
+          }
+          if (kind === 'label') {
+            const colon = line.text.indexOf(':');
+            return (
+              <p key={index} style={{ textAlign: 'left' }}>
+                <strong>{line.text.slice(0, colon)}</strong>
+                {line.text.slice(colon)}
+              </p>
+            );
+          }
+          if (kind === 'diktum') {
+            const colon = line.text.indexOf(':');
+            return (
+              <div key={index} className="flex gap-[0.6em]" style={{ textAlign: 'justify' }}>
+                <strong className="shrink-0">{line.text.slice(0, colon + 1)}</strong>
+                <span className="flex-1">{line.text.slice(colon + 1).trim()}</span>
+              </div>
+            );
+          }
+          return (
             <p key={index} style={{ textAlign: alignOf(line) }}>
               {line.text}
             </p>
-          )
-        )}
+          );
+        })}
       </div>
       <div className="mt-[10mm] flex" style={{ justifyContent: s.signatoryPosition === 'left' ? 'flex-start' : 'flex-end' }}>
         <div style={{ width: '55%' }}>
