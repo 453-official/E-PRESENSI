@@ -264,6 +264,23 @@ async function createFolder(accessToken: string, parentId: string | null, name: 
   return json.id;
 }
 
+/**
+ * Berkas cermin galeri harus dapat dibuka siapa saja lewat tautan (thumbnail/
+ * pratinjau di portal tanpa login Google). Best-effort: kegagalan hanya dicatat,
+ * unggahan tetap dianggap berhasil agar antrean tidak macet.
+ */
+async function sharePublicly(accessToken: string, fileId: string): Promise<void> {
+  const res = await driveFetch(accessToken, `/files/${encodeURIComponent(fileId)}/permissions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'anyone', role: 'reader' })
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+    console.warn(`Berbagi publik berkas Drive ${fileId} gagal (${res.status}): ${err.error?.message ?? 'tidak diketahui'}`);
+  }
+}
+
 /** Pastikan rangkaian folder ada (cache di drive_folders), kembalikan id folder terdalam. */
 async function ensureFolderPath(
   accessToken: string,
@@ -322,6 +339,7 @@ async function uploadToDrive(
     const put = await fetch(sessionUrl, { method: 'PUT', headers: { 'Content-Type': mimeType || 'application/octet-stream' }, body: bytes });
     const json = (await put.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
     if (!put.ok || !json.id) throw new Error(`Unggah Drive gagal: ${json.error?.message || put.status}`);
+    await sharePublicly(accessToken, json.id);
     return json.id;
   }
 
@@ -348,6 +366,7 @@ async function uploadToDrive(
     break;
   }
   if (!lastJson.id) throw new Error('Unggah Drive tidak selesai.');
+  await sharePublicly(accessToken, lastJson.id);
   return lastJson.id;
 }
 
