@@ -8,6 +8,7 @@ import type {
   Activity,
   ActivityAttendance,
   ActivityAdminDocument,
+  ActivityAgenda,
   ActivityAttendanceStatus,
   ActivityBudgetItem,
   ActivityCommitteeMember,
@@ -920,6 +921,79 @@ export async function updateActivityLegalReference(
 
 export async function deleteActivityLegalReference(id: string): Promise<void> {
   const { error } = await requireSupabase().from('activity_legal_references').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getActivityAgenda(activityId: string): Promise<ActivityAgenda[]> {
+  return unwrap<ActivityAgenda[]>(
+    requireSupabase()
+      .from('activity_agenda')
+      .select('*')
+      .eq('activity_id', activityId)
+      .order('agenda_date', { ascending: true })
+      .order('start_time', { ascending: true })
+      .order('created_at', { ascending: true })
+  );
+}
+
+export async function createActivityAgenda(input: {
+  activityId: string;
+  agendaDate: string;
+  startTime: string;
+  endTime: string;
+  title: string;
+  pic: string;
+  subjectId: string | null;
+  note: string;
+}): Promise<ActivityAgenda> {
+  return unwrap<ActivityAgenda>(
+    requireSupabase()
+      .from('activity_agenda')
+      .insert({
+        activity_id: input.activityId,
+        agenda_date: input.agendaDate,
+        start_time: input.startTime,
+        end_time: input.endTime,
+        title: input.title,
+        pic: input.pic,
+        subject_id: input.subjectId,
+        note: input.note
+      })
+      .select()
+      .single()
+  );
+}
+
+export async function updateActivityAgenda(
+  id: string,
+  patch: {
+    agendaDate: string;
+    startTime: string;
+    endTime: string;
+    title: string;
+    pic: string;
+    subjectId: string | null;
+    note: string;
+  }
+): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('activity_agenda')
+    .update({
+      agenda_date: patch.agendaDate,
+      start_time: patch.startTime,
+      end_time: patch.endTime,
+      title: patch.title,
+      pic: patch.pic,
+      subject_id: patch.subjectId,
+      note: patch.note,
+      updated_at: new Date().toISOString()
+    })
+    .eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function deleteActivityAgenda(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('activity_agenda').delete().eq('id', id);
   if (error) throw new Error(errorMessage(error));
 }
 

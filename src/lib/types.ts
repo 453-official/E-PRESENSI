@@ -173,6 +173,22 @@ export interface ActivityParticipant {
   created_at: string;
 }
 
+/** Satu baris agenda/jadwal kegiatan. */
+export interface ActivityAgenda {
+  id: string;
+  activity_id: string;
+  agenda_date: string;
+  start_time: string;
+  end_time: string;
+  title: string;
+  pic: string;
+  subject_id: string | null;
+  note: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Satu baris RAB kegiatan: rencana (volume x harga) dan realisasi. */
 export interface ActivityBudgetItem {
   id: string;
