@@ -13,7 +13,7 @@ declare global {
 }
 
 const DISMISS_KEY = 'sikanda-apk-offer-dismissed-v1';
-const FALLBACK_APK = 'https://453-official.github.io/SiKANDA-45-3/apk/EPresensi-SMP453-v1.1.apk';
+const FALLBACK_APK = 'https://453-official.github.io/SiKANDA-45-3/apk/SiKANDA-45-3-v1.2.apk';
 
 export function ApkInstallBanner() {
   const [visible, setVisible] = useState(false);
