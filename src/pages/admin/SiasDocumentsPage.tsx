@@ -134,6 +134,10 @@ function sanitizeFileName(name: string): string {
 function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
   const s = snapshot.style;
   const level = schoolLevelLabel(snapshot.kop.schoolName);
+  const isDecisionDoc = snapshot.bodyLines.some((line) => {
+    const kind = classifyOfficialLine(line.text);
+    return kind === 'decision' || kind === 'diktum';
+  });
   const alignOf = (line: DocSnapshot['bodyLines'][number]) => {
     if (line.kind === 'bullet') return 'left' as const;
     const labelMatch = /^[^:]{2,45}:/.test(line.text) && line.text.length < 90;
@@ -249,9 +253,16 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
       </div>
       <div className="mt-[10mm] flex" style={{ justifyContent: s.signatoryPosition === 'left' ? 'flex-start' : 'flex-end' }}>
         <div style={{ width: '55%' }}>
-          <p style={{ textAlign: s.signatoryPosition === 'left' ? 'left' : 'center' }}>
-            {[snapshot.place, formatTanggalPanjang(snapshot.docDate, s.dateFormat)].filter(Boolean).join(', ')}
-          </p>
+          {isDecisionDoc ? (
+            <div style={{ textAlign: s.signatoryPosition === 'left' ? 'left' : 'center' }}>
+              <p>Ditetapkan di : {snapshot.place || '–'}</p>
+              <p>Pada tanggal : {formatTanggalPanjang(snapshot.docDate, s.dateFormat)}</p>
+            </div>
+          ) : (
+            <p style={{ textAlign: s.signatoryPosition === 'left' ? 'left' : 'center' }}>
+              {[snapshot.place, formatTanggalPanjang(snapshot.docDate, s.dateFormat)].filter(Boolean).join(', ')}
+            </p>
+          )}
           <p style={{ textAlign: s.signatoryPosition === 'left' ? 'left' : 'center' }}>{snapshot.signatory.role},</p>
           {s.showStampArea && (
             <div

@@ -556,10 +556,22 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
     });
   }
   lines.push({ text: '' });
-  const tanggalLine = [snapshot.place, formatTanggalPanjang(snapshot.docDate, snapshot.style.dateFormat)]
-    .filter(Boolean)
-    .join(', ');
-  if (tanggalLine) lines.push({ text: tanggalLine, align: snapshot.style.signatoryPosition === 'left' ? 'left' : 'right' });
+  const isDecisionDoc = snapshot.bodyLines.some((line) => {
+    const kind = classifyOfficialLine(line.text);
+    return kind === 'decision' || kind === 'diktum';
+  });
+  if (isDecisionDoc) {
+    lines.push({ text: `Ditetapkan di : ${snapshot.place || '-'}`, align: 'left' });
+    lines.push({
+      text: `Pada tanggal : ${formatTanggalPanjang(snapshot.docDate, snapshot.style.dateFormat)}`,
+      align: 'left'
+    });
+  } else {
+    const tanggalLine = [snapshot.place, formatTanggalPanjang(snapshot.docDate, snapshot.style.dateFormat)]
+      .filter(Boolean)
+      .join(', ');
+    if (tanggalLine) lines.push({ text: tanggalLine, align: snapshot.style.signatoryPosition === 'left' ? 'left' : 'right' });
+  }
   lines.push({ text: snapshot.signatory.role, align: snapshot.style.signatoryPosition === 'left' ? 'left' : 'right' });
   lines.push({ text: '' });
   lines.push({ text: '' });
