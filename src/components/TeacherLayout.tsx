@@ -22,6 +22,7 @@ import { useAutoSync } from '../hooks/useAutoSync';
 import { countPendingAttendance } from '../lib/offline/db';
 import { useAuth } from '../hooks/useAuth';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
+import { SIKANDA_LOGO_URL } from '../lib/school';
 import { errorMessage } from '../lib/supabase';
 import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib/displayMode';
 import { readText, writeText, STORAGE_KEYS } from '../lib/storage';
@@ -38,7 +39,7 @@ const nav = [
 
 export function TeacherLayout() {
   const { profile, signOut } = useAuth();
-  const { schoolName, logoUrl } = useSchoolSettings();
+  const { schoolName } = useSchoolSettings();
   const { error: syncError } = useAutoSync();
   const [pendingCount, setPendingCount] = useState(0);
 
@@ -191,13 +192,11 @@ export function TeacherLayout() {
           <Menu className="h-5 w-5" />
         </button>
         <div className={`${isMobileMode ? 'flex' : 'hidden'} min-w-0 flex-1 items-center justify-center gap-2`}>
-          {logoUrl && (
-            <img
-              src={logoUrl}
-              alt="Logo sekolah"
-              className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-brand-950/10"
-            />
-          )}
+          <img
+            src={SIKANDA_LOGO_URL}
+            alt="SiKANDA 45-3"
+            className="h-8 w-auto max-w-[130px] shrink-0 object-contain"
+          />
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-brand-800">{schoolName}</p>
             <p className="text-xs text-slate-500">Panel Guru</p>
@@ -386,13 +385,13 @@ export function TeacherLayout() {
           }`}
         >
           <div className={`mb-6 flex items-center ${isDesktopMode && !collapsed ? 'justify-start gap-2' : 'justify-center'}`} title={schoolName}>
-            {logoUrl && (
-              <img
-                src={logoUrl}
-                alt="Logo sekolah"
-                className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-white/25"
-              />
-            )}
+            <img
+              src={SIKANDA_LOGO_URL}
+              alt="SiKANDA 45-3"
+              className={`shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-white/25 ${
+                isDesktopMode && !collapsed ? 'h-9 w-auto max-w-[150px]' : 'h-auto w-full max-w-[48px]'
+              }`}
+            />
             <div className={`min-w-0 ${isDesktopMode && !collapsed ? 'block' : 'hidden'}`}>
               <p className="truncate text-sm font-bold leading-tight text-white">{schoolName}</p>
               <p className="mt-1 text-xs text-brand-200/70">Panel Guru</p>

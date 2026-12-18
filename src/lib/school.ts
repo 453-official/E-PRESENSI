@@ -2,6 +2,9 @@ import { supabaseConfig } from './env';
 
 export const SCHOOL_ASSETS_BUCKET = 'school-assets';
 export const SCHOOL_LOGO_PATH = 'logo/current';
+
+/** Logo aplikasi SiKANDA (bukan logo sekolah pada kop dokumen). */
+export const SIKANDA_LOGO_URL = `${import.meta.env.BASE_URL}logo-sikanda.png`;
 export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 export const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 

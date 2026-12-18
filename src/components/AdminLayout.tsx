@@ -27,6 +27,7 @@ import {
 import { useAuth } from '../hooks/useAuth';
 import { useAutoSync } from '../hooks/useAutoSync';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
+import { SIKANDA_LOGO_URL } from '../lib/school';
 import { errorMessage } from '../lib/supabase';
 import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib/displayMode';
 import { adminPathsFor, canAccessAdminPath, type AccessSubject } from '../lib/access';
@@ -57,7 +58,7 @@ const bottomNav = [
 export function AdminLayout() {
   const { profile, signOut } = useAuth();
   const { error: syncError } = useAutoSync();
-  const { schoolName, logoUrl } = useSchoolSettings();
+  const { schoolName } = useSchoolSettings();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -190,13 +191,11 @@ export function AdminLayout() {
           <Menu className="h-5 w-5" />
         </button>
         <div className={`${isMobileMode ? 'flex' : 'hidden'} min-w-0 flex-1 items-center justify-center gap-2`}>
-          {logoUrl && (
-            <img
-              src={logoUrl}
-              alt="Logo sekolah"
-              className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-brand-950/10"
-            />
-          )}
+          <img
+            src={SIKANDA_LOGO_URL}
+            alt="SiKANDA 45-3"
+            className="h-8 w-auto max-w-[130px] shrink-0 object-contain"
+          />
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-brand-800">{schoolName}</p>
             <p className="text-xs text-slate-500">Panel Administrator</p>
@@ -364,13 +363,11 @@ export function AdminLayout() {
           <aside className="absolute inset-y-0 left-0 flex w-[82vw] max-w-xs flex-col overflow-y-auto bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 p-4 shadow-2xl shadow-brand-950/40">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                {logoUrl && (
-                  <img
-                    src={logoUrl}
-                    alt="Logo sekolah"
-                    className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-white/25"
-                  />
-                )}
+                <img
+                  src={SIKANDA_LOGO_URL}
+                  alt="SiKANDA 45-3"
+                  className="h-8 w-auto max-w-[130px] shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-white/25"
+                />
                 <p className="truncate text-sm font-bold text-white">{schoolName}</p>
               </div>
               <button
@@ -404,13 +401,13 @@ export function AdminLayout() {
           }`}
         >
           <div className={`mb-6 flex items-center ${isDesktopMode && !collapsed ? 'justify-start gap-2' : 'justify-center'}`} title={schoolName}>
-            {logoUrl && (
-              <img
-                src={logoUrl}
-                alt="Logo sekolah"
-                className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-white/25"
-              />
-            )}
+            <img
+              src={SIKANDA_LOGO_URL}
+              alt="SiKANDA 45-3"
+              className={`shrink-0 rounded-lg bg-white object-contain p-1 ring-1 ring-white/25 ${
+                isDesktopMode && !collapsed ? 'h-9 w-auto max-w-[150px]' : 'h-auto w-full max-w-[48px]'
+              }`}
+            />
             <div className={`min-w-0 ${isDesktopMode && !collapsed ? 'block' : 'hidden'}`}>
               <p className="truncate text-sm font-bold leading-tight text-white">{schoolName}</p>
               <p className="mt-1 text-xs text-brand-200/70">Panel Administrator</p>

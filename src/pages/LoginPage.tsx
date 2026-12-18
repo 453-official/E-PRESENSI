@@ -4,7 +4,6 @@ import {
   ClipboardCheck,
   Eye,
   EyeOff,
-  GraduationCap,
   Lock,
   LogIn,
   Mail,
@@ -16,6 +15,7 @@ import { Button, ErrorBanner, Field, TextInput } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
+import { SIKANDA_LOGO_URL } from '../lib/school';
 import { emailError } from '../lib/validation';
 import { homeFor } from '../lib/access';
 import { isSsoCallback, mulaiSsoPortal, selesaikanSsoCallback, tukarSesiPortal } from '../lib/portalSso';
@@ -38,37 +38,10 @@ const features = [
   }
 ];
 
-function SchoolLogo({
-  logoUrl,
-  schoolName,
-  className = ''
-}: {
-  logoUrl: string | null;
-  schoolName: string;
-  className?: string;
-}) {
-  if (logoUrl) {
-    return (
-      <img
-        src={logoUrl}
-        alt={`Logo ${schoolName}`}
-        className={`rounded-2xl bg-white object-contain p-1.5 shadow-lg ring-1 ring-white/25 ${className}`}
-      />
-    );
-  }
-
-  return (
-    <div
-      className={`flex items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white shadow-lg ${className}`}
-    >
-      <GraduationCap className="h-1/2 w-1/2" aria-hidden />
-    </div>
-  );
-}
 
 export function LoginPage() {
   const { profile, loading, signIn } = useAuth();
-  const { schoolName, logoUrl } = useSchoolSettings();
+  const { schoolName } = useSchoolSettings();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -178,7 +151,11 @@ export function LoginPage() {
           <div className="login-enter relative z-10 flex w-full flex-col justify-between">
             <div>
               <div className="flex items-center gap-3.5">
-                <SchoolLogo logoUrl={logoUrl} schoolName={schoolName} className="h-14 w-14 shrink-0" />
+                <img
+                  src={SIKANDA_LOGO_URL}
+                  alt="SiKANDA 45-3"
+                  className="h-14 w-auto max-w-[240px] rounded-xl bg-white object-contain p-1.5 shadow-lg ring-1 ring-white/25"
+                />
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-brand-200/90">
                     SiKANDA 45-3
@@ -229,7 +206,11 @@ export function LoginPage() {
         <section className="flex min-h-screen flex-col justify-center px-5 pb-10 pt-8 sm:px-8 lg:px-10 lg:py-12 xl:px-16">
           <div className="mx-auto w-full max-w-md">
             <div className="mb-7 flex items-center gap-3 lg:hidden">
-              <SchoolLogo logoUrl={logoUrl} schoolName={schoolName} className="h-12 w-12 shrink-0" />
+              <img
+                src={SIKANDA_LOGO_URL}
+                alt="SiKANDA 45-3"
+                className="h-12 w-auto max-w-[220px] rounded-lg bg-white object-contain p-1 shadow-lg ring-1 ring-white/25"
+              />
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-brand-100/90">
                   SiKANDA 45-3
