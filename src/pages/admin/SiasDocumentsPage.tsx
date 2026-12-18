@@ -77,6 +77,7 @@ import {
   DOC_VARIABLES,
   formatLetterNumber,
   formatTanggalPanjang,
+  schoolLevelLabel,
   normalizeFieldsSchema,
   renderBodyLines,
   slugifyFieldKey,
@@ -131,6 +132,7 @@ function sanitizeFileName(name: string): string {
 /** Isi kertas dokumen (kop, nomor, badan, tanda tangan) untuk lebar kertas berapa pun. */
 function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
   const s = snapshot.style;
+  const level = schoolLevelLabel(snapshot.kop.schoolName);
   const alignOf = (line: DocSnapshot['bodyLines'][number]) => {
     if (line.kind === 'bullet') return 'left' as const;
     const labelMatch = /^[^:]{2,45}:/.test(line.text) && line.text.length < 90;
@@ -143,17 +145,26 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
           <div className="flex items-start gap-[5mm]">
             {snapshot.kop.logoUrl && <img src={snapshot.kop.logoUrl} alt="" style={{ width: '18mm', height: 'auto', objectFit: 'contain' }} />}
             <div className="min-w-0 flex-1 text-center">
-              {snapshot.kop.foundationName && <p style={{ fontSize: '0.82em' }}>{snapshot.kop.foundationName}</p>}
-              <p className="font-bold uppercase" style={{ fontSize: '1.3em', lineHeight: 1.25 }}>
+              {snapshot.kop.foundationName && (
+                <p style={{ fontSize: '0.78em', lineHeight: 1.3 }}>{snapshot.kop.foundationName}</p>
+              )}
+              {level && (
+                <p className="uppercase" style={{ fontSize: '0.9em', fontWeight: 600, letterSpacing: '0.14em', lineHeight: 1.3 }}>
+                  {level}
+                </p>
+              )}
+              <p className="font-bold uppercase" style={{ fontSize: '1.32em', lineHeight: 1.2 }}>
                 {snapshot.kop.schoolName}
               </p>
-              {snapshot.kop.identityLine && <p style={{ fontSize: '0.8em' }}>{snapshot.kop.identityLine}</p>}
+              {snapshot.kop.identityLine && <p style={{ fontSize: '0.78em', lineHeight: 1.35 }}>{snapshot.kop.identityLine}</p>}
               {snapshot.kop.accreditation && !(snapshot.kop.identityLine ?? '').includes(snapshot.kop.accreditation) && (
-                <p style={{ fontSize: '0.8em', fontWeight: 700, letterSpacing: '0.12em' }}>{snapshot.kop.accreditation}</p>
+                <p style={{ fontSize: '0.78em', fontWeight: 700, letterSpacing: '0.18em', lineHeight: 1.35 }}>
+                  {snapshot.kop.accreditation}
+                </p>
               )}
-              {snapshot.kop.address && <p style={{ fontSize: '0.8em' }}>{snapshot.kop.address}</p>}
+              {snapshot.kop.address && <p style={{ fontSize: '0.78em', lineHeight: 1.35 }}>{snapshot.kop.address}</p>}
               {(snapshot.kop.phone || snapshot.kop.email || snapshot.kop.website) && (
-                <p style={{ fontSize: '0.78em' }}>
+                <p style={{ fontSize: '0.74em', lineHeight: 1.35 }}>
                   {[
                     snapshot.kop.phone ? `Telp. ${snapshot.kop.phone}` : '',
                     snapshot.kop.email ? `Email: ${snapshot.kop.email}` : '',
@@ -178,11 +189,18 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
           )}
         </>
       )}
-      <div className="mb-[4mm]">
+      <div className="mb-[4mm] space-y-[0.2em]">
         <p>Nomor : {snapshot.letterNumber ?? '—'}</p>
         {snapshot.attachment && <p>Lampiran : {snapshot.attachment}</p>}
-        {snapshot.title && <p>Perihal : {snapshot.title}</p>}
+        {snapshot.title && <p>Hal : {snapshot.title}</p>}
       </div>
+      {snapshot.recipient && (
+        <div className="mb-[4mm] leading-relaxed">
+          <p>Kepada Yth.</p>
+          <p className="font-semibold">{snapshot.recipient}</p>
+          <p>di tempat</p>
+        </div>
+      )}
       <div className="space-y-[0.6em]">
         {snapshot.bodyLines.map((line, index) =>
           line.kind === 'bullet' ? (

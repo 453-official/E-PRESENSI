@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { formatDisplayDate, todayInJakarta } from '../lib/time';
+import { schoolLevelLabel } from '../lib/siasDocuments';
 
 /** Identitas sekolah untuk lembar cetak administrasi kegiatan. */
 export interface ActivityAdminIdentity {
@@ -50,6 +51,11 @@ export function ActivityAdminPrintSheet({
           {identity.logoUrl && <img src={identity.logoUrl} alt="" style={{ height: '20mm', objectFit: 'contain' }} />}
           <div style={{ flex: 1, textAlign: 'center' }}>
             {identity.foundationName && <div style={{ fontSize: '9pt' }}>{identity.foundationName}</div>}
+            {schoolLevelLabel(identity.schoolName) && (
+              <div style={{ fontSize: '8.5pt', fontWeight: 600, letterSpacing: '0.12em' }}>
+                {schoolLevelLabel(identity.schoolName)}
+              </div>
+            )}
             <div style={{ fontSize: '15pt', fontWeight: 800, textTransform: 'uppercase' }}>{identity.schoolName}</div>
             {identity.address && <div style={{ fontSize: '8pt' }}>{identity.address}</div>}
           </div>

@@ -362,6 +362,19 @@ function stringifyValue(value: unknown): string {
   return String(value);
 }
 
+/** Nama jenjang dari nama sekolah, untuk baris pertama kop resmi. */
+export function schoolLevelLabel(schoolName: string): string {
+  const name = (schoolName ?? '').trim().toUpperCase();
+  if (name.startsWith('SMP')) return 'SEKOLAH MENENGAH PERTAMA';
+  if (name.startsWith('SMK')) return 'SEKOLAH MENENGAH KEJURUAN';
+  if (name.startsWith('SMA')) return 'SEKOLAH MENENGAH ATAS';
+  if (name.startsWith('MTS')) return 'MADRASAH TSANAWIYAH';
+  if (name.startsWith('MI')) return 'MADRASAH IBTIDAIYAH';
+  if (name.startsWith('MA ')) return 'MADRASAH ALIYAH';
+  if (name.startsWith('SD')) return 'SEKOLAH DASAR';
+  return '';
+}
+
 /** Menggabungkan variabel sistem dengan data formulir (sistem menang untuk nomor/tanggal). */
 export function buildDocumentVariables(input: BuildSnapshotInput): Record<string, string> {
   const dataVars: Record<string, string> = {};
@@ -483,6 +496,8 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
   const lines: DocxLine[] = [];
   if (snapshot.style.headerEnabled) {
     if (snapshot.kop.foundationName) lines.push({ text: snapshot.kop.foundationName, align: 'center', sizePt: 10 });
+    const level = schoolLevelLabel(snapshot.kop.schoolName);
+    if (level) lines.push({ text: level, bold: true, align: 'center', sizePt: 11 });
     lines.push({ text: snapshot.kop.schoolName.toUpperCase(), bold: true, align: 'center', sizePt: 16 });
     if (snapshot.kop.identityLine) lines.push({ text: snapshot.kop.identityLine, align: 'center', sizePt: 10 });
     if (snapshot.kop.accreditation && !(snapshot.kop.identityLine ?? '').includes(snapshot.kop.accreditation)) {
@@ -499,9 +514,16 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
     if (contact) lines.push({ text: contact, align: 'center', sizePt: 9 });
     lines.push({ text: '' });
   }
-  if (snapshot.letterNumber) lines.push({ text: `Nomor: ${snapshot.letterNumber}`, align: 'center', bold: true });
-  if (snapshot.title) lines.push({ text: `Perihal: ${snapshot.title}`, align: 'center', bold: true });
+  if (snapshot.letterNumber) lines.push({ text: `Nomor   : ${snapshot.letterNumber}` });
+  if (snapshot.attachment) lines.push({ text: `Lampiran: ${snapshot.attachment}` });
+  if (snapshot.title) lines.push({ text: `Hal     : ${snapshot.title}` });
   lines.push({ text: '' });
+  if (snapshot.recipient) {
+    lines.push({ text: 'Kepada Yth.' });
+    lines.push({ text: snapshot.recipient });
+    lines.push({ text: 'di tempat' });
+    lines.push({ text: '' });
+  }
   for (const line of snapshot.bodyLines) {
     lines.push({ text: line.text, bullet: line.kind === 'bullet', align: snapshot.style.alignment, sizePt: snapshot.style.fontSize });
   }

@@ -9,6 +9,7 @@ import {
   normalizeFieldsSchema,
   prefillTemplateFields,
   renderBodyLines,
+  schoolLevelLabel,
   slugifyFieldKey,
   snapshotToDocxLines,
   type DocTemplate
@@ -156,6 +157,17 @@ describe('render badan dan snapshot', () => {
     expect(docxLines).toContain('NPSN : 12345678');
     expect(docxLines).toContain('TERAKREDITASI');
     expect(docxLines.some((line) => line.includes('Email: smp@x.id') && line.includes('Website: smp.x.id'))).toBe(true);
+  });
+});
+
+describe('jenjang sekolah', () => {
+  it('mengenali jenjang dari nama sekolah', () => {
+    expect(schoolLevelLabel('SMP Empat Lima 3 Kedungpring')).toBe('SEKOLAH MENENGAH PERTAMA');
+    expect(schoolLevelLabel('SD Negeri 1 Majenang')).toBe('SEKOLAH DASAR');
+    expect(schoolLevelLabel('MTs Al Ma arif')).toBe('MADRASAH TSANAWIYAH');
+    expect(schoolLevelLabel('SMA 45 3')).toBe('SEKOLAH MENENGAH ATAS');
+    expect(schoolLevelLabel('SMK Teknologi')).toBe('SEKOLAH MENENGAH KEJURUAN');
+    expect(schoolLevelLabel('Sekolah Alam')).toBe('');
   });
 });
 
