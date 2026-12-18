@@ -105,9 +105,12 @@ export function ActivityRecapPanel({ initialActivityId = '' }: { initialActivity
     return data?.classes.find((kelas) => kelas.id === student?.class_id)?.name ?? '';
   };
 
-  const config = normalizeAttendanceConfig(activity?.attendance_config);
-  const statuses = config.statuses ?? DEFAULT_ACTIVITY_STATUSES;
-  const fields = config.fields ?? [];
+  const config = useMemo(
+    () => normalizeAttendanceConfig(activity?.attendance_config),
+    [activity?.attendance_config]
+  );
+  const statuses = useMemo(() => config.statuses ?? DEFAULT_ACTIVITY_STATUSES, [config]);
+  const fields = useMemo(() => config.fields ?? [], [config]);
 
   const recapParticipantInfos = useMemo(
     () =>

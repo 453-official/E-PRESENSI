@@ -491,9 +491,9 @@ export function SiasDocumentsPage() {
     is_active: boolean;
   }>({ id: null, name: '', code: '', institution_code: '', number_format: '{seq:03}/{code}/{inst}/{roman}/{year}', description: '', sort_order: 0, is_active: true });
 
-  const categories = data?.categories ?? [];
-  const templates = data?.templates ?? [];
-  const documents = data?.documents ?? [];
+  const categories = useMemo(() => data?.categories ?? [], [data?.categories]);
+  const templates = useMemo(() => data?.templates ?? [], [data?.templates]);
+  const documents = useMemo(() => data?.documents ?? [], [data?.documents]);
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const templateById = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
   const settingsLite = useMemo(

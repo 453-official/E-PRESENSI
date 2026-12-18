@@ -74,7 +74,8 @@ function FittingTextInner({
     const box = wrapRef.current;
     if (!element || !box) return;
 
-    const hardFloor = 2; // Rela sangat kecil daripada memotong huruf pada kartu ekstrem.
+    // Batas bawah huruf dihormati dari prop; tetap minimal 2 px agar tidak hilang.
+    const hardFloor = Math.max(2, minSize);
     const widest = Math.max(8, box.clientWidth);
     const fits = () => {
       let neededHeight = element.scrollHeight;
@@ -111,22 +112,7 @@ function FittingTextInner({
       measure(candidate);
     }
     setSize(candidate);
-  }, [
-    text,
-    base,
-    fontFamily,
-    fontWeight,
-    italic,
-    letterSpacing,
-    lineHeight,
-    textTransform,
-    textDecoration,
-    limitHeight,
-    boxWidthMm,
-    minSize,
-    wrap,
-    rotation
-  ]);
+  }, [base, limitHeight, rotation, minSize]);
 
   useLayoutEffect(() => {
     runMeasure();

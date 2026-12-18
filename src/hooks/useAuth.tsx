@@ -171,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       subscription.subscription.unsubscribe();
     };
-  }, [loadSession]);
+  }, [loadSession, acceptProfile, restoreCachedProfile]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {

@@ -187,7 +187,7 @@ export function useQrAttendance(sessionType: SessionType, onDataChange?: () => v
         setProcessing(false);
       }
     },
-    [online, user]
+    [online, user, geofenceBlock]
   );
 
   /**

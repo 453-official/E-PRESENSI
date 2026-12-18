@@ -514,7 +514,7 @@ export function CardVisualEditor({
       measure();
     }
     });
-  }, [zoom, cardW, cardH, template]);
+  }, [cardW, cardH, template]);
 
   useLayoutEffect(() => {
     measure();
@@ -665,9 +665,14 @@ export function CardVisualEditor({
     shapes: (template.shapes ?? []).map((shape) => (shape.id === shapeId ? { ...shape, ...patch } : shape))
   });
 
+  // Dibaca lewat ref agar efek hanya dijalankan saat objek terpilih berubah,
+  // bukan setiap kali kuas retouch mengubah data gambar.
+  const templateImagesRef = useRef(template.images);
+  templateImagesRef.current = template.images;
+
   useEffect(() => {
     if (!selected || kindOf(selected) !== 'image') return;
-    const item = (template.images ?? []).find((entry) => `image:${entry.id}` === selected);
+    const item = (templateImagesRef.current ?? []).find((entry) => `image:${entry.id}` === selected);
     setLabKeyColor('#ffffff');
     setLabTolerance(30);
     setLabFeather(6);

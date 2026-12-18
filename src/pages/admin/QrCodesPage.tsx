@@ -1246,8 +1246,6 @@ export function QrCodesPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-    // printAllCards hanya memakai setter/ref yang stabil.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [printItems.length]);
 
   const applyPrintLayout = (action: 'print' | 'pdf') => {

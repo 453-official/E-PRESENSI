@@ -98,7 +98,7 @@ export function SiproksPage() {
     };
   }, []);
 
-  const programs = data?.programs ?? [];
+  const programs = useMemo(() => data?.programs ?? [], [data?.programs]);
   const visible = useMemo(
     () => filterPrograms(programs, filterBidang, filterStatus, filterActivity),
     [programs, filterBidang, filterStatus, filterActivity]
