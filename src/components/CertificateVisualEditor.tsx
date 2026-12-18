@@ -33,9 +33,17 @@ import { CertificateModelLibrary } from './CertificateModelLibrary';
 import { Button, Field, SelectInput, TextInput } from './ui';
 import {
   CERT_BLOCKS,
+  CERT_CORNERS,
+  CERT_DOC_CATEGORIES,
+  CERT_DOC_TYPES,
+  CERT_LAYOUTS,
+  CERT_PATTERNS,
+  CERT_SEALS,
+  CERTIFICATE_PRESETS,
   CERT_SIZES,
   certificatePresetPatch,
   type CertBlockId,
+  type CertDocCategory,
   normalizeCertificateTemplate,
   type CertificateTemplate
 } from '../lib/certificateTemplate';
@@ -108,6 +116,8 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
   const [certHelpOpen, setCertHelpOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [modelPick, setModelPick] = useState('');
+  const [designTab, setDesignTab] = useState<'model' | 'jenis' | 'bordir' | 'layout'>('model');
+  const [docTypeCategory, setDocTypeCategory] = useState<CertDocCategory>('penghargaan');
   const certImportRef = useRef<HTMLInputElement>(null);
 
   // Panel bawah (mobile) otomatis bersembunyi setelah 3 detik tanpa interaksi
@@ -819,8 +829,8 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
         <button
           type="button"
           onClick={() => setModelOpen((value) => !value)}
-          aria-label="Model piagam"
-          title="Model piagam"
+          aria-label="Desain piagam"
+          title="Desain piagam"
           aria-pressed={modelOpen}
           className={`${toolBtn} ${modelOpen ? 'bg-white/15 text-cyan-soft' : ''}`}
         >
@@ -904,34 +914,187 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
           className="fixed inset-0 z-[70] flex justify-end bg-brand-950/60"
           role="dialog"
           aria-modal="true"
-          aria-label="Model piagam"
+          aria-label="Desain piagam"
           onClick={() => setModelOpen(false)}
         >
           <div
-            className="h-full w-full max-w-md overflow-y-auto bg-white p-3 text-slate-800 shadow-2xl"
+            className="flex h-full w-full max-w-md flex-col bg-white text-slate-800 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="font-heading text-base font-bold text-slate-900">Model piagam</p>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 p-3">
+              <p className="font-heading text-base font-bold text-slate-900">Desain piagam</p>
               <button
                 type="button"
-                aria-label="Tutup model piagam"
+                aria-label="Tutup panel desain"
                 onClick={() => setModelOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <p className="mb-2 text-xs text-slate-500">
-              Pilih model; perubahan dapat diurungkan dengan Ctrl+Z.
-            </p>
-            <CertificateModelLibrary
-              selectedId={modelPick}
-              onSelect={(preset) => {
-                setModelPick(preset.id);
-                commitUpdate(certificatePresetPatch(template, preset));
-              }}
-            />
+            <div
+              className="flex gap-1 overflow-x-auto border-b border-slate-200 px-2 py-1.5"
+              role="tablist"
+              aria-label="Bagian desain"
+            >
+              {(
+                [
+                  ['model', 'Model'],
+                  ['jenis', 'Jenis Dokumen'],
+                  ['bordir', 'Bordir & Pola'],
+                  ['layout', 'Layout']
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={designTab === id}
+                  onClick={() => setDesignTab(id)}
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
+                    designTab === id ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              {designTab === 'model' && (
+                <>
+                  <p className="mb-2 text-xs text-slate-500">Pilih model; perubahan dapat diurungkan dengan Ctrl+Z.</p>
+                  <CertificateModelLibrary
+                    selectedId={modelPick}
+                    onSelect={(preset) => {
+                      setModelPick(preset.id);
+                      commitUpdate(certificatePresetPatch(template, preset));
+                    }}
+                  />
+                </>
+              )}
+
+              {designTab === 'jenis' && (
+                <>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CERT_DOC_CATEGORIES.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={docTypeCategory === item.id}
+                        onClick={() => setDocTypeCategory(item.id)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                          docTypeCategory === item.id
+                            ? 'bg-brand-600 text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-2 space-y-1.5">
+                    {CERT_DOC_TYPES.filter((item) => item.category === docTypeCategory).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          const preset = item.presetId
+                            ? CERTIFICATE_PRESETS.find((entry) => entry.id === item.presetId)
+                            : undefined;
+                          commitUpdate({
+                            titleText: item.title,
+                            bodyText: item.body,
+                            ...(preset ? certificatePresetPatch(template, preset) : {})
+                          });
+                        }}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left transition hover:border-brand-300 hover:bg-brand-50/40"
+                      >
+                        <span className="block text-sm font-semibold text-slate-800">{item.label}</span>
+                        <span className="block text-[11px] text-slate-500">{item.title}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {designTab === 'bordir' && (
+                <div className="space-y-3">
+                  <Field label="Pola latar">
+                    <SelectInput
+                      value={template.backgroundPattern}
+                      onChange={(event) =>
+                        commitUpdate({
+                          backgroundPattern: event.target.value as CertificateTemplate['backgroundPattern']
+                        })
+                      }
+                    >
+                      {CERT_PATTERNS.map((item) => (
+                        <option key={item.id} value={item.id}>{item.label}</option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                  <Field label="Ornamen sudut">
+                    <SelectInput
+                      value={template.cornerStyle}
+                      onChange={(event) =>
+                        commitUpdate({ cornerStyle: event.target.value as CertificateTemplate['cornerStyle'] })
+                      }
+                    >
+                      {CERT_CORNERS.map((item) => (
+                        <option key={item.id} value={item.id}>{item.label}</option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                  <Field label="Emblem watermark">
+                    <SelectInput
+                      value={template.sealStyle}
+                      onChange={(event) =>
+                        commitUpdate({ sealStyle: event.target.value as CertificateTemplate['sealStyle'] })
+                      }
+                    >
+                      {CERT_SEALS.map((item) => (
+                        <option key={item.id} value={item.id}>{item.label}</option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                  <Field label="Gaya bingkai">
+                    <SelectInput
+                      value={template.borderStyle}
+                      onChange={(event) =>
+                        commitUpdate({ borderStyle: event.target.value as CertificateTemplate['borderStyle'] })
+                      }
+                    >
+                      <option value="double">Ganda</option>
+                      <option value="single">Tunggal</option>
+                      <option value="none">Tanpa bingkai</option>
+                    </SelectInput>
+                  </Field>
+                  <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                    Pola dan ornamen mengikuti warna bingkai piagam. Warna, ketebalan, dan font diatur di panel
+                    properti halaman.
+                  </p>
+                </div>
+              )}
+
+              {designTab === 'layout' && (
+                <div className="space-y-1.5">
+                  {CERT_LAYOUTS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => commitUpdate({ blockTransforms: item.transforms })}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left transition hover:border-brand-300 hover:bg-brand-50/40"
+                    >
+                      <span className="block text-sm font-semibold text-slate-800">{item.label}</span>
+                      <span className="block text-[11px] text-slate-500">{item.description}</span>
+                    </button>
+                  ))}
+                  <p className="pt-1 text-[11px] text-slate-500">
+                    Mengganti komposisi tidak mengubah teks yang sudah diisi. Posisi blok masih bisa digeser di kanvas.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -47,7 +47,11 @@ import type { CertificateRow, StudentAchievementRow } from '../../lib/types';
 import {
   CERTIFICATE_PRESETS,
   CERTIFICATE_TEXT_PRESETS,
+  CERT_CORNERS,
   CERT_FONTS,
+  CERT_LAYOUTS,
+  CERT_PATTERNS,
+  CERT_SEALS,
   CERT_SIZES,
   certificatePresetPatch,
   loadCertificateTemplate,
@@ -809,6 +813,52 @@ export function CertificatesPage() {
                     <option value="double">Ganda</option>
                     <option value="single">Tunggal</option>
                     <option value="none">Tanpa bingkai</option>
+                  </SelectInput>
+                </Field>
+                <Field label="Pola latar">
+                  <SelectInput
+                    value={template.backgroundPattern}
+                    onChange={(event) =>
+                      update({ backgroundPattern: event.target.value as typeof template.backgroundPattern })
+                    }
+                  >
+                    {CERT_PATTERNS.map((item) => (
+                      <option key={item.id} value={item.id}>{item.label}</option>
+                    ))}
+                  </SelectInput>
+                </Field>
+                <Field label="Ornamen sudut">
+                  <SelectInput
+                    value={template.cornerStyle}
+                    onChange={(event) => update({ cornerStyle: event.target.value as typeof template.cornerStyle })}
+                  >
+                    {CERT_CORNERS.map((item) => (
+                      <option key={item.id} value={item.id}>{item.label}</option>
+                    ))}
+                  </SelectInput>
+                </Field>
+                <Field label="Emblem watermark">
+                  <SelectInput
+                    value={template.sealStyle}
+                    onChange={(event) => update({ sealStyle: event.target.value as typeof template.sealStyle })}
+                  >
+                    {CERT_SEALS.map((item) => (
+                      <option key={item.id} value={item.id}>{item.label}</option>
+                    ))}
+                  </SelectInput>
+                </Field>
+                <Field label="Komposisi cepat" hint="Mengganti posisi blok tanpa mengubah teks.">
+                  <SelectInput
+                    value=""
+                    onChange={(event) => {
+                      const layout = CERT_LAYOUTS.find((item) => item.id === event.target.value);
+                      if (layout) update({ blockTransforms: layout.transforms });
+                    }}
+                  >
+                    <option value="">Pilih komposisi…</option>
+                    {CERT_LAYOUTS.map((item) => (
+                      <option key={item.id} value={item.id}>{item.label}</option>
+                    ))}
                   </SelectInput>
                 </Field>
                 <ColorField

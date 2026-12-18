@@ -6,6 +6,9 @@ export type CertBorderStyle = 'double' | 'single' | 'none';
 export type CertFontKey = 'serifElegan' | 'sansModern' | 'klasik' | 'tulisTangan';
 export type CertOrientation = 'landscape' | 'portrait';
 export type CertSizeId = 'a4-landscape' | 'a4-portrait' | 'f4-landscape' | 'f4-portrait' | 'a5-portrait';
+export type CertPatternId = 'none' | 'dots' | 'grid' | 'diagonal' | 'floral' | 'islamic' | 'batik' | 'rays' | 'confetti';
+export type CertCornerId = 'none' | 'classic' | 'floral' | 'geometric' | 'islamic';
+export type CertSealId = 'none' | 'gold' | 'line';
 
 export const CERT_SIZES: Record<CertSizeId, { label: string; widthMm: number; heightMm: number }> = {
   'a4-landscape': { label: 'A4 Lanskap · 297×210', widthMm: 297, heightMm: 210 },
@@ -87,6 +90,9 @@ export interface CertificateTemplate {
   certNumberPrefix?: string;
   certNumberStart?: number;
   certNumberDigits?: number;
+  backgroundPattern: CertPatternId;
+  cornerStyle: CertCornerId;
+  sealStyle: CertSealId;
   blockTransforms: Record<CertBlockId, CertBlockTransform>;
 }
 
@@ -127,6 +133,9 @@ export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplate = {
       imageDataUrl: null
     }
   ],
+  backgroundPattern: 'none',
+  cornerStyle: 'classic',
+  sealStyle: 'none',
   blockTransforms: {
     header: { x: 0, y: 0, rotation: 0, scale: 1 },
     title: { x: 0, y: 0, rotation: 0, scale: 1 },
@@ -189,6 +198,13 @@ export function normalizeCertificateTemplate(
     certNumberPrefix: typeof value.certNumberPrefix === 'string' ? value.certNumberPrefix.slice(0, 40) : '',
     certNumberStart: numberIn(value.certNumberStart, 0, 999999, 1),
     certNumberDigits: numberIn(value.certNumberDigits, 0, 8, 3),
+    backgroundPattern: oneOf(
+      value.backgroundPattern,
+      ['none', 'dots', 'grid', 'diagonal', 'floral', 'islamic', 'batik', 'rays', 'confetti'] as const,
+      'none'
+    ),
+    cornerStyle: oneOf(value.cornerStyle, ['none', 'classic', 'floral', 'geometric', 'islamic'] as const, 'classic'),
+    sealStyle: oneOf(value.sealStyle, ['none', 'gold', 'line'] as const, 'none'),
     titleText: textOr(value.titleText, DEFAULT_CERTIFICATE_TEMPLATE.titleText),
     subtitleText: textOr(value.subtitleText, DEFAULT_CERTIFICATE_TEMPLATE.subtitleText),
     bodyText: textOr(value.bodyText, DEFAULT_CERTIFICATE_TEMPLATE.bodyText, 600),
@@ -651,3 +667,242 @@ export function formatCertificateNumber(
   const valid = Number.isFinite(date.getTime());
   return `${num.padStart(Math.max(3, digits), '0')}/SMP45-3/${months[valid ? date.getMonth() : 0]}/${valid ? date.getFullYear() : new Date().getFullYear()}`;
 }
+
+
+// ---------------------------------------------------------------------------
+// Aset desain piagam: pola latar, ornamen sudut, emblem, tata letak, jenis dokumen.
+// Semua definisi data agar dapat ditambah tanpa mengubah alur editor.
+// ---------------------------------------------------------------------------
+
+export const CERT_PATTERNS: Array<{ id: CertPatternId; label: string }> = [
+  { id: 'none', label: 'Tanpa pola' },
+  { id: 'dots', label: 'Titik halus' },
+  { id: 'grid', label: 'Garis kotak' },
+  { id: 'diagonal', label: 'Garis diagonal' },
+  { id: 'floral', label: 'Floral' },
+  { id: 'islamic', label: 'Geometris islami' },
+  { id: 'batik', label: 'Batik' },
+  { id: 'rays', label: 'Sinar' },
+  { id: 'confetti', label: 'Konfeti' }
+];
+
+/** Warna hex dengan alfa tambahan (mis. #1e4fd6 + 0.16). */
+export function certColorWithAlpha(color: string, alpha: number): string {
+  const hex = color.trim();
+  if (/^#[0-9a-f]{6}$/i.test(hex)) {
+    const a = Math.round(Math.min(1, Math.max(0, alpha)) * 255)
+      .toString(16)
+      .padStart(2, '0');
+    return `${hex}${a}`;
+  }
+  return color;
+}
+
+export interface CertPatternStyle {
+  image: string;
+  size: string;
+}
+
+/** Gaya latar pola untuk CSS (background-image + background-size). */
+export function certPatternStyle(id: CertPatternId, color: string): CertPatternStyle | null {
+  const c = certColorWithAlpha(color, 0.16);
+  switch (id) {
+    case 'dots':
+      return { image: `radial-gradient(${c} 1px, transparent 1.2px)`, size: '7px 7px' };
+    case 'grid':
+      return {
+        image: `linear-gradient(${c} 0.5px, transparent 0.5px), linear-gradient(90deg, ${c} 0.5px, transparent 0.5px)`,
+        size: '10px 10px'
+      };
+    case 'diagonal':
+      return { image: `repeating-linear-gradient(45deg, ${c} 0 0.6px, transparent 0.6px 8px)`, size: 'auto' };
+    case 'floral':
+      return {
+        image: `radial-gradient(circle at 30% 30%, ${c} 1.4px, transparent 1.6px), radial-gradient(circle at 70% 70%, ${c} 1.4px, transparent 1.6px)`,
+        size: '18px 18px'
+      };
+    case 'islamic':
+      return {
+        image: `repeating-conic-gradient(from 45deg at 50% 50%, ${c} 0deg 12deg, transparent 12deg 24deg)`,
+        size: '22px 22px'
+      };
+    case 'batik':
+      return {
+        image: `radial-gradient(circle at 0 0, transparent 6px, ${c} 6.5px 7px, transparent 7.5px), radial-gradient(circle at 12px 12px, transparent 6px, ${c} 6.5px 7px, transparent 7.5px)`,
+        size: '24px 24px'
+      };
+    case 'rays':
+      return {
+        image: `repeating-conic-gradient(from 0deg at 50% 0%, ${c} 0deg 3deg, transparent 3deg 7deg)`,
+        size: 'auto'
+      };
+    case 'confetti':
+      return {
+        image: `radial-gradient(${c} 1.2px, transparent 1.4px), radial-gradient(${c} 1px, transparent 1.2px), radial-gradient(${c} 0.8px, transparent 1px)`,
+        size: '26px 22px, 17px 29px, 11px 13px'
+      };
+    default:
+      return null;
+  }
+}
+
+export const CERT_CORNERS: Array<{ id: CertCornerId; label: string; paths: string[] }> = [
+  { id: 'none', label: 'Tanpa ornamen', paths: [] },
+  {
+    id: 'classic',
+    label: 'Klasik',
+    paths: ['M2 34 C2 16 16 2 34 2', 'M7 34 C7 20 20 7 34 7', 'M12 30 C18 18 18 18 30 12']
+  },
+  {
+    id: 'floral',
+    label: 'Floral',
+    paths: ['M2 34 C10 22 12 10 34 2', 'M8 34 C14 26 20 20 34 8', 'M2 34 C14 30 30 14 34 2']
+  },
+  {
+    id: 'geometric',
+    label: 'Geometris',
+    paths: ['M2 34 V14 L14 2 H34', 'M6 34 V16 L16 6 H34', 'M2 24 H10 L24 10 V2']
+  },
+  {
+    id: 'islamic',
+    label: 'Islami',
+    paths: ['M2 34 C2 16 16 2 34 2', 'M12 34 C12 22 22 12 34 12', 'M2 24 L12 24 L24 12 L24 2']
+  }
+];
+
+export const CERT_SEALS: Array<{ id: CertSealId; label: string }> = [
+  { id: 'none', label: 'Tanpa emblem' },
+  { id: 'gold', label: 'Emblem emas (watermark)' },
+  { id: 'line', label: 'Emblem garis (watermark)' }
+];
+
+export interface CertLayoutSpec {
+  id: string;
+  label: string;
+  description: string;
+  transforms: Record<CertBlockId, CertBlockTransform>;
+}
+
+export const CERT_LAYOUTS: CertLayoutSpec[] = [
+  {
+    id: 'classic-centered',
+    label: 'Klasik terpusat',
+    description: 'Kop dan judul di tengah, tanda tangan di kanan.',
+    transforms: certBlockLayout()
+  },
+  {
+    id: 'royal-frame',
+    label: 'Royal berbingkai',
+    description: 'Judul lebih besar, nama menonjol.',
+    transforms: certBlockLayout({ title: { y: -2, scale: 1.08 }, name: { scale: 1.06 } })
+  },
+  {
+    id: 'modern-asymmetric',
+    label: 'Modern asimetris',
+    description: 'Kop bergeser kiri, isi bergeser kanan.',
+    transforms: certBlockLayout({
+      header: { x: -8 },
+      title: { x: 6, y: -3, scale: 1.05 },
+      body: { x: 6 },
+      signers: { x: 6 }
+    })
+  },
+  {
+    id: 'minimal-centered',
+    label: 'Minimal terpusat',
+    description: 'Ringkas dan seimbang.',
+    transforms: certBlockLayout({ title: { scale: 0.95 }, name: { scale: 0.95 }, body: { scale: 0.95 } })
+  },
+  {
+    id: 'islamic-arch',
+    label: 'Arsitektur islami',
+    description: 'Kop naik, judul dan isi lebih lapang.',
+    transforms: certBlockLayout({ header: { y: -4 }, title: { y: 2, scale: 1.05 }, body: { y: 2 } })
+  },
+  {
+    id: 'academic-medal',
+    label: 'Medali akademik',
+    description: 'Nama besar, penutup rapat ke bawah.',
+    transforms: certBlockLayout({ name: { scale: 1.1 }, body: { y: 2 }, signers: { y: 4 } })
+  }
+];
+
+export function certLayoutById(id: string): CertLayoutSpec {
+  return CERT_LAYOUTS.find((item) => item.id === id) ?? CERT_LAYOUTS[0];
+}
+
+export type CertDocCategory = 'penghargaan' | 'prestasi' | 'keanggotaan' | 'kegiatan' | 'beasiswa' | 'profesional';
+
+export const CERT_DOC_CATEGORIES: Array<{ id: CertDocCategory; label: string }> = [
+  { id: 'penghargaan', label: 'Piagam Penghargaan' },
+  { id: 'prestasi', label: 'Piagam Prestasi' },
+  { id: 'keanggotaan', label: 'Keanggotaan & Jabatan' },
+  { id: 'kegiatan', label: 'Sertifikat Kegiatan' },
+  { id: 'beasiswa', label: 'Sertifikat Beasiswa' },
+  { id: 'profesional', label: 'Profesional & Khusus' }
+];
+
+export interface CertDocType {
+  id: string;
+  label: string;
+  category: CertDocCategory;
+  title: string;
+  body: string;
+  presetId?: string;
+}
+
+const AWARD_BODY =
+  'Diberikan sebagai bentuk penghargaan dan apresiasi atas dedikasi, partisipasi, serta kontribusi yang telah diberikan.';
+
+export const CERT_DOC_TYPES: CertDocType[] = [
+  { id: 'penghargaan-umum', label: 'Penghargaan umum', category: 'penghargaan', title: 'PIAGAM PENGHARGAAN', body: AWARD_BODY, presetId: 'piagam-klasik-emas' },
+  { id: 'siswa-teladan', label: 'Siswa teladan', category: 'penghargaan', title: 'PIAGAM PENGHARGAAN', body: 'Diberikan sebagai penghargaan atas keteladanan, disiplin, dan sikap positif yang ditunjukkan selama mengikuti kegiatan sekolah.', presetId: 'penghargaan-elegan-hijau' },
+  { id: 'siswa-berprestasi', label: 'Siswa berprestasi', category: 'penghargaan', title: 'PIAGAM PENGHARGAAN', body: 'Diberikan sebagai apresiasi atas prestasi, semangat belajar, dan kontribusi yang membanggakan sekolah.', presetId: 'akademik-biru-emas' },
+  { id: 'dedikasi-guru', label: 'Dedikasi guru', category: 'penghargaan', title: 'PIAGAM APRESIASI', body: 'Diberikan sebagai penghargaan atas dedikasi, loyalitas, dan pengabdian yang telah diberikan dalam dunia pendidikan.', presetId: 'piagam-kerajaan-navy' },
+  { id: 'kontribusi-sekolah', label: 'Kontribusi sekolah', category: 'penghargaan', title: 'PIAGAM PENGHARGAAN', body: 'Diberikan atas kontribusi nyata dalam mendukung program dan kemajuan sekolah.', presetId: 'kegiatan-sekolah-navy' },
+
+  { id: 'juara-1', label: 'Juara 1', category: 'prestasi', title: 'SERTIFIKAT PRESTASI', body: 'Diberikan kepada yang bersangkutan atas prestasi dan pencapaian luar biasa sebagai Juara 1 dalam {achievement}.', presetId: 'akademik-biru-emas' },
+  { id: 'juara-umum', label: 'Juara umum', category: 'prestasi', title: 'SERTIFIKAT PRESTASI', body: 'Diberikan sebagai penghargaan atas pencapaian terbaik dan konsistensi prestasi yang telah diraih.', presetId: 'piagam-kerajaan-navy' },
+  { id: 'akademik', label: 'Prestasi akademik', category: 'prestasi', title: 'SERTIFIKAT PRESTASI AKADEMIK', body: 'Diberikan atas prestasi dan pencapaian luar biasa dalam bidang akademik sebagai {achievement}.', presetId: 'akademik-navy-cerah' },
+  { id: 'nonakademik', label: 'Prestasi nonakademik', category: 'prestasi', title: 'SERTIFIKAT PRESTASI', body: 'Diberikan sebagai penghargaan atas prestasi dan kemampuan yang telah ditunjukkan dalam bidang {achievement}.', presetId: 'nonakademik-oranye-ceria' },
+  { id: 'olimpiade', label: 'Olimpiade', category: 'prestasi', title: 'SERTIFIKAT OLIMPIADE', body: 'Diberikan atas keberhasilan mengikuti olimpiade {achievement} dengan capaian yang membanggakan.', presetId: 'akademik-teal' },
+  { id: 'olahraga', label: 'Kompetisi olahraga', category: 'prestasi', title: 'SERTIFIKAT PRESTASI OLAHRAGA', body: 'Diberikan atas prestasi dan sportivitas dalam kompetisi olahraga {achievement}.', presetId: 'nonakademik-hijau-limau' },
+  { id: 'seni', label: 'Seni & budaya', category: 'prestasi', title: 'SERTIFIKAT PRESTASI SENI', body: 'Diberikan atas prestasi dan kreativitas dalam bidang seni dan budaya {achievement}.', presetId: 'nonakademik-pink-lembut' },
+  { id: 'keagamaan', label: 'Prestasi keagamaan', category: 'prestasi', title: 'SERTIFIKAT PRESTASI KEAGAMAAN', body: 'Diberikan atas prestasi dalam kegiatan keagamaan {achievement}.', presetId: 'phbi-maulid' },
+  { id: 'teknologi', label: 'Teknologi & informatika', category: 'prestasi', title: 'SERTIFIKAT PRESTASI TEKNOLOGI', body: 'Diberikan atas prestasi dan inovasi dalam bidang teknologi dan informatika {achievement}.', presetId: 'akademik-ungu-muda' },
+
+  { id: 'ketua-osis', label: 'Ketua OSIS', category: 'keanggotaan', title: 'SERTIFIKAT', body: 'Diberikan sebagai bentuk pengakuan atas kepercayaan dan tanggung jawab yang telah diemban sebagai Ketua OSIS periode {achievement}.', presetId: 'osis-biru-tegas' },
+  { id: 'pengurus-osis', label: 'Pengurus OSIS', category: 'keanggotaan', title: 'SERTIFIKAT', body: 'Diberikan sebagai bentuk pengakuan atas kepercayaan dan tanggung jawab yang telah diemban sebagai pengurus OSIS periode {achievement}.', presetId: 'osis-merah-putih' },
+  { id: 'anggota-osis', label: 'Anggota OSIS', category: 'keanggotaan', title: 'SERTIFIKAT KEANGGOTAAN', body: 'Diberikan kepada yang bersangkutan sebagai anggota OSIS yang telah berpartisipasi dan berkontribusi dalam kegiatan organisasi.', presetId: 'peserta-bersih-biru' },
+  { id: 'dewan-penggalang', label: 'Dewan Penggalang', category: 'keanggotaan', title: 'SERTIFIKAT', body: 'Diberikan sebagai pengakuan atas peran serta dalam Dewan Penggalang periode {achievement}.', presetId: 'pramuka-coklat-hijau' },
+  { id: 'ketua-regu', label: 'Ketua regu', category: 'keanggotaan', title: 'SERTIFIKAT', body: 'Diberikan atas tanggung jawab sebagai ketua regu dalam kegiatan kepramukaan.', presetId: 'pramuka-coklat-hijau' },
+  { id: 'ekstrakurikuler', label: 'Pengurus ekstrakurikuler', category: 'keanggotaan', title: 'SERTIFIKAT', body: 'Diberikan atas peran sebagai pengurus ekstrakurikuler {achievement}.', presetId: 'organisasi-ungu-modern' },
+
+  { id: 'ldks', label: 'LDKS', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan kepada yang bersangkutan atas partisipasi dan keikutsertaannya sebagai peserta dalam kegiatan Latihan Dasar Kepemimpinan Siswa (LDKS).', presetId: 'ldks-kepemimpinan-emas' },
+  { id: 'orpram', label: 'ORPRAM', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas partisipasi dalam kegiatan Orientasi Pramuka (ORPRAM) yang telah dilaksanakan dengan baik.', presetId: 'pramuka-coklat-hijau' },
+  { id: 'phbi', label: 'PHBI', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas partisipasi dalam kegiatan Peringatan Hari Besar Islam {achievement}.', presetId: 'phbi-ramadhan' },
+  { id: 'phbn', label: 'PHBN', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas partisipasi dalam kegiatan Peringatan Hari Besar Nasional {achievement}.', presetId: 'phbn-kemerdekaan' },
+  { id: 'pondok-ramadhan', label: 'Pondok Ramadhan', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas partisipasi dalam kegiatan Pondok Ramadhan yang telah dilaksanakan dengan tertib.', presetId: 'phbi-maulid' },
+  { id: 'bakti-sosial', label: 'Bakti sosial', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas partisipasi dalam kegiatan bakti sosial sebagai wujud kepedulian kepada masyarakat.', presetId: 'kokurikuler-hijau' },
+  { id: 'class-meeting', label: 'Class meeting', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas partisipasi dalam kegiatan class meeting {achievement}.', presetId: 'nonakademik-sunset' },
+  { id: 'kokurikuler', label: 'Kokurikuler', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas partisipasi dalam kegiatan kokurikuler {achievement}.', presetId: 'kokurikuler-biru' },
+  { id: 'seminar', label: 'Seminar', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas partisipasi sebagai peserta dalam seminar {achievement}.', presetId: 'peserta-hangat' },
+  { id: 'workshop', label: 'Workshop', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas partisipasi aktif dalam workshop {achievement}.', presetId: 'peserta-alam' },
+  { id: 'pelatihan', label: 'Pelatihan', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas keberhasilan mengikuti pelatihan {achievement}.', presetId: 'akademik-hijau-segar' },
+  { id: 'lomba', label: 'Peserta lomba', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas partisipasi dalam lomba {achievement}.', presetId: 'nonakademik-biru-laut' },
+  { id: 'kunjungan', label: 'Kunjungan edukasi', category: 'kegiatan', title: 'SERTIFIKAT', body: 'Diberikan atas keikutsertaan dalam kunjungan edukasi {achievement}.', presetId: 'peserta-minimal' },
+
+  { id: 'beasiswa-prestasi', label: 'Beasiswa prestasi', category: 'beasiswa', title: 'SERTIFIKAT BEASISWA', body: 'Diberikan kepada yang bersangkutan sebagai penerima beasiswa prestasi atas prestasi, dedikasi, dan/atau kriteria yang telah ditetapkan.', presetId: 'beasiswa-emas-biru' },
+  { id: 'beasiswa-akademik', label: 'Beasiswa akademik', category: 'beasiswa', title: 'SERTIFIKAT BEASISWA', body: 'Diberikan sebagai penerima beasiswa akademik atas capaian belajar yang membanggakan.', presetId: 'beasiswa-hijau-harapan' },
+  { id: 'beasiswa-nonakademik', label: 'Beasiswa nonakademik', category: 'beasiswa', title: 'SERTIFIKAT BEASISWA', body: 'Diberikan sebagai penerima beasiswa nonakademik atas prestasi dan kontribusi di bidang {achievement}.', presetId: 'beasiswa-ungu-elegan' },
+  { id: 'beasiswa-bantuan', label: 'Bantuan pendidikan', category: 'beasiswa', title: 'SERTIFIKAT BEASISWA', body: 'Diberikan sebagai penerima bantuan pendidikan untuk mendukung kelancaran belajar.', presetId: 'beasiswa-cream-warm' },
+
+  { id: 'narasumber', label: 'Narasumber', category: 'profesional', title: 'SERTIFIKAT', body: 'Diberikan atas dedikasi sebagai narasumber dalam kegiatan {achievement}.', presetId: 'peserta-hangat' },
+  { id: 'pembimbing', label: 'Pembimbing', category: 'profesional', title: 'SERTIFIKAT', body: 'Diberikan atas peran sebagai pembimbing dalam kegiatan {achievement}.', presetId: 'peserta-alam' },
+  { id: 'pelatih', label: 'Pelatih', category: 'profesional', title: 'SERTIFIKAT', body: 'Diberikan atas peran sebagai pelatih dalam kegiatan {achievement}.', presetId: 'peserta-hangat' },
+  { id: 'juri', label: 'Juri', category: 'profesional', title: 'SERTIFIKAT', body: 'Diberikan atas peran sebagai juri dalam kegiatan {achievement}.', presetId: 'penghargaan-modern-ungu' },
+  { id: 'panitia', label: 'Panitia', category: 'profesional', title: 'SERTIFIKAT', body: 'Diberikan kepada yang bersangkutan atas dedikasi dan tanggung jawab sebagai panitia dalam penyelenggaraan kegiatan {achievement}.', presetId: 'kegiatan-sekolah-navy' },
+  { id: 'fasilitator', label: 'Fasilitator', category: 'profesional', title: 'SERTIFIKAT', body: 'Diberikan atas peran sebagai fasilitator dalam kegiatan {achievement}.', presetId: 'akademik-teal' },
+  { id: 'peserta-umum', label: 'Peserta', category: 'profesional', title: 'SERTIFIKAT', body: 'Diberikan kepada yang bersangkutan atas partisipasi dan keikutsertaannya sebagai peserta dalam kegiatan {achievement}.', presetId: 'peserta-bersih-biru' },
+  { id: 'penyelesaian-program', label: 'Penyelesaian program', category: 'profesional', title: 'SERTIFIKAT PENYELESAIAN', body: 'Diberikan atas keberhasilan menyelesaikan program {achievement} dengan baik.', presetId: 'akademik-putih-bersih' }
+];

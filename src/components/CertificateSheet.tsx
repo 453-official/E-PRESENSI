@@ -1,7 +1,9 @@
 import { QRCodeSVG } from 'qrcode.react';
 import {
+  CERT_CORNERS,
   CERT_FONTS,
   CERT_SIZES,
+  certPatternStyle,
   type CertBlockId,
   type CertificateSigner,
   type CertificateTemplate
@@ -78,6 +80,9 @@ export function CertificateSheet({
     ...template.extraLogos.map((logo) => ({ key: logo.id, src: logo.dataUrl, sizeMm: logo.sizeMm })),
     ...(template.showLogo && logoUrl ? [{ key: 'sekolah', src: logoUrl, sizeMm: template.logoSizeMm }] : [])
   ];
+
+  const patternStyle = certPatternStyle(template.backgroundPattern, template.borderColor);
+  const cornerPaths = CERT_CORNERS.find((item) => item.id === template.cornerStyle)?.paths ?? [];
 
   const bt = (id: CertBlockId) => template.blockTransforms[id];
   const blockStyle = (id: CertBlockId, origin: string) => ({
@@ -178,6 +183,47 @@ export function CertificateSheet({
         color: template.textColor
       }}
     >
+      {patternStyle && (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: patternStyle.image,
+            backgroundSize: patternStyle.size,
+            pointerEvents: 'none'
+          }}
+        />
+      )}
+
+      {template.sealStyle !== 'none' && (
+        <svg
+          aria-hidden
+          viewBox="0 0 100 100"
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: '45%',
+            width: '48mm',
+            height: '48mm',
+            transform: 'translate(-50%, -50%)',
+            color: template.borderColor,
+            opacity: template.sealStyle === 'gold' ? 0.14 : 0.09,
+            pointerEvents: 'none'
+          }}
+        >
+          <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          <circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" strokeWidth="0.7" strokeDasharray="2.5 2" />
+          <path
+            d="M50 20 L54.5 35 L70 35 L57.5 44.5 L62.5 59.5 L50 50 L37.5 59.5 L42.5 44.5 L30 35 L45.5 35 Z"
+            fill={template.sealStyle === 'gold' ? 'currentColor' : 'none'}
+            stroke="currentColor"
+            strokeWidth="1.2"
+            opacity="0.85"
+          />
+        </svg>
+      )}
+
       {template.borderStyle !== 'none' && (
         <>
           <div aria-hidden style={{ position: 'absolute', inset: '5mm', border: frameBorder, pointerEvents: 'none' }} />
@@ -195,6 +241,39 @@ export function CertificateSheet({
           )}
         </>
       )}
+
+      {cornerPaths.length > 0 &&
+        ([0, 90, 180, 270] as const).map((deg) => (
+          <svg
+            key={deg}
+            aria-hidden
+            viewBox="0 0 36 36"
+            style={{
+              position: 'absolute',
+              width: '16mm',
+              height: '16mm',
+              top: deg === 0 || deg === 90 ? '6.5mm' : undefined,
+              bottom: deg === 180 || deg === 270 ? '6.5mm' : undefined,
+              left: deg === 0 || deg === 270 ? '6.5mm' : undefined,
+              right: deg === 90 || deg === 180 ? '6.5mm' : undefined,
+              transform: `rotate(${deg}deg)`,
+              color: template.borderColor,
+              pointerEvents: 'none'
+            }}
+          >
+            {cornerPaths.map((d, index) => (
+              <path
+                key={index}
+                d={d}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={index === 0 ? 0.9 : 0.55}
+                strokeLinecap="round"
+                opacity={index === 0 ? 0.9 : 0.6}
+              />
+            ))}
+          </svg>
+        ))}
 
       <div
         style={{

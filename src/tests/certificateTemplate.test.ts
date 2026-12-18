@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   CERTIFICATE_PRESETS,
   CERTIFICATE_TEXT_PRESETS,
+  CERT_DOC_CATEGORIES,
+  CERT_DOC_TYPES,
+  CERT_LAYOUTS,
   CERT_PRESET_CATEGORIES,
   certBlockLayout,
+  certPatternStyle,
   certificatePresetPatch,
   normalizeCertificateTemplate
 } from '../lib/certificateTemplate';
@@ -29,6 +33,40 @@ describe('pustaka model sertifikat', () => {
         expect(Number.isFinite(block.scale)).toBe(true);
       }
     }
+  });
+
+  it('aset desain: pola, jenis dokumen, dan layout valid', () => {
+    expect(certPatternStyle('none', '#1e4fd6')).toBeNull();
+    expect(certPatternStyle('dots', '#1e4fd6')?.image).toContain('radial-gradient');
+    const docIds = CERT_DOC_TYPES.map((item) => item.id);
+    expect(new Set(docIds).size).toBe(docIds.length);
+    const categories = new Set(CERT_DOC_CATEGORIES.map((item) => item.id));
+    for (const item of CERT_DOC_TYPES) {
+      expect(categories.has(item.category)).toBe(true);
+      expect(item.title.trim().length).toBeGreaterThan(0);
+      expect(item.body.trim().length).toBeGreaterThan(10);
+      if (item.presetId) {
+        expect(CERTIFICATE_PRESETS.some((preset) => preset.id === item.presetId)).toBe(true);
+      }
+    }
+    for (const layout of CERT_LAYOUTS) {
+      expect(Object.keys(layout.transforms)).toHaveLength(7);
+    }
+  });
+
+  it('normalisasi menyimpan pola, ornamen sudut, dan emblem', () => {
+    const template = normalizeCertificateTemplate({
+      backgroundPattern: 'batik',
+      cornerStyle: 'islamic',
+      sealStyle: 'gold'
+    });
+    expect(template.backgroundPattern).toBe('batik');
+    expect(template.cornerStyle).toBe('islamic');
+    expect(template.sealStyle).toBe('gold');
+    const fallback = normalizeCertificateTemplate({ backgroundPattern: 'tidak-ada' as never });
+    expect(fallback.backgroundPattern).toBe('none');
+    expect(fallback.cornerStyle).toBe('classic');
+    expect(fallback.sealStyle).toBe('none');
   });
 
   it('contoh teks piagam tidak kosong', () => {
