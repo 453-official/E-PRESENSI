@@ -1183,6 +1183,19 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
 
               {designTab === 'bordir' && (
                 <div className="space-y-3">
+                  <Field label="Mode kop sekolah">
+                    <SelectInput
+                      value={template.kopMode}
+                      onChange={(event) =>
+                        commitUpdate({ kopMode: event.target.value as CertificateTemplate['kopMode'] })
+                      }
+                    >
+                      <option value="lengkap">Formal lengkap</option>
+                      <option value="sederhana">Sederhana</option>
+                      <option value="tanpa">Tanpa kop</option>
+                    </SelectInput>
+                  </Field>
+                  {numberRow('Margin cetak (mm)', template.marginMm, (v) => commitUpdate({ marginMm: clamp(v, 6, 30) }), 6, 30, 1)}
                   <Field label="Pola latar">
                     <SelectInput
                       value={template.backgroundPattern}
@@ -1342,6 +1355,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
               <CertificateSheet
                 template={template}
                 {...sample}
+                showGuides
                 elementHandlers={{ selectedId: selectedElement, onPointerDown: startElementDrag }}
               />
               {CERT_BLOCKS.map((block) => {

@@ -23,6 +23,10 @@ export interface CertificateSheetProps {
   achievement: string;
   certNumber: string;
   certDate: string;
+  foundationName?: string;
+  address?: string;
+  /** Panduan area aman untuk editor (tidak pernah tampil saat dicetak). */
+  showGuides?: boolean;
   /** Interaksi editor (opsional): memilih dan menggeser ornamen bebas. */
   elementHandlers?: {
     selectedId: string | null;
@@ -55,6 +59,9 @@ export function CertificateSheet({
   achievement,
   certNumber,
   certDate,
+  foundationName = '',
+  address = '',
+  showGuides = false,
   elementHandlers
 }: CertificateSheetProps) {
   const certSize = CERT_SIZES[template.sizeId] ?? CERT_SIZES['a4-landscape'];
@@ -118,6 +125,11 @@ export function CertificateSheet({
     ) : null;
   const nameNode = (
     <div style={{ textAlign: kop }}>
+      {template.kopMode === 'lengkap' && foundationName && (
+        <div style={{ fontSize: '12px', color: template.mutedTextColor, marginBottom: '0.6mm' }}>
+          {foundationName}
+        </div>
+      )}
       <div
         style={{
           fontSize: landscape ? '29px' : '25px',
@@ -130,6 +142,9 @@ export function CertificateSheet({
       >
         {fillText('{school}')}
       </div>
+      {template.kopMode === 'lengkap' && address && (
+        <div style={{ fontSize: '11px', color: template.mutedTextColor, marginTop: '0.6mm' }}>{address}</div>
+      )}
       <div
         aria-hidden
         style={{
@@ -144,8 +159,7 @@ export function CertificateSheet({
       />
     </div>
   );
-  const headerNode =
-    kop === 'center' ? (
+  const headerNode = template.kopMode === 'tanpa' ? null : kop === 'center' ? (
       <div
         data-obj="header"
         style={{
@@ -192,6 +206,18 @@ export function CertificateSheet({
         color: template.textColor
       }}
     >
+      {showGuides && (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: `${template.marginMm}mm`,
+            border: '0.3mm dashed rgba(37, 99, 235, 0.55)',
+            pointerEvents: 'none'
+          }}
+        />
+      )}
+
       {patternStyle && (
         <div
           aria-hidden
@@ -350,7 +376,9 @@ export function CertificateSheet({
           zIndex: 1,
           width: '100%',
           height: '100%',
-          padding: landscape ? '13mm 18mm' : '15mm 16mm',
+          padding: landscape
+            ? `${template.marginMm}mm ${template.marginMm + 5}mm`
+            : `${template.marginMm + 2}mm ${template.marginMm + 3}mm`,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',

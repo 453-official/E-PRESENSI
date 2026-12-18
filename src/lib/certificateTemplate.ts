@@ -30,6 +30,7 @@ export const CERT_SIZES: Record<CertSizeId, { label: string; widthMm: number; he
 };
 export type CertSignerMode = 'image' | 'qr' | 'script';
 export type CertKopLayout = 'center' | 'left' | 'right';
+export type CertKopMode = 'lengkap' | 'sederhana' | 'tanpa';
 export type CertBlockId = 'header' | 'title' | 'subtitle' | 'name' | 'body' | 'closing' | 'signers';
 
 export interface CertElement {
@@ -116,6 +117,8 @@ export interface CertificateTemplate {
   certNumberDigits?: number;
   backgroundPattern: CertPatternId;
   cornerStyle: CertCornerId;
+  marginMm: number;
+  kopMode: CertKopMode;
   sealStyle: CertSealId;
   borderDesign: CertBorderDesignId;
   elements: CertElement[];
@@ -161,6 +164,8 @@ export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplate = {
   ],
   backgroundPattern: 'none',
   cornerStyle: 'classic',
+  marginMm: 13,
+  kopMode: 'sederhana',
   sealStyle: 'none',
   borderDesign: 'none',
   elements: [],
@@ -226,6 +231,8 @@ export function normalizeCertificateTemplate(
     certNumberPrefix: typeof value.certNumberPrefix === 'string' ? value.certNumberPrefix.slice(0, 40) : '',
     certNumberStart: numberIn(value.certNumberStart, 0, 999999, 1),
     certNumberDigits: numberIn(value.certNumberDigits, 0, 8, 3),
+    marginMm: numberIn(value.marginMm, 6, 30, 13),
+    kopMode: oneOf(value.kopMode, ['lengkap', 'sederhana', 'tanpa'] as const, 'sederhana'),
     backgroundPattern: oneOf(
       value.backgroundPattern,
       ['none', 'dots', 'grid', 'diagonal', 'floral', 'islamic', 'batik', 'rays', 'confetti', 'waves', 'hexagon', 'crosshatch', 'scales', 'chevron', 'marble'] as const,

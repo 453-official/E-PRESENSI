@@ -151,7 +151,7 @@ export function CertificatesPage() {
     const achievements = await getStudentAchievements().catch(() => [] as StudentAchievementRow[]);
     return { students, classes, certificates, achievements };
   }, []);
-  const { schoolName, logoUrl } = useSchoolSettings();
+  const { schoolName, logoUrl, settings } = useSchoolSettings();
 
   const [template, setTemplate] = useState<CertificateTemplate>(loadCertificateTemplate);
   const templateRef = useRef(template);
@@ -568,7 +568,18 @@ export function CertificatesPage() {
   };
 
   const sheetProps: CertificateSheetProps | null = student
-    ? { template, schoolName, logoUrl, student, classNameLabel, achievement: achievementText, certNumber, certDate }
+    ? {
+        template,
+        schoolName,
+        logoUrl,
+        foundationName: settings?.foundation_name ?? '',
+        address: settings?.address ?? '',
+        student,
+        classNameLabel,
+        achievement: achievementText,
+        certNumber,
+        certDate
+      }
     : null;
 
   return (
@@ -967,6 +978,24 @@ export function CertificatesPage() {
                     ))}
                   </SelectInput>
                 </Field>
+                <Field label="Mode kop sekolah">
+                  <SelectInput
+                    value={template.kopMode}
+                    onChange={(event) => update({ kopMode: event.target.value as typeof template.kopMode })}
+                  >
+                    <option value="lengkap">Formal lengkap (yayasan, sekolah, alamat)</option>
+                    <option value="sederhana">Sederhana (logo & nama sekolah)</option>
+                    <option value="tanpa">Tanpa kop</option>
+                  </SelectInput>
+                </Field>
+                <NumberField
+                  label="Margin cetak"
+                  unit="mm"
+                  min={6}
+                  max={30}
+                  value={template.marginMm}
+                  onChange={(marginMm) => update({ marginMm })}
+                />
                 <Field label="Pola latar">
                   <SelectInput
                     value={template.backgroundPattern}

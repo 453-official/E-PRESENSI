@@ -109,6 +109,12 @@ describe('pustaka model sertifikat', () => {
     expect(fallback.backgroundPattern).toBe('none');
     expect(fallback.cornerStyle).toBe('classic');
     expect(fallback.sealStyle).toBe('none');
+    const print = normalizeCertificateTemplate({ marginMm: 20, kopMode: 'lengkap' });
+    expect(print.marginMm).toBe(20);
+    expect(print.kopMode).toBe('lengkap');
+    const printFallback = normalizeCertificateTemplate({ marginMm: 999, kopMode: 'tidak-ada' as never });
+    expect(printFallback.marginMm).toBe(30);
+    expect(printFallback.kopMode).toBe('sederhana');
   });
 
   it('contoh teks piagam tidak kosong', () => {
