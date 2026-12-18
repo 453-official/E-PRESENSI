@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   CERTIFICATE_PRESETS,
   CERTIFICATE_TEXT_PRESETS,
+  CERT_BORDER_DESIGNS,
   CERT_DOC_CATEGORIES,
   CERT_DOC_TYPES,
+  CERT_CORNERS,
+  CERT_PATTERNS,
   CERT_LAYOUTS,
   CERT_PRESET_CATEGORIES,
   certBlockLayout,
@@ -51,6 +54,22 @@ describe('pustaka model sertifikat', () => {
     }
     for (const layout of CERT_LAYOUTS) {
       expect(Object.keys(layout.transforms)).toHaveLength(7);
+    }
+    const patternIds = CERT_PATTERNS.map((item) => item.id);
+    expect(new Set(patternIds).size).toBe(patternIds.length);
+    expect(patternIds.length).toBeGreaterThanOrEqual(15);
+    const cornerIds = CERT_CORNERS.map((item) => item.id);
+    expect(new Set(cornerIds).size).toBe(cornerIds.length);
+    expect(cornerIds.length).toBeGreaterThanOrEqual(9);
+    const borderIds = CERT_BORDER_DESIGNS.map((item) => item.id);
+    expect(new Set(borderIds).size).toBe(borderIds.length);
+    for (const design of CERT_BORDER_DESIGNS) {
+      for (const layer of design.layers) {
+        expect(layer.insetMm).toBeGreaterThan(0);
+        expect(layer.widthMm).toBeGreaterThan(0);
+        expect(layer.opacity).toBeGreaterThan(0);
+        expect(layer.opacity).toBeLessThanOrEqual(1);
+      }
     }
   });
 

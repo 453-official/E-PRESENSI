@@ -6,9 +6,20 @@ export type CertBorderStyle = 'double' | 'single' | 'none';
 export type CertFontKey = 'serifElegan' | 'sansModern' | 'klasik' | 'tulisTangan';
 export type CertOrientation = 'landscape' | 'portrait';
 export type CertSizeId = 'a4-landscape' | 'a4-portrait' | 'f4-landscape' | 'f4-portrait' | 'a5-portrait';
-export type CertPatternId = 'none' | 'dots' | 'grid' | 'diagonal' | 'floral' | 'islamic' | 'batik' | 'rays' | 'confetti';
-export type CertCornerId = 'none' | 'classic' | 'floral' | 'geometric' | 'islamic';
+export type CertPatternId = 'none' | 'dots' | 'grid' | 'diagonal' | 'floral' | 'islamic' | 'batik' | 'rays' | 'confetti' | 'waves' | 'hexagon' | 'crosshatch' | 'scales' | 'chevron' | 'marble';
+export type CertCornerId = 'none' | 'classic' | 'floral' | 'geometric' | 'islamic' | 'baroque' | 'art-deco' | 'laurel' | 'modern';
 export type CertSealId = 'none' | 'gold' | 'line';
+export type CertBorderDesignId =
+  | 'none'
+  | 'royal-gold'
+  | 'victorian'
+  | 'triple-classic'
+  | 'islamic-arch'
+  | 'batik-edge'
+  | 'modern-corner'
+  | 'laurel-frame'
+  | 'double-gold'
+  | 'minimal-inner';
 
 export const CERT_SIZES: Record<CertSizeId, { label: string; widthMm: number; heightMm: number }> = {
   'a4-landscape': { label: 'A4 Lanskap · 297×210', widthMm: 297, heightMm: 210 },
@@ -93,6 +104,7 @@ export interface CertificateTemplate {
   backgroundPattern: CertPatternId;
   cornerStyle: CertCornerId;
   sealStyle: CertSealId;
+  borderDesign: CertBorderDesignId;
   blockTransforms: Record<CertBlockId, CertBlockTransform>;
 }
 
@@ -136,6 +148,7 @@ export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplate = {
   backgroundPattern: 'none',
   cornerStyle: 'classic',
   sealStyle: 'none',
+  borderDesign: 'none',
   blockTransforms: {
     header: { x: 0, y: 0, rotation: 0, scale: 1 },
     title: { x: 0, y: 0, rotation: 0, scale: 1 },
@@ -200,11 +213,31 @@ export function normalizeCertificateTemplate(
     certNumberDigits: numberIn(value.certNumberDigits, 0, 8, 3),
     backgroundPattern: oneOf(
       value.backgroundPattern,
-      ['none', 'dots', 'grid', 'diagonal', 'floral', 'islamic', 'batik', 'rays', 'confetti'] as const,
+      ['none', 'dots', 'grid', 'diagonal', 'floral', 'islamic', 'batik', 'rays', 'confetti', 'waves', 'hexagon', 'crosshatch', 'scales', 'chevron', 'marble'] as const,
       'none'
     ),
-    cornerStyle: oneOf(value.cornerStyle, ['none', 'classic', 'floral', 'geometric', 'islamic'] as const, 'classic'),
+    cornerStyle: oneOf(
+      value.cornerStyle,
+      ['none', 'classic', 'floral', 'geometric', 'islamic', 'baroque', 'art-deco', 'laurel', 'modern'] as const,
+      'classic'
+    ),
     sealStyle: oneOf(value.sealStyle, ['none', 'gold', 'line'] as const, 'none'),
+    borderDesign: oneOf(
+      value.borderDesign,
+      [
+        'none',
+        'royal-gold',
+        'victorian',
+        'triple-classic',
+        'islamic-arch',
+        'batik-edge',
+        'modern-corner',
+        'laurel-frame',
+        'double-gold',
+        'minimal-inner'
+      ] as const,
+      'none'
+    ),
     titleText: textOr(value.titleText, DEFAULT_CERTIFICATE_TEMPLATE.titleText),
     subtitleText: textOr(value.subtitleText, DEFAULT_CERTIFICATE_TEMPLATE.subtitleText),
     bodyText: textOr(value.bodyText, DEFAULT_CERTIFICATE_TEMPLATE.bodyText, 600),
@@ -683,7 +716,13 @@ export const CERT_PATTERNS: Array<{ id: CertPatternId; label: string }> = [
   { id: 'islamic', label: 'Geometris islami' },
   { id: 'batik', label: 'Batik' },
   { id: 'rays', label: 'Sinar' },
-  { id: 'confetti', label: 'Konfeti' }
+  { id: 'confetti', label: 'Konfeti' },
+  { id: 'waves', label: 'Gelombang' },
+  { id: 'hexagon', label: 'Heksagon' },
+  { id: 'crosshatch', label: 'Silang' },
+  { id: 'scales', label: 'Sisik' },
+  { id: 'chevron', label: 'Chevron' },
+  { id: 'marble', label: 'Marmer' }
 ];
 
 /** Warna hex dengan alfa tambahan (mis. #1e4fd6 + 0.16). */
@@ -741,6 +780,36 @@ export function certPatternStyle(id: CertPatternId, color: string): CertPatternS
         image: `radial-gradient(${c} 1.2px, transparent 1.4px), radial-gradient(${c} 1px, transparent 1.2px), radial-gradient(${c} 0.8px, transparent 1px)`,
         size: '26px 22px, 17px 29px, 11px 13px'
       };
+    case 'waves':
+      return {
+        image: `radial-gradient(circle at 50% 100%, transparent 6px, ${c} 6.5px 7px, transparent 7.5px)`,
+        size: '14px 7px'
+      };
+    case 'hexagon':
+      return {
+        image: `repeating-conic-gradient(from 0deg at 50% 50%, ${c} 0deg 30deg, transparent 30deg 60deg)`,
+        size: '18px 18px'
+      };
+    case 'crosshatch':
+      return {
+        image: `repeating-linear-gradient(45deg, ${c} 0 0.6px, transparent 0.6px 7px), repeating-linear-gradient(-45deg, ${c} 0 0.6px, transparent 0.6px 7px)`,
+        size: 'auto'
+      };
+    case 'scales':
+      return {
+        image: `radial-gradient(circle at 50% 0, transparent 7px, ${c} 7.5px 8px, transparent 8.5px)`,
+        size: '16px 8px'
+      };
+    case 'chevron':
+      return {
+        image: `repeating-linear-gradient(135deg, ${c} 0 0.8px, transparent 0.8px 6px), repeating-linear-gradient(45deg, ${c} 0 0.8px, transparent 0.8px 6px)`,
+        size: 'auto'
+      };
+    case 'marble':
+      return {
+        image: `radial-gradient(circle at 20% 30%, ${c} 0 8%, transparent 9%), radial-gradient(circle at 75% 65%, ${c} 0 6%, transparent 7%), radial-gradient(circle at 55% 20%, ${c} 0 4%, transparent 5%)`,
+        size: '120px 90px'
+      };
     default:
       return null;
   }
@@ -767,8 +836,119 @@ export const CERT_CORNERS: Array<{ id: CertCornerId; label: string; paths: strin
     id: 'islamic',
     label: 'Islami',
     paths: ['M2 34 C2 16 16 2 34 2', 'M12 34 C12 22 22 12 34 12', 'M2 24 L12 24 L24 12 L24 2']
+  },
+  {
+    id: 'baroque',
+    label: 'Barok',
+    paths: ['M2 34 C4 20 12 8 26 4 C18 12 14 20 14 30', 'M8 34 C10 24 16 14 28 10', 'M2 26 C8 24 12 20 14 14']
+  },
+  {
+    id: 'art-deco',
+    label: 'Art deco',
+    paths: ['M2 34 V18 H6 V10 H14 V6 H34', 'M6 34 V22 H10 V14 H18 V10 H34', 'M2 28 H10 L10 20 H18 L18 12']
+  },
+  {
+    id: 'laurel',
+    label: 'Laurel',
+    paths: ['M4 34 C4 20 18 6 34 6', 'M10 32 C12 22 20 14 30 12', 'M6 24 C10 22 14 18 16 14']
+  },
+  {
+    id: 'modern',
+    label: 'Modern',
+    paths: ['M2 34 V20 H20 V2 H34', 'M8 34 V26 H26 V8 H34']
   }
 ];
+
+export interface CertBorderLayer {
+  insetMm: number;
+  widthMm: number;
+  style: 'solid' | 'double' | 'dashed' | 'dotted';
+  tone: 'border' | 'gold' | 'muted';
+  opacity: number;
+}
+
+export interface CertBorderDesign {
+  id: CertBorderDesignId;
+  label: string;
+  layers: CertBorderLayer[];
+}
+
+/** Lapisan bingkai tambahan; bisa dikombinasikan dengan bingkai utama. */
+export const CERT_BORDER_DESIGNS: CertBorderDesign[] = [
+  { id: 'none', label: 'Tanpa bingkai tambahan', layers: [] },
+  {
+    id: 'royal-gold',
+    label: 'Royal emas',
+    layers: [
+      { insetMm: 9, widthMm: 1.1, style: 'double', tone: 'gold', opacity: 1 },
+      { insetMm: 12, widthMm: 0.3, style: 'solid', tone: 'gold', opacity: 0.8 }
+    ]
+  },
+  {
+    id: 'victorian',
+    label: 'Victoria',
+    layers: [
+      { insetMm: 8.5, widthMm: 0.7, style: 'dashed', tone: 'border', opacity: 0.85 },
+      { insetMm: 11, widthMm: 0.3, style: 'solid', tone: 'muted', opacity: 0.7 }
+    ]
+  },
+  {
+    id: 'triple-classic',
+    label: 'Tiga garis klasik',
+    layers: [
+      { insetMm: 8, widthMm: 0.9, style: 'solid', tone: 'border', opacity: 0.9 },
+      { insetMm: 10, widthMm: 0.4, style: 'solid', tone: 'border', opacity: 0.7 },
+      { insetMm: 12, widthMm: 0.9, style: 'solid', tone: 'border', opacity: 0.9 }
+    ]
+  },
+  {
+    id: 'islamic-arch',
+    label: 'Lengkung islami',
+    layers: [
+      { insetMm: 9, widthMm: 0.8, style: 'double', tone: 'gold', opacity: 0.9 },
+      { insetMm: 12, widthMm: 0.25, style: 'dotted', tone: 'border', opacity: 0.8 }
+    ]
+  },
+  {
+    id: 'batik-edge',
+    label: 'Tepi batik',
+    layers: [
+      { insetMm: 9, widthMm: 0.6, style: 'dotted', tone: 'border', opacity: 0.9 },
+      { insetMm: 11, widthMm: 0.3, style: 'solid', tone: 'gold', opacity: 0.8 },
+      { insetMm: 13, widthMm: 0.6, style: 'dotted', tone: 'border', opacity: 0.9 }
+    ]
+  },
+  {
+    id: 'modern-corner',
+    label: 'Modern',
+    layers: [{ insetMm: 9, widthMm: 0.5, style: 'solid', tone: 'border', opacity: 0.8 }]
+  },
+  {
+    id: 'laurel-frame',
+    label: 'Laurel',
+    layers: [
+      { insetMm: 9, widthMm: 0.9, style: 'double', tone: 'border', opacity: 0.9 },
+      { insetMm: 11.5, widthMm: 0.25, style: 'solid', tone: 'muted', opacity: 0.7 }
+    ]
+  },
+  {
+    id: 'double-gold',
+    label: 'Ganda emas',
+    layers: [
+      { insetMm: 9, widthMm: 1.4, style: 'double', tone: 'gold', opacity: 1 },
+      { insetMm: 12.5, widthMm: 0.3, style: 'solid', tone: 'gold', opacity: 0.9 }
+    ]
+  },
+  {
+    id: 'minimal-inner',
+    label: 'Minimal dalam',
+    layers: [{ insetMm: 10, widthMm: 0.3, style: 'solid', tone: 'muted', opacity: 0.7 }]
+  }
+];
+
+export function certBorderDesignLayers(id: CertBorderDesignId): CertBorderLayer[] {
+  return CERT_BORDER_DESIGNS.find((item) => item.id === id)?.layers ?? [];
+}
 
 export const CERT_SEALS: Array<{ id: CertSealId; label: string }> = [
   { id: 'none', label: 'Tanpa emblem' },

@@ -33,6 +33,7 @@ import { CertificateModelLibrary } from './CertificateModelLibrary';
 import { Button, Field, SelectInput, TextInput } from './ui';
 import {
   CERT_BLOCKS,
+  CERT_BORDER_DESIGNS,
   CERT_CORNERS,
   CERT_DOC_CATEGORIES,
   CERT_DOC_TYPES,
@@ -1067,6 +1068,18 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
                       <option value="double">Ganda</option>
                       <option value="single">Tunggal</option>
                       <option value="none">Tanpa bingkai</option>
+                    </SelectInput>
+                  </Field>
+                  <Field label="Bingkai tambahan">
+                    <SelectInput
+                      value={template.borderDesign}
+                      onChange={(event) =>
+                        commitUpdate({ borderDesign: event.target.value as CertificateTemplate['borderDesign'] })
+                      }
+                    >
+                      {CERT_BORDER_DESIGNS.map((item) => (
+                        <option key={item.id} value={item.id}>{item.label}</option>
+                      ))}
                     </SelectInput>
                   </Field>
                   <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-500">

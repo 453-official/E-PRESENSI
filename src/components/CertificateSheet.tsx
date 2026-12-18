@@ -3,6 +3,7 @@ import {
   CERT_CORNERS,
   CERT_FONTS,
   CERT_SIZES,
+  certBorderDesignLayers,
   certPatternStyle,
   type CertBlockId,
   type CertificateSigner,
@@ -241,6 +242,22 @@ export function CertificateSheet({
           )}
         </>
       )}
+
+      {certBorderDesignLayers(template.borderDesign).map((layer, index) => (
+        <div
+          key={`layer-${index}`}
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: `${layer.insetMm}mm`,
+            border: `${layer.widthMm}mm ${layer.style} ${
+              layer.tone === 'gold' ? '#d9a521' : layer.tone === 'muted' ? '#94a3b8' : template.borderColor
+            }`,
+            opacity: layer.opacity,
+            pointerEvents: 'none'
+          }}
+        />
+      ))}
 
       {cornerPaths.length > 0 &&
         ([0, 90, 180, 270] as const).map((deg) => (

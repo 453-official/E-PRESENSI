@@ -47,6 +47,7 @@ import type { CertificateRow, StudentAchievementRow } from '../../lib/types';
 import {
   CERTIFICATE_PRESETS,
   CERTIFICATE_TEXT_PRESETS,
+  CERT_BORDER_DESIGNS,
   CERT_CORNERS,
   CERT_FONTS,
   CERT_LAYOUTS,
@@ -813,6 +814,18 @@ export function CertificatesPage() {
                     <option value="double">Ganda</option>
                     <option value="single">Tunggal</option>
                     <option value="none">Tanpa bingkai</option>
+                  </SelectInput>
+                </Field>
+                <Field label="Bingkai tambahan" hint="Dikombinasikan dengan gaya bingkai di atas.">
+                  <SelectInput
+                    value={template.borderDesign}
+                    onChange={(event) =>
+                      update({ borderDesign: event.target.value as typeof template.borderDesign })
+                    }
+                  >
+                    {CERT_BORDER_DESIGNS.map((item) => (
+                      <option key={item.id} value={item.id}>{item.label}</option>
+                    ))}
                   </SelectInput>
                 </Field>
                 <Field label="Pola latar">
