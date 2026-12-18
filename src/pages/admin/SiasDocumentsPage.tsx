@@ -40,6 +40,7 @@ import { isSuperAdmin } from '../../lib/access';
 import {
   createDocCategory,
   createDocTemplate,
+  applySiasWorkflow,
   createSiasDocument,
   deleteDocCategory,
   deleteDocTemplate,
@@ -97,6 +98,7 @@ import { GUIDED_STEPS, fieldHelp, guidedProgress } from '../../lib/siasGuided';
 import {
   DOC_WORKFLOW_STATUSES,
   availableWorkflowActions,
+  canApplyWorkflowAction,
   nextWorkflowStatus,
   workflowStatusOf,
   type DocWorkflowAction
@@ -389,6 +391,11 @@ export function SiasDocumentsPage() {
   const canWrite = profile?.role === 'administrator';
   const actorName = profile?.full_name ?? profile?.email ?? 'Pengguna';
   const actorId = profile?.id ?? null;
+  const workflowSubject = {
+    role: profile?.role,
+    staff_category: profile?.staff_category,
+    is_super_admin: profile?.is_super_admin
+  };
 
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [categories, templates, documents, sequences, auditLogs, settings, students, teachers, staff] =
@@ -577,12 +584,7 @@ export function SiasDocumentsPage() {
     }
     if (action === 'reopen' && !window.confirm('Buka kembali dokumen yang sudah disetujui untuk diperiksa ulang?')) return;
     await runDocAction(async () => {
-      const updated = await updateSiasDocument(doc.id, {
-        workflow_status: next,
-        workflow_note: note,
-        workflow_actor: actorName,
-        workflow_updated_at: new Date().toISOString()
-      });
+      const updated = await applySiasWorkflow(doc.id, action, note);
       await logAudit(
         action === 'submit'
           ? 'submitted_review'
@@ -2206,8 +2208,11 @@ export function SiasDocumentsPage() {
                   )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {canWrite &&
-                    availableWorkflowActions(workflowStatusOf(detailDoc)).map((spec) => (
+                  {availableWorkflowActions(workflowStatusOf(detailDoc))
+                    .filter((spec) =>
+                      canApplyWorkflowAction(workflowSubject, workflowStatusOf(detailDoc), spec.action)
+                    )
+                    .map((spec) => (
                       <Button
                         key={spec.action}
                         variant={spec.action === 'approve' ? 'primary' : 'secondary'}

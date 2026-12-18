@@ -1394,6 +1394,20 @@ export async function resetDocSequence(categoryId: string, year: number): Promis
   if (error) throw new Error(errorMessage(error));
 }
 
+export async function applySiasWorkflow(
+  documentId: string,
+  action: string,
+  note = ''
+): Promise<import('./siasDocuments').SiasDocument> {
+  return unwrap<import('./siasDocuments').SiasDocument>(
+    requireSupabase().rpc('sias_apply_workflow', {
+      p_document_id: documentId,
+      p_action: action,
+      p_note: note
+    })
+  );
+}
+
 export async function getSiasDocuments(): Promise<import('./siasDocuments').SiasDocument[]> {
   return unwrap<import('./siasDocuments').SiasDocument[]>(
     requireSupabase().from('sias_documents').select('*').order('doc_date', { ascending: false }).limit(500)

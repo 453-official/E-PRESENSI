@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   availableWorkflowActions,
+  canApplyWorkflowAction,
   nextWorkflowStatus,
   workflowStatusOf
 } from '../lib/siasWorkflow';
@@ -19,6 +20,22 @@ describe('alur pemeriksaan dokumen', () => {
     expect(nextWorkflowStatus('draft', 'revision')).toBeNull();
     expect(nextWorkflowStatus('approved', 'approve')).toBeNull();
     expect(nextWorkflowStatus('submitted', 'submit')).toBeNull();
+  });
+
+  it('membatasi aksi alur sesuai peran akun', () => {
+    const kepala = { role: 'teacher', staff_category: 'kepala_sekolah' };
+    const tu = { role: 'teacher', staff_category: 'kepala_tu' };
+    const guru = { role: 'teacher', staff_category: 'guru' };
+    const admin = { role: 'administrator', staff_category: null };
+    expect(canApplyWorkflowAction(kepala, 'submitted', 'approve')).toBe(true);
+    expect(canApplyWorkflowAction(kepala, 'submitted', 'revision')).toBe(true);
+    expect(canApplyWorkflowAction(kepala, 'approved', 'reopen')).toBe(true);
+    expect(canApplyWorkflowAction(tu, 'submitted', 'approve')).toBe(false);
+    expect(canApplyWorkflowAction(tu, 'submitted', 'revision')).toBe(true);
+    expect(canApplyWorkflowAction(guru, 'draft', 'submit')).toBe(false);
+    expect(canApplyWorkflowAction(admin, 'draft', 'submit')).toBe(true);
+    expect(canApplyWorkflowAction(admin, 'approved', 'reopen')).toBe(true);
+    expect(canApplyWorkflowAction(kepala, 'draft', 'approve')).toBe(false);
   });
 
   it('menyusun tombol sesuai status dan membaca status aman', () => {

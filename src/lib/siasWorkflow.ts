@@ -38,6 +38,50 @@ export function nextWorkflowStatus(
   }
 }
 
+export interface WorkflowSubject {
+  role?: string | null;
+  staff_category?: string | null;
+  is_super_admin?: boolean | null;
+}
+
+const SUBMIT_CATEGORIES = new Set([
+  'admin',
+  'kepala_tu',
+  'operator',
+  'waka_kurikulum',
+  'waka_kesiswaan',
+  'wakil_kepala',
+  'kepala_sekolah',
+  'wali_kelas'
+]);
+const REVIEW_CATEGORIES = new Set(['kepala_sekolah', 'wakil_kepala', 'kepala_tu']);
+
+/**
+ * Apakah akun berwenang melakukan aksi alur pada status ini.
+ * Cermin dari aturan RPC sias_apply_workflow di database.
+ */
+export function canApplyWorkflowAction(
+  subject: WorkflowSubject,
+  current: DocWorkflowStatus,
+  action: DocWorkflowAction
+): boolean {
+  if (nextWorkflowStatus(current, action) === null) return false;
+  if (subject.role === 'administrator') return true;
+  const category = subject.staff_category ?? '';
+  switch (action) {
+    case 'submit':
+      return SUBMIT_CATEGORIES.has(category);
+    case 'approve':
+      return category === 'kepala_sekolah' || category === 'wakil_kepala';
+    case 'revision':
+      return REVIEW_CATEGORIES.has(category);
+    case 'reopen':
+      return category === 'kepala_sekolah';
+    default:
+      return false;
+  }
+}
+
 export interface WorkflowActionSpec {
   action: DocWorkflowAction;
   label: string;
