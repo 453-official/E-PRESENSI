@@ -1,9 +1,11 @@
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   CERT_CORNERS,
   CERT_FONTS,
   CERT_SIZES,
   certBorderDesignLayers,
+  certElementAsset,
   certPatternStyle,
   type CertBlockId,
   type CertificateSigner,
@@ -21,6 +23,11 @@ export interface CertificateSheetProps {
   achievement: string;
   certNumber: string;
   certDate: string;
+  /** Interaksi editor (opsional): memilih dan menggeser ornamen bebas. */
+  elementHandlers?: {
+    selectedId: string | null;
+    onPointerDown: (event: ReactPointerEvent<SVGSVGElement>, id: string) => void;
+  };
 }
 
 function signerQrValue(
@@ -47,7 +54,8 @@ export function CertificateSheet({
   classNameLabel,
   achievement,
   certNumber,
-  certDate
+  certDate,
+  elementHandlers
 }: CertificateSheetProps) {
   const certSize = CERT_SIZES[template.sizeId] ?? CERT_SIZES['a4-landscape'];
   const widthMm = certSize.widthMm;
@@ -291,6 +299,49 @@ export function CertificateSheet({
             ))}
           </svg>
         ))}
+
+      {(template.elements ?? []).map((element, index) => {
+        const asset = certElementAsset(element.assetId);
+        if (!asset) return null;
+        const isSelected = elementHandlers?.selectedId === element.id;
+        return (
+          <svg
+            key={element.id}
+            aria-hidden
+            viewBox={asset.viewBox}
+            style={{
+              position: 'absolute',
+              left: '50%',
+              top: '50%',
+              width: `${element.sizeMm}mm`,
+              height: `${element.sizeMm}mm`,
+              transform: `translate(-50%, -50%) translate(${element.x}mm, ${element.y}mm) rotate(${element.rotation}deg)`,
+              color: element.color || template.borderColor,
+              opacity: element.opacity,
+              zIndex: index,
+              pointerEvents: elementHandlers && !element.locked ? 'auto' : 'none',
+              cursor: elementHandlers ? (element.locked ? 'default' : 'move') : undefined,
+              outline: isSelected ? '2px dashed #2563eb' : undefined,
+              outlineOffset: '2px',
+              touchAction: 'none'
+            }}
+            onPointerDown={elementHandlers ? (event) => elementHandlers.onPointerDown(event, element.id) : undefined}
+          >
+            {asset.paths.map((d, pathIndex) => (
+              <path
+                key={pathIndex}
+                d={d}
+                fill="currentColor"
+                fillOpacity={0.14}
+                stroke="currentColor"
+                strokeWidth={2.4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ))}
+          </svg>
+        );
+      })}
 
       <div
         style={{

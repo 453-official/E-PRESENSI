@@ -32,6 +32,19 @@ export type CertSignerMode = 'image' | 'qr' | 'script';
 export type CertKopLayout = 'center' | 'left' | 'right';
 export type CertBlockId = 'header' | 'title' | 'subtitle' | 'name' | 'body' | 'closing' | 'signers';
 
+export interface CertElement {
+  id: string;
+  assetId: string;
+  x: number;
+  y: number;
+  sizeMm: number;
+  rotation: number;
+  /** Kosong berarti mengikuti warna bingkai template. */
+  color: string;
+  opacity: number;
+  locked: boolean;
+}
+
 export interface CertBlockTransform {
   x: number;
   y: number;
@@ -105,6 +118,7 @@ export interface CertificateTemplate {
   cornerStyle: CertCornerId;
   sealStyle: CertSealId;
   borderDesign: CertBorderDesignId;
+  elements: CertElement[];
   blockTransforms: Record<CertBlockId, CertBlockTransform>;
 }
 
@@ -149,6 +163,7 @@ export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplate = {
   cornerStyle: 'classic',
   sealStyle: 'none',
   borderDesign: 'none',
+  elements: [],
   blockTransforms: {
     header: { x: 0, y: 0, rotation: 0, scale: 1 },
     title: { x: 0, y: 0, rotation: 0, scale: 1 },
@@ -260,6 +275,23 @@ export function normalizeCertificateTemplate(
     headingColor: colorOr(value.headingColor, DEFAULT_CERTIFICATE_TEMPLATE.headingColor),
     extraLogos,
     signers: finalSigners,
+    elements: (Array.isArray(value.elements) ? value.elements : [])
+      .slice(0, 40)
+      .map((element, index) => ({
+        id: typeof element?.id === 'string' && element.id ? element.id.slice(0, 60) : `el-${index}`,
+        assetId:
+          typeof element?.assetId === 'string' && CERT_ELEMENT_ASSETS.some((item) => item.id === element.assetId)
+            ? element.assetId
+            : '',
+        x: numberIn(element?.x, -200, 200, 0),
+        y: numberIn(element?.y, -200, 200, 0),
+        sizeMm: numberIn(element?.sizeMm, 4, 150, 24),
+        rotation: numberIn(element?.rotation, -180, 180, 0),
+        color: colorOr(element?.color, ''),
+        opacity: numberIn(element?.opacity, 0.05, 1, 1),
+        locked: element?.locked === true
+      }))
+      .filter((element) => element.assetId.length > 0),
     blockTransforms: (() => {
       const raw = (value.blockTransforms ?? {}) as Partial<Record<CertBlockId, Partial<CertBlockTransform>>>;
       const result = {} as Record<CertBlockId, CertBlockTransform>;
@@ -1086,3 +1118,48 @@ export const CERT_DOC_TYPES: CertDocType[] = [
   { id: 'peserta-umum', label: 'Peserta', category: 'profesional', title: 'SERTIFIKAT', body: 'Diberikan kepada yang bersangkutan atas partisipasi dan keikutsertaannya sebagai peserta dalam kegiatan {achievement}.', presetId: 'peserta-bersih-biru' },
   { id: 'penyelesaian-program', label: 'Penyelesaian program', category: 'profesional', title: 'SERTIFIKAT PENYELESAIAN', body: 'Diberikan atas keberhasilan menyelesaikan program {achievement} dengan baik.', presetId: 'akademik-putih-bersih' }
 ];
+
+
+// ---------------------------------------------------------------------------
+// Pustaka ornamen bebas (SVG) yang dapat ditambah, digeser, diputar, dan ditumpuk.
+// ---------------------------------------------------------------------------
+
+export interface CertElementAsset {
+  id: string;
+  label: string;
+  category: 'ornamen' | 'flourish' | 'floral' | 'medali' | 'islami' | 'pendidikan' | 'pramuka' | 'nasional';
+  viewBox: string;
+  paths: string[];
+}
+
+export const CERT_ELEMENT_ASSETS: CertElementAsset[] = [
+  { id: 'bintang', label: 'Bintang', category: 'ornamen', viewBox: '0 0 100 100', paths: ['M50 4 L61 36 L95 36 L67 57 L78 90 L50 70 L22 90 L33 57 L5 36 L39 36 Z'] },
+  { id: 'bintang-kecil', label: 'Bintang kecil', category: 'ornamen', viewBox: '0 0 100 100', paths: ['M50 15 L58 38 L82 38 L62 52 L70 76 L50 62 L30 76 L38 52 L18 38 L42 38 Z'] },
+  { id: 'bintang-empat', label: 'Bintang empat', category: 'ornamen', viewBox: '0 0 100 100', paths: ['M50 5 L58 42 L95 50 L58 58 L50 95 L42 58 L5 50 L42 42 Z'] },
+  { id: 'pemisah-berlian', label: 'Pemisah berlian', category: 'flourish', viewBox: '0 0 100 100', paths: ['M8 50 H38', 'M62 50 H92', 'M50 40 L60 50 L50 60 L40 50 Z'] },
+  { id: 'garis-ganda', label: 'Garis ganda', category: 'flourish', viewBox: '0 0 100 100', paths: ['M8 47 H92', 'M8 53 H92'] },
+  { id: 'flourish', label: 'Flourish', category: 'flourish', viewBox: '0 0 100 100', paths: ['M8 72 C28 40 62 38 52 58 C46 70 30 70 28 58 C26 46 42 42 56 48 C72 54 82 42 92 28'] },
+  { id: 'sulur', label: 'Sulur daun', category: 'flourish', viewBox: '0 0 100 100', paths: ['M10 85 C30 70 45 45 50 12', 'M35 60 C24 58 18 48 20 38 C32 40 38 50 35 60 Z', 'M45 38 C38 30 38 18 46 12 C54 20 52 32 45 38 Z'] },
+  { id: 'daun', label: 'Daun', category: 'floral', viewBox: '0 0 100 100', paths: ['M50 92 C18 70 18 28 50 8 C82 28 82 70 50 92 Z', 'M50 92 V8'] },
+  { id: 'bunga', label: 'Bunga', category: 'floral', viewBox: '0 0 100 100', paths: ['M50 50 C32 32 32 12 50 12 C68 12 68 32 50 50', 'M50 50 C68 32 88 32 88 50 C88 68 68 68 50 50', 'M50 50 C68 68 68 88 50 88 C32 88 32 68 50 50', 'M50 50 C32 68 12 68 12 50 C12 32 32 32 50 50', 'M50 44 A6 6 0 1 1 49.9 44'] },
+  { id: 'laurel', label: 'Laurel', category: 'floral', viewBox: '0 0 100 100', paths: ['M50 95 C18 78 10 45 28 8', 'M50 95 C82 78 90 45 72 8', 'M30 70 C18 62 14 48 18 34', 'M70 70 C82 62 86 48 82 34', 'M38 48 C28 40 26 26 32 14', 'M62 48 C72 40 74 26 68 14'] },
+  { id: 'medali', label: 'Medali', category: 'medali', viewBox: '0 0 100 100', paths: ['M50 92 A24 24 0 1 1 49.9 92', 'M42 70 L26 10 L46 18', 'M58 70 L74 10 L54 18'] },
+  { id: 'piala', label: 'Piala', category: 'medali', viewBox: '0 0 100 100', paths: ['M28 12 H72 V34 C72 54 62 64 50 64 C38 64 28 54 28 34 Z', 'M40 64 V78 H60 V64', 'M24 78 H76 V90 H24 Z', 'M18 18 H28', 'M72 18 H82'] },
+  { id: 'segel', label: 'Segel', category: 'medali', viewBox: '0 0 100 100', paths: ['M50 8 A42 42 0 1 1 49.9 8', 'M50 20 A30 30 0 1 1 49.9 20', 'M50 30 L56 44 L70 44 L59 53 L63 68 L50 59 L37 68 L41 53 L30 44 L44 44 Z'] },
+  { id: 'kitab', label: 'Kitab', category: 'pendidikan', viewBox: '0 0 100 100', paths: ['M50 25 C38 18 22 18 12 22 V78 C22 74 38 74 50 81 C62 74 78 74 88 78 V22 C78 18 62 18 50 25 Z', 'M50 25 V81'] },
+  { id: 'buku-terbuka', label: 'Buku terbuka', category: 'pendidikan', viewBox: '0 0 100 100', paths: ['M10 28 C28 22 42 24 50 32 C58 24 72 22 90 28 V76 C72 70 58 72 50 80 C42 72 28 70 10 76 Z', 'M50 32 V80'] },
+  { id: 'topi-toga', label: 'Topi toga', category: 'pendidikan', viewBox: '0 0 100 100', paths: ['M50 22 L96 42 L50 62 L4 42 Z', 'M24 50 V68 C24 76 36 84 50 84 C64 84 76 76 76 68 V50'] },
+  { id: 'masjid', label: 'Masjid', category: 'islami', viewBox: '0 0 100 100', paths: ['M50 12 C42 26 30 28 30 42 V68 H70 V42 C70 28 58 26 50 12', 'M22 68 H78 V84 H22 Z', 'M50 2 V10', 'M38 84 V72 A12 12 0 0 1 62 72 V84'] },
+  { id: 'bulan-bintang', label: 'Bulan & bintang', category: 'islami', viewBox: '0 0 100 100', paths: ['M62 18 A34 34 0 1 0 62 82 A27 27 0 1 1 62 18 Z', 'M72 30 L76 40 L86 40 L78 46 L81 56 L72 50 L63 56 L66 46 L58 40 L68 40 Z'] },
+  { id: 'arabesque', label: 'Arabesque', category: 'islami', viewBox: '0 0 100 100', paths: ['M50 5 C70 20 70 30 50 50 C30 70 30 80 50 95', 'M5 50 C20 30 30 30 50 50 C70 70 80 70 95 50', 'M50 28 A22 22 0 1 1 49.9 28'] },
+  { id: 'kompas-pramuka', label: 'Kompas pramuka', category: 'pramuka', viewBox: '0 0 100 100', paths: ['M50 5 L60 40 L95 50 L60 60 L50 95 L40 60 L5 50 L40 40 Z', 'M50 30 L54 46 L70 50 L54 54 L50 70 L46 54 L30 50 L46 46 Z'] },
+  { id: 'tenda-pramuka', label: 'Tenda pramuka', category: 'pramuka', viewBox: '0 0 100 100', paths: ['M50 12 L92 84 H8 Z', 'M50 12 V84', 'M32 84 L50 40 L68 84'] },
+  { id: 'garuda-sederhana', label: 'Sayap nasional', category: 'nasional', viewBox: '0 0 100 100', paths: ['M50 20 C38 28 20 30 8 24 C18 40 32 46 50 44 C68 46 82 40 92 24 C80 30 62 28 50 20 Z', 'M50 44 V70', 'M36 70 H64', 'M50 70 L40 90 H60 Z'] },
+  { id: 'bendera', label: 'Bendera', category: 'nasional', viewBox: '0 0 100 100', paths: ['M22 10 V92', 'M22 12 H86 V50 H22 Z', 'M22 12 H86 V31 H22 Z'] },
+  { id: 'mahkota', label: 'Mahkota', category: 'ornamen', viewBox: '0 0 100 100', paths: ['M18 72 L12 30 L32 46 L50 18 L68 46 L88 30 L82 72 Z', 'M18 80 H82'] },
+  { id: 'tanda-centang', label: 'Tanda centang', category: 'ornamen', viewBox: '0 0 100 100', paths: ['M18 54 L40 78 L84 22'] }
+];
+
+export function certElementAsset(id: string): CertElementAsset | undefined {
+  return CERT_ELEMENT_ASSETS.find((item) => item.id === id);
+}

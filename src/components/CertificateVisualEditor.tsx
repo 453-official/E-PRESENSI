@@ -35,6 +35,7 @@ import {
   CERT_BLOCKS,
   CERT_BORDER_DESIGNS,
   CERT_CORNERS,
+  CERT_ELEMENT_ASSETS,
   CERT_DOC_CATEGORIES,
   CERT_DOC_TYPES,
   CERT_LAYOUTS,
@@ -43,7 +44,9 @@ import {
   CERTIFICATE_PRESETS,
   CERT_SIZES,
   certificatePresetPatch,
+  certElementAsset,
   type CertBlockId,
+  type CertElement,
   type CertDocCategory,
   normalizeCertificateTemplate,
   type CertificateTemplate
@@ -102,6 +105,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [selected, setSelected] = useState<CertBlockId | null>(null);
+  const [selectedElement, setSelectedElement] = useState<string | null>(null);
   const [tab, setTab] = useState<'properti' | 'blok'>('properti');
   const [showGrid, setShowGrid] = useState(true);
   const [snapOn, setSnapOn] = useState(true);
@@ -169,6 +173,15 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
   const pinchRef = useRef<null | { dist: number; zoom: number; worldX: number; worldY: number }>(null);
   const panDragRef = useRef<null | { startX: number; startY: number; origX: number; origY: number }>(null);
   const dragRef = useRef<DragState | null>(null);
+  const elementDragRef = useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    snapshot: string;
+    committed: boolean;
+  } | null>(null);
   const historyAnchorRef = useRef<string | null>(null);
   const firstRenderRef = useRef(true);
 
@@ -199,6 +212,59 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
     }),
     [template.blockTransforms]
   );
+
+  const patchElement = useCallback(
+    (id: string, patch: Partial<CertElement>) => ({
+      elements: template.elements.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    }),
+    [template.elements]
+  );
+
+  const addElement = (assetId: string) => {
+    const id = `el-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const next: CertElement = {
+      id,
+      assetId,
+      x: 0,
+      y: 0,
+      sizeMm: 24,
+      rotation: 0,
+      color: '',
+      opacity: 1,
+      locked: false
+    };
+    commitUpdate({ elements: [...template.elements, next] });
+    setSelectedElement(id);
+    setSelected(null);
+    setTab('properti');
+  };
+
+  const removeElement = (id: string) => {
+    if (selectedElement === id) setSelectedElement(null);
+    commitUpdate({ elements: template.elements.filter((item) => item.id !== id) });
+  };
+
+  const moveElement = (id: string, direction: 1 | -1) => {
+    const list = [...template.elements];
+    const index = list.findIndex((item) => item.id === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    commitUpdate({ elements: list });
+  };
+
+  const duplicateElement = (id: string) => {
+    const source = template.elements.find((item) => item.id === id);
+    if (!source) return;
+    const copy: CertElement = {
+      ...source,
+      id: `el-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      x: source.x + 6,
+      y: source.y + 6
+    };
+    commitUpdate({ elements: [...template.elements, copy] });
+    setSelectedElement(copy.id);
+  };
 
   const anchorHistory = useCallback(() => {
     historyAnchorRef.current = JSON.stringify(template);
@@ -364,6 +430,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
     if (locked.includes(id)) return;
     event.stopPropagation();
     setSelected(id);
+    setSelectedElement(null);
     const block = template.blockTransforms[id];
     const rect = rects[id];
     const vpRect = viewportRef.current?.getBoundingClientRect();
@@ -421,6 +488,44 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
     );
   };
 
+  const startElementDrag = (event: ReactPointerEvent, id: string) => {
+    const element = template.elements.find((item) => item.id === id);
+    if (!element || element.locked) return;
+    event.stopPropagation();
+    setSelectedElement(id);
+    setSelected(null);
+    setTab('properti');
+    elementDragRef.current = {
+      id,
+      startX: event.clientX,
+      startY: event.clientY,
+      origX: element.x,
+      origY: element.y,
+      snapshot: JSON.stringify(template),
+      committed: false
+    };
+  };
+
+  const applyElementDragMove = (event: ReactPointerEvent) => {
+    const drag = elementDragRef.current;
+    if (!drag) return;
+    const overdue =
+      Math.abs(event.clientX - drag.startX) > 2 || Math.abs(event.clientY - drag.startY) > 2;
+    if (!overdue) return;
+    if (!drag.committed) {
+      drag.committed = true;
+      pushPast(drag.snapshot);
+    }
+    const dxMm = (event.clientX - drag.startX) / zoom / BASE;
+    const dyMm = (event.clientY - drag.startY) / zoom / BASE;
+    update(
+      patchElement(drag.id, {
+        x: clamp(snapMm(drag.origX + dxMm), -200, 200),
+        y: clamp(snapMm(drag.origY + dyMm), -200, 200)
+      })
+    );
+  };
+
   const onViewportPointerDownCapture = (event: ReactPointerEvent) => {
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     try {
@@ -469,6 +574,10 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
       });
       return;
     }
+    if (elementDragRef.current) {
+      applyElementDragMove(event);
+      return;
+    }
     if (dragRef.current) {
       applyDragMove(event);
       return;
@@ -485,6 +594,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
     pointersRef.current.delete(event.pointerId);
     if (pointersRef.current.size < 2) pinchRef.current = null;
     dragRef.current = null;
+    elementDragRef.current = null;
     panDragRef.current = null;
   };
 
@@ -672,6 +782,7 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
               type="button"
               onClick={() => {
                 setSelected(block.id);
+                setSelectedElement(null);
                 setTab('properti');
               }}
               className="min-w-0 flex-1 truncate text-left text-xs font-semibold"
@@ -776,6 +887,58 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
       items: [{ label: 'Panduan shortcut', onClick: () => setCertHelpOpen(true) }]
     }
   ];
+
+  const renderElementProps = () => {
+    const element = template.elements.find((item) => item.id === selectedElement);
+    if (!element) return null;
+    const index = template.elements.findIndex((item) => item.id === element.id);
+    return (
+      <div className="space-y-3">
+        {numberRow('Ukuran (mm)', element.sizeMm, (v) => commitUpdate(patchElement(element.id, { sizeMm: clamp(v, 4, 150) })), 4, 150, 1)}
+        {numberRow('Rotasi (°)', element.rotation, (v) => commitUpdate(patchElement(element.id, { rotation: normalizeAngle(v) })), -180, 180, 5)}
+        {numberRow('Geser X (mm)', element.x, (v) => commitUpdate(patchElement(element.id, { x: clamp(v, -200, 200) })), -200, 200, 0.5)}
+        {numberRow('Geser Y (mm)', element.y, (v) => commitUpdate(patchElement(element.id, { y: clamp(v, -200, 200) })), -200, 200, 0.5)}
+        {numberRow('Transparansi (%)', Math.round(element.opacity * 100), (v) => commitUpdate(patchElement(element.id, { opacity: clamp(v / 100, 0.05, 1) })), 5, 100, 5)}
+        <Field label="Warna ornamen" hint="Kosongkan agar mengikuti warna bingkai piagam.">
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              value={element.color || template.borderColor}
+              onChange={(event) => commitUpdate(patchElement(element.id, { color: event.target.value }))}
+              className="h-9 w-14 rounded-lg border border-slate-300"
+              aria-label="Warna ornamen"
+            />
+            {element.color && (
+              <button
+                type="button"
+                className="text-xs font-medium text-slate-500 underline"
+                onClick={() => commitUpdate(patchElement(element.id, { color: '' }))}
+              >
+                Ikuti bingkai
+              </button>
+            )}
+          </div>
+        </Field>
+        <div className="flex flex-wrap gap-1.5">
+          <Button variant="secondary" onClick={() => moveElement(element.id, 1)} disabled={index >= template.elements.length - 1}>
+            Maju
+          </Button>
+          <Button variant="secondary" onClick={() => moveElement(element.id, -1)} disabled={index <= 0}>
+            Mundur
+          </Button>
+          <Button variant="secondary" onClick={() => duplicateElement(element.id)}>Duplikat</Button>
+          <Button variant="secondary" onClick={() => commitUpdate(patchElement(element.id, { locked: !element.locked }))}>
+            {element.locked ? 'Buka kunci' : 'Kunci'}
+          </Button>
+          <Button variant="secondary" className="text-rose-700" onClick={() => removeElement(element.id)}>Hapus</Button>
+        </div>
+        <p className="text-[11px] text-slate-500">
+          Seret ornamen di kanvas untuk memindahkan. Urutan daftar menentukan tumpukan: item paling bawah daftar
+          tampil paling belakang.
+        </p>
+      </div>
+    );
+  };
 
   return (
     <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col bg-brand-950 text-white">
@@ -1176,7 +1339,11 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
             }}
           >
             <div ref={measureRef} className="relative" style={{ width: cardW, height: cardH }}>
-              <CertificateSheet template={template} {...sample} />
+              <CertificateSheet
+                template={template}
+                {...sample}
+                elementHandlers={{ selectedId: selectedElement, onPointerDown: startElementDrag }}
+              />
               {CERT_BLOCKS.map((block) => {
                 const rect = rects[block.id];
                 if (!rect) return null;
@@ -1317,6 +1484,79 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
         >
           <p className="font-heading text-sm font-bold">Blok Piagam</p>
           {blocksContent}
+          <div className="mt-3 border-t border-slate-200 pt-3">
+            <p className="font-heading text-sm font-bold">Ornamen</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">Ketuk untuk menambah, lalu geser di kanvas.</p>
+            <div className="mt-2 grid max-h-44 grid-cols-4 gap-1.5 overflow-y-auto pr-1">
+              {CERT_ELEMENT_ASSETS.map((asset) => (
+                <button
+                  key={asset.id}
+                  type="button"
+                  title={asset.label}
+                  aria-label={`Tambah ${asset.label}`}
+                  onClick={() => addElement(asset.id)}
+                  className="grid aspect-square place-items-center rounded-xl border border-slate-200 bg-white p-1.5 text-slate-700 transition hover:border-brand-300 hover:bg-brand-50"
+                >
+                  <svg viewBox={asset.viewBox} className="h-full w-full" aria-hidden>
+                    {asset.paths.map((d, index) => (
+                      <path
+                        key={index}
+                        d={d}
+                        fill="currentColor"
+                        fillOpacity={0.14}
+                        stroke="currentColor"
+                        strokeWidth={3}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    ))}
+                  </svg>
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 space-y-1">
+              {template.elements.length === 0 ? (
+                <p className="text-[11px] text-slate-500">Belum ada ornamen.</p>
+              ) : (
+                [...template.elements].reverse().map((element) => (
+                  <div
+                    key={element.id}
+                    className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs ${
+                      selectedElement === element.id ? 'bg-brand-600 text-white' : 'bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 truncate text-left font-semibold"
+                      onClick={() => {
+                        setSelectedElement(element.id);
+                        setSelected(null);
+                        setTab('properti');
+                      }}
+                    >
+                      {certElementAsset(element.assetId)?.label ?? 'Ornamen'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={element.locked ? 'Buka kunci' : 'Kunci'}
+                      onClick={() => commitUpdate(patchElement(element.id, { locked: !element.locked }))}
+                      className="rounded p-0.5 hover:bg-white/20"
+                    >
+                      {element.locked ? <Lock className="h-3 w-3" /> : <LockOpen className="h-3 w-3" />}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Hapus ornamen"
+                      onClick={() => removeElement(element.id)}
+                      className="rounded p-0.5 hover:bg-white/20"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
         </aside>
 
         <aside
@@ -1328,7 +1568,13 @@ export function CertificateVisualEditor({ template, update, onClose, sample }: C
         >
           <div className="p-3">
             {selected && <p className="mb-3 font-heading text-sm font-bold text-slate-900">{CERT_BLOCKS.find((b) => b.id === selected)?.label}</p>}
-            {renderBlockProps()}
+            {selectedElement && (
+              <p className="mb-3 font-heading text-sm font-bold text-slate-900">
+                {certElementAsset(template.elements.find((item) => item.id === selectedElement)?.assetId ?? '')?.label ??
+                  'Ornamen'}
+              </p>
+            )}
+            {selectedElement ? renderElementProps() : renderBlockProps()}
           </div>
         </aside>
       </div>

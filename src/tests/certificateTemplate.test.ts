@@ -5,6 +5,7 @@ import {
   CERT_BORDER_DESIGNS,
   CERT_DOC_CATEGORIES,
   CERT_DOC_TYPES,
+  CERT_ELEMENT_ASSETS,
   CERT_CORNERS,
   CERT_PATTERNS,
   CERT_LAYOUTS,
@@ -71,6 +72,28 @@ describe('pustaka model sertifikat', () => {
         expect(layer.opacity).toBeLessThanOrEqual(1);
       }
     }
+  });
+
+  it('elemen ornamen dinormalkan dan aset unik', () => {
+    const assetIds = CERT_ELEMENT_ASSETS.map((item) => item.id);
+    expect(new Set(assetIds).size).toBe(assetIds.length);
+    expect(assetIds.length).toBeGreaterThanOrEqual(20);
+    const template = normalizeCertificateTemplate({
+      elements: [
+        { id: 'a', assetId: 'bintang', x: 10, y: -5, sizeMm: 30, rotation: 15, opacity: 0.5, locked: true },
+        { id: 'b', assetId: 'tidak-ada', x: 0, y: 0 }
+      ] as never
+    });
+    expect(template.elements).toHaveLength(1);
+    expect(template.elements[0]).toMatchObject({
+      id: 'a',
+      assetId: 'bintang',
+      sizeMm: 30,
+      rotation: 15,
+      opacity: 0.5,
+      locked: true
+    });
+    expect(normalizeCertificateTemplate({ elements: [] }).elements).toEqual([]);
   });
 
   it('normalisasi menyimpan pola, ornamen sudut, dan emblem', () => {
